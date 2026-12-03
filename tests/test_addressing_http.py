@@ -21,7 +21,7 @@ from tests.test_skills_extension import request
 
 PIN = {"Kb-Library": "flatsource"}
 PREFIX = {"Kb-Resource-Prefix": "kb+"}
-ALPHA_DESCRIPTION = "First skill, see kb+skill://flatsource/beta/SKILL.md now"
+ALPHA_DESCRIPTION = "First skill, see skill://kb/flatsource/beta/SKILL.md now"
 BOTH = {**PIN, **PREFIX}
 
 
@@ -112,7 +112,7 @@ async def test_prefix_only_bodies_and_prefixed_reads(server_url):
     uris = [u for u, _ in await listing(server_url, PREFIX)]
     assert "skill://flatsource/alpha/SKILL.md" in uris
     body = await read(server_url, "skill://flatsource/_index.md", PREFIX)
-    assert "kb+skill://flatsource/alpha/SKILL.md" in body
+    assert "skill://kb/flatsource/alpha/SKILL.md" in body
     plain = await read(server_url, "skill://flatsource/beta/SKILL.md")
     got = await read(server_url, "kb+skill://flatsource/beta/SKILL.md", PREFIX)
     assert got == plain
@@ -122,10 +122,10 @@ async def test_prefix_only_bodies_and_prefixed_reads(server_url):
 async def test_behind_a_simulated_gateway(server_url):
     headers = {**PIN, **PREFIX}
     body = await read(server_url, "skill://flatsource/_index.md", headers)
-    links = re.findall(r"kb\+skill://\S+?(?=[:\s]|$)", body)
+    links = re.findall(r"skill://kb/\S+?(?=[:\s]|$)", body)
     assert links
     for link in links:
-        assert await read(server_url, link.removeprefix("kb+"), headers)
+        assert await read(server_url, link, headers)
     assert await read(server_url, "skill://flatsource/alpha/_manifest", headers)
 
 
@@ -133,7 +133,8 @@ async def test_behind_a_simulated_gateway(server_url):
 async def test_no_double_prefix(server_url):
     uri = "skill://flatsource/beta/already.md"
     body = await read(server_url, uri, PREFIX)
-    assert body == await read(server_url, uri)
+    # GW-13: the pre-1.8 `kb+skill://` is written in the new form; the rest stays.
+    assert body == (await read(server_url, uri)).replace("kb+skill://", "skill://kb/")
     assert "kb+kb+" not in body
 
 
@@ -147,13 +148,13 @@ async def test_invalid_prefix_is_ignored(server_url):
 
 @pytest.mark.integration
 async def test_directory_hint_is_translated(server_url):
-    with pytest.raises(Exception, match=re.escape("kb+skill://flatsource/alpha/SKILL.md")):
+    with pytest.raises(Exception, match=re.escape("skill://kb/flatsource/alpha/SKILL.md")):
         await read(server_url, "skill://flatsource/alpha", BOTH)
 
 
 @pytest.mark.integration
 async def test_prefixed_directory_hint_names_the_prefixed_file(server_url):
-    want = "kb+skill://flatsource/alpha/SKILL.md"
+    want = "skill://kb/flatsource/alpha/SKILL.md"
     with pytest.raises(Exception, match=re.escape(want)):
         await read(server_url, "kb+skill://flatsource/alpha", BOTH)
     with pytest.raises(Exception, match=re.escape(want)):
@@ -199,7 +200,7 @@ async def test_a_directory_hint_is_prefixed_once(server_url, directory, sent, to
     hinted = _HINTED.findall(message)
     assert hinted, message
     for address in hinted:
-        assert address.startswith("kb+skill://"), message
+        assert address.startswith("skill://kb/"), message
         if tools:
             assert await tool(server_url, "read_resource", {"uri": address}, headers)
         else:
@@ -231,7 +232,7 @@ async def test_listing_descriptions_are_addressed(server_url):
         await tool(server_url, "list_resources", headers={**headers, "X-MCP-Resources": "off"})
     )["resources"]
     by_uri = {r["uri"]: r["description"] for r in tools}
-    assert by_uri["kb+skill://flatsource/alpha/SKILL.md"] == ALPHA_DESCRIPTION
+    assert by_uri["skill://kb/flatsource/alpha/SKILL.md"] == ALPHA_DESCRIPTION
 
 
 async def tool(url, name, args=None, headers=None):
@@ -246,8 +247,8 @@ async def test_tools_mode_with_the_prefix(server_url):
     # N4: kubed-mcp's list_resources answers {"resources": rows}.
     rows = json.loads(await tool(server_url, "list_resources", headers=headers))
     assert sorted(r["uri"] for r in rows["resources"]) == [
-        "kb+skill://flatsource/alpha/SKILL.md",
-        "kb+skill://flatsource/beta/SKILL.md",
+        "skill://kb/flatsource/alpha/SKILL.md",
+        "skill://kb/flatsource/beta/SKILL.md",
     ]
     bodies = {
         await tool(server_url, "read_resource", {"uri": uri}, headers)
@@ -312,7 +313,7 @@ async def test_prompt_renders_the_prefixed_root(server_url):
             got = await client.get_prompt("flatsource_cite")
             return got.messages[0].content.text
 
-    assert await render(BOTH) == "Read kb+skill://flatsource/shared/x.md.\n"
+    assert await render(BOTH) == "Read skill://kb/flatsource/shared/x.md.\n"
     assert await render({}) == "Read skill://flatsource/shared/x.md.\n"
 
 
@@ -321,7 +322,7 @@ async def test_a_plus_in_the_url_parameter_is_a_plus(server_url):
     # In a query string a bare "+" decodes to a space.
     async with _client(f"{server_url}?prefix=kb+") as client:
         body = (await client.read_resource("skill://flatsource/_index.md"))[0].text
-    assert "kb+skill://flatsource/alpha/SKILL.md" in body
+    assert "skill://kb/flatsource/alpha/SKILL.md" in body
 
 
 @contextlib.contextmanager
@@ -380,7 +381,7 @@ async def test_every_served_scheme_is_prefixed_in_the_instructions(tmp_path):
     notes = "Start at skill://lib/s/SKILL.md. Ask agent://lib/agents/x.md or prompt://lib/p."
     assert notes in plain
     assert (
-        "Start at kb+skill://lib/s/SKILL.md. "
+        "Start at skill://kb/lib/s/SKILL.md. "
         "Ask kb+agent://lib/agents/x.md or kb+prompt://lib/p."
     ) in both
 
@@ -391,7 +392,7 @@ async def test_the_template_description_follows_the_prefix(server_url):
         async with _client(server_url, headers) as client:
             (template,) = await client.list_resource_templates()
         assert template.uri_template == "skill://{library}/{+path}"
-        assert "Start at kb+skill://{library}/_index.md;" in template.description
+        assert "Start at skill://kb/{library}/_index.md;" in template.description
         assert "kb+kb+" not in template.description
     async with _client(server_url) as client:
         (plain,) = await client.list_resource_templates()
@@ -445,7 +446,7 @@ async def test_a_dot_segment_past_the_library_is_hinted_nothing(server_url, sent
 async def test_a_dot_segment_inside_the_library_is_still_hinted(server_url, sent):
     uri = f"{'kb+' if sent == 'prefixed' else ''}skill://flatsource/alpha/x/.."
     message = await _missed(server_url, uri, BOTH, tools=True)
-    assert "kb+skill://flatsource/alpha/x/../SKILL.md" in message, message
+    assert "skill://kb/flatsource/alpha/x/../SKILL.md" in message, message
 
 
 INPUTS = {
@@ -482,14 +483,14 @@ async def _written(url, headers):
 async def test_every_kb_writer_follows_each_prefix_input(server_url, sent):
     headers, query = sent
     written = await _written(server_url + query, {**PIN, **headers})
-    assert "kb+skill://flatsource/_index.md" in written["instructions"]
-    assert "kb+skill://flatsource/alpha/SKILL.md" in written["index"]
-    assert '"uri": "kb+skill://flatsource/alpha"' in written["children"]
+    assert "skill://kb/flatsource/_index.md" in written["instructions"]
+    assert "skill://kb/flatsource/alpha/SKILL.md" in written["index"]
+    assert '"uri": "skill://kb/flatsource/alpha"' in written["children"]
     # A directory's children carry descriptions that cite an address.
     assert ALPHA_DESCRIPTION in written["directory"]
-    assert "Start at kb+skill://{library}/_index.md;" in written["template"]
-    assert written["prompt"] == "Read kb+skill://flatsource/shared/x.md.\n"
-    assert "kb+skill://flatsource/alpha/SKILL.md" in written["hint"]
+    assert "Start at skill://kb/{library}/_index.md;" in written["template"]
+    assert written["prompt"] == "Read skill://kb/flatsource/shared/x.md.\n"
+    assert "skill://kb/flatsource/alpha/SKILL.md" in written["hint"]
     assert "kb+kb+" not in "".join(written.values())
 
 
@@ -501,7 +502,7 @@ async def test_the_header_beats_the_parameter_in_every_writer(server_url):
     ):
         written = await _written(f"{server_url}?prefix=other%2B", {**PIN, **headers})
         for writer, text in written.items():
-            assert "kb+skill://" in text, writer
+            assert "skill://kb/" in text, writer
             assert "other+" not in text, writer
 
 
@@ -517,7 +518,7 @@ async def _echo(client):
 async def test_the_echo_names_the_prefix_every_address_carries(server_url, sent):
     headers, query = sent
     url, headers = server_url + query, {**PIN, **headers}
-    alpha = "kb+skill://flatsource/alpha/SKILL.md"
+    alpha = "skill://kb/flatsource/alpha/SKILL.md"
     async with _client(server_url, PIN) as client:
         assert (await _echo(client))["prefix"] is None
     async with _client(url, headers) as client:
@@ -531,7 +532,7 @@ async def test_the_echo_names_the_prefix_every_address_carries(server_url, sent)
         await tool(url, "list_resources", headers={**headers, "Kb-Resources": "off"})
     )["resources"]
     assert rows
-    assert all(row["uri"].startswith("kb+skill://") for row in rows)
+    assert all(row["uri"].startswith("skill://kb/") for row in rows)
     got = await skills_request(
         url, "skills/get", headers, uri="skill://flatsource/alpha/SKILL.md"
     )

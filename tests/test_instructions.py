@@ -174,17 +174,17 @@ def test_blank_lines_inside_a_description_cannot_open_a_section(tmp_path):
 
 @pytest.mark.unit
 def test_kind_pointer_names_the_library_index_when_the_main_plugin_serves():
-    assert kind_pointer("Prompts", "prompts", "lib", ("lib", "lib/a")) == (
+    assert kind_pointer("Prompts", "prompt", "lib", ("lib", "lib/a")) == (
         "Prompts: prompt://lib/_index.md"
     )
 
 
 @pytest.mark.unit
 def test_the_pointer_falls_back_to_each_plugin_folder():
-    assert kind_pointer("Agents", "agents", "lib", ("lib/a", "lib/b")) == (
+    assert kind_pointer("Agents", "agent", "lib", ("lib/a", "lib/b")) == (
         "Agents: agent://lib/a/_index.md, agent://lib/b/_index.md"
     )
-    assert kind_pointer("Agents", "agents", "lib", ()) is None
+    assert kind_pointer("Agents", "agent", "lib", ()) is None
 
 
 @pytest.mark.unit
@@ -593,10 +593,10 @@ def test_prefixed_pointer_and_footer(tmp_path):
         "kb+",
     )
     assert out.splitlines()[0] == (
-        "Skills (kb+skill://flatsource/_index.md): alpha, beta"
+        "Skills (skill://kb/flatsource/_index.md): alpha, beta"
     )
     assert out.splitlines()[-1] == (
-        "Read a listed skill at kb+skill://<library>/<path>/SKILL.md; read its "
+        "Read a listed skill at skill://kb/<library>/<path>/SKILL.md; read its "
         "_manifest in place of SKILL.md for the other files it ships."
     )
 
@@ -609,7 +609,7 @@ def test_prefixed_pointer_without_names_and_notes(tmp_path):
         build_instructions(cat, EVERYTHING, resources=True),
         "kb+",
     )
-    assert "Start at kb+skill://a/x/SKILL.md." in out.splitlines()
+    assert "Start at skill://kb/a/x/SKILL.md." in out.splitlines()
 
 
 @pytest.mark.unit
@@ -621,8 +621,8 @@ def test_prefixed_multi_library_pointers(tmp_path):
         "kb+",
     )
     lines = out.splitlines()
-    assert "Skills: kb+skill://a/_index.md" in lines
-    assert "Skills: kb+skill://b/_index.md" in lines
+    assert "Skills: skill://kb/a/_index.md" in lines
+    assert "Skills: skill://kb/b/_index.md" in lines
 
 
 @pytest.mark.unit
@@ -641,7 +641,7 @@ def test_the_text_is_built_unprefixed(tmp_path):
 def test_prefixed_instructions_never_double_prefix(tmp_path):
     a = LibraryText("a", "A.", "See kb+skill://a/x/SKILL.md and myskill://a.")
     out = prefixed(_build(_catalogue(tmp_path, {a: ["x"]}), EVERYTHING), "kb+")
-    assert "See kb+skill://a/x/SKILL.md and myskill://a." in out.splitlines()
+    assert "See skill://kb/a/x/SKILL.md and myskill://a." in out.splitlines()
 
 
 @pytest.mark.integration
@@ -649,11 +649,11 @@ def test_prefixed_instructions_never_double_prefix(tmp_path):
 async def test_instructions_follow_headers(server_url, mode):  # noqa: F811
     headers = {"Kb-Library": "flatsource", "Kb-Resource-Prefix": "kb+"}
     text = await told(server_url, mode, headers)
-    assert "Skills (kb+skill://flatsource/_index.md): alpha, beta" in (
+    assert "Skills (skill://kb/flatsource/_index.md): alpha, beta" in (
         text.splitlines()
     )
     assert text.splitlines()[-1] == (
-        "Read a listed skill at kb+skill://<library>/<path>/SKILL.md; read its "
+        "Read a listed skill at skill://kb/<library>/<path>/SKILL.md; read its "
         "_manifest in place of SKILL.md for the other files it ships."
     )
 
@@ -1106,7 +1106,7 @@ async def test_extension_text_carries_the_prefix_once(tmp_path, mode):
             url, mode, {"Kb-Via": "extension", "Kb-Resource-Prefix": "kb+"}
         )
     lines = text.splitlines()
-    assert "Skills: kb+skill://lib/_index.md" in lines
+    assert "Skills: skill://kb/lib/_index.md" in lines
     assert "Prompts: kb+prompt://lib/_index.md" in lines
     assert lines[-1] == prefixed(EXTENSION_FOOTER, "kb+")
     assert "kb+kb+" not in text
@@ -1309,7 +1309,7 @@ def test_a_failing_build_with_a_count_answers_the_bare_footer(monkeypatch):
 async def test_the_cut_line_is_told_on_connect(server_url, mode, headers, line, prefixed):  # noqa: F811
     text = await told(server_url, mode, headers)
     assert text.split("\n\n")[-2] == line
-    assert ("kb+skill://" in text.split("\n\n")[-1]) is prefixed
+    assert ("skill://kb/" in text.split("\n\n")[-1]) is prefixed
 
 
 @pytest.mark.integration

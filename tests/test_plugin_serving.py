@@ -279,7 +279,7 @@ async def test_one_prefix_wins_everywhere(tmp_path):
             index = await _text(client, "kb+skill://lib/_index.md")
             agent = await ext_request(client, "agents/get", name="lib_helper")
     for text in (body, index, agent["instructions"]):
-        assert "kb+skill://" in text
+        assert "skill://kb/" in text
         assert "other+" not in text
 
 
@@ -699,5 +699,5 @@ async def test_kbs_index_json_carries_the_prefix_as_its_index_md_does(tmp_path):
             theirs = await _text(client, "skill://lib/kit/_index.json")
             md = await _text(client, "skill://lib/_index.md")
     for text in (ours, theirs, md):
-        assert "kb+skill://" in text
-        assert re.search(r"(?<![+\w])skill://", text) is None, text
+        assert "skill://kb/" in text
+        assert re.search(r"(?<![+\w])skill://(?!kb/)", text) is None, text

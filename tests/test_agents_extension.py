@@ -368,7 +368,7 @@ async def test_a_prefix_reaches_instructions_only(url):
     # N10: kubed-mcp trims the body. The prefix is the plugin layer's, written
     # once over kb's rewrite (GW-5), and never into kb's key (GW-8).
     assert got["instructions"] == (
-        "Read kb+skill://drawio/drawio/SKILL.md in ${CLAUDE_PROJECT_DIR}."
+        "Read skill://kb/drawio/drawio/SKILL.md in ${CLAUDE_PROJECT_DIR}."
     )
     assert "kb+kb+" not in got["instructions"]
     meta = got["_meta"]["io.kubed.mcp-kb/agent"]

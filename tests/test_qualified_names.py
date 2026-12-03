@@ -187,7 +187,7 @@ async def test_an_out_of_scope_skill_is_left_as_written(url):
 
 async def test_a_rewritten_name_takes_the_prefix_once(url):
     body = await _read(url, "skill://kit/cite/SKILL.md", prefix="kb+")
-    assert "A kb+skill://kit/writing/SKILL.md\n" in body and "kb+kb+" not in body
+    assert "A skill://kb/kit/writing/SKILL.md\n" in body and "kb+kb+" not in body
 
 
 async def test_the_extension_digest_follows_the_rewrite(url):

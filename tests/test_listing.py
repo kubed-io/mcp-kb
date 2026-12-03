@@ -91,7 +91,7 @@ async def test_a_tools_client_reads_every_listed_row(server_url, prefix):
         rows = json.loads(listed.content[0].text)["resources"]
         assert rows
         for row in rows:
-            assert row["uri"].startswith((prefix or "") + "skill://")
+            assert row["uri"].startswith("skill://kb/" if prefix else "skill://")
             result = await client.call_tool("read_resource", {"uri": row["uri"]})
             assert not result.is_error, row
 
