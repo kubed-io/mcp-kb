@@ -79,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A cold pod builds each new view key or gateway prefix several times faster: a skill's plugin map and cited names are worked out once, not per text.
 - A pod that has just started keeps answering, `/health` and `server/discover` included, while it builds what its first clients are served.
 - A slow Nextcloud no longer stalls other requests or fails health probes: live sources revalidate in the background.
 - A command or skill citing a skill of its own plugin through `${CLAUDE_PLUGIN_ROOT}/skills/<skill>/…` now renders an address that reads.

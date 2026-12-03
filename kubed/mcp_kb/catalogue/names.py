@@ -48,6 +48,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import cached_property
 
 _DELIMITER = re.compile(r"-{3,}[ \t]*")
 
@@ -71,6 +72,11 @@ class QualifiedNames:
 
     plugins: tuple[tuple[str, Mapping[str, tuple[str, ...]]], ...] = ()
 
+    @cached_property
+    def _needles(self) -> tuple[str, ...]:
+        """What a text must hold for a name to resolve: a plugin's name, then ``:``."""
+        return tuple({f"{name}:" for name, _ in self.plugins})
+
     def address(self, plugin: str, skill: str) -> str | None:
         """SKL-55: the first plugin of that name serving the skill answers."""
         for name, skills in self.plugins:
@@ -82,6 +88,8 @@ class QualifiedNames:
 
     def rewrite(self, text: str) -> str:
         """Replace each name that resolves; leave every other match as it was."""
+        if not any(needle in text for needle in self._needles):
+            return text  # no plugin is named, so nothing can resolve
 
         def replace(match: re.Match[str]) -> str:
             found = self.address(match["plugin"], match["skill"])

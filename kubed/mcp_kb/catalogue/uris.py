@@ -59,6 +59,7 @@ import mimetypes
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import TypeVar
 
 from ..mcp.scope import EVERYTHING, Scope
 from . import placeholders
@@ -82,6 +83,27 @@ RESERVED_NAMES = frozenset({INDEX, INDEX_JSON, LIBRARY_FILES})
 DIRECTORY = "inode/directory"
 # Distinct scopes a catalogue remembers listings for before starting over.
 MEMO_LIMIT = 64
+
+
+_V = TypeVar("_V")
+
+
+def _scoped(
+    memo: dict[Scope, dict[tuple[str, str], _V]], scope: Scope
+) -> dict[tuple[str, str], _V]:
+    """``memo``'s map for ``scope``; past MEMO_LIMIT scopes, the lot is dropped first.
+
+    A scope is the client's choice of tags, so the scopes are not bounded by the
+    catalogue; ``entries`` bounds its memo the same way.
+    """
+    found = memo.get(scope)
+    if found is None:
+        if len(memo) >= MEMO_LIMIT:
+            memo.clear()
+        found = memo[scope] = {}
+    return found
+
+
 # Where an agent definition says what kb knows of it (AGT-9).
 AGENT_META = "io.kubed.mcp-kb/agent"
 
@@ -281,6 +303,11 @@ class Catalogue:
         # changes under a generation, so each is read once however many ask.
         self._files: dict[Path, dict[str, Path]] = {}
         self._texts: dict[Path, str] = {}
+        # What a plugin's skill directories and cited names come to, by plugin
+        # and scope: every text of a plugin asks, once per key it is built for.
+        # Keyed by scope first, so they are bounded by MEMO_LIMIT as ``_memo`` is.
+        self._dirs: dict[Scope, dict[tuple[str, str], dict[str, str]]] = {}
+        self._names: dict[Scope, dict[tuple[str, str], QualifiedNames]] = {}
 
     # -- listing ------------------------------------------------------------
 
@@ -436,11 +463,16 @@ class Catalogue:
         The key is the directory as the plugin names it, ``""`` for a plugin
         root that is itself a skill. A harvest resolves the root it walks, so
         either spelling may be the prefix; a skill under neither is left out.
+
+        Memoised per plugin and scope, like ``entries``: the map is shared, so
+        read it, never edit it.
         """
-        dirs: dict[str, str] = {}
-        for skill in self._index.visible(scope):
-            if skill.library != library or skill.plugin != plugin:
-                continue
+        memo = _scoped(self._dirs, scope)
+        dirs = memo.get((library, plugin))
+        if dirs is not None:
+            return dirs
+        dirs = memo[(library, plugin)] = {}
+        for skill in self._index.of_plugin(library, plugin, scope):
             base = skill.root
             if not skill.path.is_relative_to(base):
                 base = skill.root.resolve()
@@ -459,7 +491,19 @@ class Catalogue:
         plugins in library order, then any others by id; each maps a skill name
         to its ``SKILL.md`` addresses, from what ``scope`` admits and nothing
         else, so an out-of-scope skill is as absent as a missing one.
+
+        Memoised per plugin and scope, as ``plugin_skill_dirs`` is.
         """
+        memo = _scoped(self._names, scope)
+        names = memo.get((library, plugin))
+        if names is None:
+            names = self._qualified_names(library, plugin, scope)
+            memo[(library, plugin)] = names
+        return names
+
+    def _qualified_names(
+        self, library: str, plugin: str, scope: Scope
+    ) -> QualifiedNames:
         mine = next((t for t in self._libraries if t.name == library), None)
         pairs = dict(mine.plugins) if mine is not None else {}
         found: dict[str, dict[str, list[str]]] = {plugin: {}}
