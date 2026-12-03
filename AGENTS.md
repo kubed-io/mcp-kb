@@ -52,7 +52,8 @@ installer's, against whatever image tag it chooses.
 | `kubed/mcp_kb/server.py` | `KnowledgeBase`: cold start, the refresh loop, which snapshot is current. No FastMCP, no tool bodies |
 | `kubed/mcp_kb/app.py` | `create_app` — the composition root: the `QuickMCP` (kubed-mcp) over a `KnowledgeBase`, its `ServedTrees` loader, its container's `KnowledgeBase` singleton and `Catalogue` transient, `SkillServing`, and every `register(...)` |
 | `kubed/mcp_kb/main.py` | the `mcp-kb` console script: the `serve`/`schema` word, `--help` read off the schema, the `CONFIG` guard, and the run. It parses no item itself |
-| `kubed/mcp_kb/routes.py` | the plain-HTTP surface: `/health`, `/reindex`, `/openapi.yaml` |
+| `kubed/mcp_kb/routes.py` | the plain-HTTP surface kb owns: `/reindex` and its own `/openapi.yaml` (kubed-mcp 0.9 serves `/health`, `/started`, `/ready` and its own `/openapi.yaml` ahead of it) |
+| `kubed/mcp_kb/health.py` | `report()`, the catalogue report, and `CatalogueHealth`, the component that serves it under `components.catalogue` on `/health`. It has no `ready()`: the first snapshot is built before the server exists |
 | `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `PluginConfig`, `LibraryConfig`, `Selector`, `BasicAuth` and `EnvRef`; `Serving` and `Telemetry`, kubed-mcp's `serving` and `telemetry` sections with kb's defaults and guard; `SECTIONS`, `load()`, which hands them to kubed-mcp's `load_config`, and `schema()` |
 | `kubed/mcp_kb/plugins/` | what the config declares and a marketplace publishes, resolved |
 | ⤷ `address.py` | `<source>://<path>[//<subdir>][?ref=]` — `Address`, and the fetch key that makes two plugins one clone |
@@ -372,13 +373,14 @@ They compose: the header narrows within whatever the config loads. Header
 scoping only exists inside an HTTP request, so it is inert over stdio — which is
 why `tests/test_header_scope.py` runs a real uvicorn server.
 
-`GET /health` reports the skill, prompt and agent counts, the catalogue's
+`GET /health` is kubed-mcp's: `{"status", "name", "version", "components"}`, and kb's part is
+`components.catalogue`. It reports the skill, prompt and agent counts, the catalogue's
 generation and when it was built, and three maps: `libraries` (what each serves,
 what it could not resolve, and the agents it `renamed` or left `unserved`),
 `plugins` (keyed by id — `<entry>@<library>` for a marketplace entry — with its
 fetch, category, tags, what the plugin layer serves of it and what it skipped) and `fetches` (one
 per materialised tree, with its status and fingerprint). `POST /reindex` returns the same
-payload plus `rebuilt`, the fetch keys. Between them they answer the three
+report plus `rebuilt`, the fetch keys. Between them they answer the three
 questions worth asking of a running instance: did everything configured load,
 which generation is being served, and has a refresh picked up an edit yet.
 
