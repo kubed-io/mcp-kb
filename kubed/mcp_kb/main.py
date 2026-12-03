@@ -151,7 +151,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"mcp-kb: {exc}", file=sys.stderr)
         raise SystemExit(2) from exc
     config = loaded.config
-    configure_logging(config.serving.log_level)
+    configure_logging(config.logging.level)
     try:
         knowledge_base = KnowledgeBase(config, config.cache_dir)
     except AccessRefused as exc:

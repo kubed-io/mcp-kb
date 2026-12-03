@@ -1687,7 +1687,7 @@ async def test_a_reread_in_a_refreshs_window_names_no_cache_path(
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
         body = (await http.get("/health")).text
-    (row,) = json.loads(body)["plugins"]["notes"]["skipped"]
+    (row,) = json.loads(body)["components"]["catalogue"]["plugins"]["notes"]["skipped"]
     assert row["path"] == "prompts/bad.md"
     assert "cannot be read" in row["reason"]
     assert str(tmp_path) not in body

@@ -22,7 +22,7 @@ the file                      ``CONFIG_FILE``       ``--config-file``       none
 ``serving.transport``         ``TRANSPORT``         ``--transport``         ``http``
 ``serving.host``              ``HOST``              ``--host``              ``0.0.0.0``
 ``serving.port``              ``PORT``              ``--port``              ``8000``
-``serving.log_level``         ``LOG_LEVEL``         ``--log-level``         ``INFO``
+``logging.level``             ``LOG_LEVEL``         ``--log-level``         ``INFO``
 ``serving.graceful_timeout``  ``GRACEFUL_TIMEOUT``  ``--graceful-timeout``  ``15``
 ``telemetry.*``               ``TELEMETRY_*``       ``--telemetry-*``       kubed-mcp's
 ``delivery.*``                ``DELIVERY_*``        ``--delivery-*``        none
@@ -603,8 +603,7 @@ class Serving(ServingSettings):
 
     kb serves ``http`` on every address by default, as a container does, and
     serves ``stdio`` or ``http`` alone: ``sse`` and ``streamable-http`` are a
-    config error. ``port``, ``log_level`` and ``graceful_timeout`` are
-    kubed-mcp's as they are.
+    config error. ``port`` and ``graceful_timeout`` are kubed-mcp's as they are.
     """
 
     transport: Literal["stdio", "http"] = Item(
