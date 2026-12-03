@@ -70,6 +70,7 @@ from urllib.parse import urlsplit
 from kubed.mcp import Field as Item
 from kubed.mcp import (
     LoadedConfig,
+    OpenAPISettings,
     ServingSettings,
     TelemetrySettings,
     config,
@@ -649,8 +650,26 @@ class Telemetry(TelemetrySettings):
         return profiles
 
 
-SECTIONS: tuple[type[BaseModel], ...] = (Config, Serving, Telemetry)
-"""kb's sections, composed after kubed-mcp's built-ins: the root, then the two
+@config("openapi")
+class OpenAPI(OpenAPISettings):
+    """kubed-mcp's ``openapi`` section, off by default.
+
+    kb serves its own hand-built document at ``/openapi.yaml`` (``routes.py``),
+    which describes ``/reindex``; kubed-mcp's built-in would answer that path
+    first, and serve ``/openapi.json`` and ``/config.schema.json`` besides, which
+    kb has never served. Set ``OPENAPI_ENABLED`` to take kubed-mcp's instead.
+    """
+
+    enabled: bool = Item(
+        False,
+        doc="Whether the server serves kubed-mcp's OpenAPI document and config schema.",
+        env="OPENAPI_ENABLED",
+        arg="--openapi-enabled",
+    )
+
+
+SECTIONS: tuple[type[BaseModel], ...] = (Config, Serving, Telemetry, OpenAPI)
+"""kb's sections, composed after kubed-mcp's built-ins: the root, then the
 built-ins kb changes. ``delivery`` is kubed-mcp's as it is."""
 
 

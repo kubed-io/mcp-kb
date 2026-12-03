@@ -279,14 +279,14 @@
       "title": "LoggingSettings",
       "type": "object"
     },
-    "OpenAPISettings": {
+    "OpenAPI": {
       "additionalProperties": false,
-      "description": "Whether the server serves its OpenAPI document and config schema, and what the\ndocument says of the server.\n\nWith ``enabled`` false the document isn't served, and the routes still are.",
+      "description": "kubed-mcp's ``openapi`` section, off by default.\n\nkb serves its own hand-built document at ``/openapi.yaml`` (``routes.py``),\nwhich describes ``/reindex``; kubed-mcp's built-in would answer that path\nfirst, and serve ``/openapi.json`` and ``/config.schema.json`` besides, which\nkb has never served. Set ``OPENAPI_ENABLED`` to take kubed-mcp's instead.",
       "properties": {
         "enabled": {
           "arg": "--openapi-enabled",
-          "default": true,
-          "description": "Whether the server serves its OpenAPI document and config schema.",
+          "default": false,
+          "description": "Whether the server serves kubed-mcp's OpenAPI document and config schema.",
           "env": "OPENAPI_ENABLED",
           "title": "Enabled",
           "type": "boolean"
@@ -333,7 +333,7 @@
           "type": "array"
         }
       },
-      "title": "OpenAPISettings",
+      "title": "OpenAPI",
       "type": "object"
     },
     "PluginConfig": {
@@ -729,7 +729,7 @@
       "$ref": "#/$defs/LoggingSettings"
     },
     "openapi": {
-      "$ref": "#/$defs/OpenAPISettings"
+      "$ref": "#/$defs/OpenAPI"
     },
     "health": {
       "$ref": "#/$defs/HealthSettings"

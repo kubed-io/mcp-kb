@@ -105,11 +105,8 @@ def test_the_document_validates():
     validator.validate(build_spec())
 
 
-# What kubed-mcp 0.9 serves itself, and describes in its own document.
-KUBED_MCP_ROUTES = {
-    "/openapi.yaml", "/openapi.json", "/config.schema.json",
-    "/health", "/started", "/ready",
-}
+# kubed-mcp 0.9's probes: its own routes, described in its own document.
+PROBES = {"/health", "/started", "/ready"}
 
 
 def test_every_registered_route_kb_owns_is_documented(knowledge_base):
@@ -122,19 +119,16 @@ def test_every_registered_route_kb_owns_is_documented(knowledge_base):
     watching it fail before removing it again.
     """
     registered = {route.path for route in server_of(knowledge_base)._additional_http_routes}
-    assert registered - KUBED_MCP_ROUTES == set(build_spec()["paths"])
+    assert registered - PROBES - {"/openapi.yaml"} == set(build_spec()["paths"])
 
 
-async def test_the_served_document_is_kubed_mcps_and_describes_the_probes(
-    knowledge_base,
-):
-    """0.9 serves its own `/openapi.yaml`, ahead of the one kb registers."""
+async def test_the_served_document_equals_the_built_one(knowledge_base):
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
         response = await http.get("/openapi.yaml")
     assert response.status_code == 200
     assert "yaml" in response.headers["content-type"]
-    assert {"/health", "/started", "/ready"} <= set(yaml.safe_load(response.text)["paths"])
+    assert yaml.safe_load(response.text) == build_spec()
 
 
 def test_each_status_documents_every_field_report_can_produce():
