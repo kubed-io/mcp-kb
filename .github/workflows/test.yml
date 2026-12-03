@@ -55,8 +55,8 @@ jobs:
         # has had lives at the OLD end and so landed on main green: a trailing
         # `**` glob that matches directories only before 3.13, and a pygit2
         # floor that resolves to a release without the API the code calls.
-        # Keep 3.14 last-listed and present in BOTH arms: `Test / Test (3.14)` is the
-        # required status check, so it has to report on every pull request.
+        # `Test / Test results` below is the required status check: it collects every
+        # leg, so no single leg's name has to report on every pull request.
         python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11", "3.14"]') || fromJSON('["3.11", "3.12", "3.13", "3.14"]') }}
     steps:
 
@@ -83,5 +83,62 @@ jobs:
     - name: Lint
       run: ruff check .
 
+    # --junit-xml feeds `Test results`, which turns a failing assertion into a named
+    # test rather than a wall of pytest output.
     - name: Test
-      run: pytest
+      run: pytest --junit-xml=dist/test-results.xml
+
+    # One artifact per leg, so a sweep does not have four uploads racing for one name.
+    - name: Upload Test Results
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: test-results-${{ matrix.python-version }}
+        path: dist/test-results.xml
+        if-no-files-found: error
+
+  # Every leg's results as one: the sticky comment, the check run that annotates a
+  # failing test where it fails, and the required status check. It runs whatever the
+  # legs did, so a failing leg still publishes, then fails here; on a draft it is
+  # skipped, which a required check counts as passed.
+  results:
+    name: Test results
+    needs: test
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    steps:
+
+    # No merge-multiple: every leg's file is named test-results.xml, so merged they
+    # would overwrite each other; each artifact lands in its own directory instead.
+    - name: Download Every Leg's Results
+      uses: actions/download-artifact@v8
+      with:
+        path: results
+        pattern: test-results-*
+
+    - name: One Report per Leg
+      env:
+        LEGS: ${{ github.event_name == 'pull_request' && 2 || 4 }}
+      run: |
+        found=$(find results -name '*.xml' | wc -l)
+        echo "$found reports for $LEGS legs"
+        [ "$found" -eq "$LEGS" ] || { echo "::error::$LEGS legs, $found reports"; exit 1; }
+
+    - name: Publish Test Results
+      uses: EnricoMi/publish-unit-test-result-action@v2
+      with:
+        check_name: Unit test results
+        files: results/**/*.xml
+        comment_mode: always
+
+    - name: Every Leg Passed
+      if: needs.test.result != 'success'
+      env:
+        RESULT: ${{ needs.test.result }}
+      run: |
+        echo "::error::the test matrix ended $RESULT"
+        exit 1
