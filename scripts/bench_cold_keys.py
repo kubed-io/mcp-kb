@@ -30,7 +30,7 @@ from fastmcp.client.transports import StreamableHttpTransport
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
-from kubed.mcp_kb.main import create_app  # noqa: F401  (import check)
+from kubed.mcp_kb.main import create_app
 
 HOT = {
     "QualifiedNames.rewrite": ("names.py", "rewrite"),
@@ -69,10 +69,11 @@ def build(base: Path, plugins: int, skills: int) -> Config:
                     root / f"skills/sk{s}/references/r{r}.md",
                     f"Reference {r}: {other}:sk{s} and more: text.\n" * 30,
                 )
-        write(root / "agents/helper.md", f"---\nname: helper\ndescription: H.\n---\nUse {names[0]}:sk1.\n")
-        declared.append(
-            {"name": plugin, "source": f"file://{root}", "tags": [f"t{p}"]}
+        write(
+            root / "agents/helper.md",
+            f"---\nname: helper\ndescription: H.\n---\nUse {names[0]}:sk1.\n",
         )
+        declared.append({"name": plugin, "source": f"file://{root}", "tags": [f"t{p}"]})
     return Config.model_validate(
         {"plugins": declared, "libraries": [{"name": "lib", "plugins": names}]}
     )
@@ -104,7 +105,9 @@ def main() -> None:
     parser.add_argument("--plugins", type=int, default=6)
     parser.add_argument("--skills", type=int, default=40)
     parser.add_argument("--top", type=int, default=25)
-    parser.add_argument("--callees", default="", help="print callees of functions matching this regex")
+    parser.add_argument(
+        "--callees", default="", help="print callees of functions matching this regex"
+    )
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -135,11 +138,16 @@ def main() -> None:
 
     stats = pstats.Stats(profile)
     print(f"{args.keys} keys, {args.plugins} plugins x {args.skills} skills")
-    print(f"wall per key: {sum(timings) / len(timings):.3f}s  (first {timings[0]:.3f}s)")
+    print(
+        f"wall per key: {sum(timings) / len(timings):.3f}s  (first {timings[0]:.3f}s)"
+    )
     for label, (file, func) in HOT.items():
         for (path, _, name), (_, calls, own, cum, _) in stats.stats.items():
             if path.endswith(file) and name == func:
-                print(f"{label:30} calls={calls:6} self={own / args.keys:.3f}s/key cum={cum / args.keys:.3f}s/key")
+                print(
+                    f"{label:30} calls={calls:6} self={own / args.keys:.3f}s/key "
+                    f"cum={cum / args.keys:.3f}s/key"
+                )
     print()
     if args.top:
         stats.sort_stats("cumulative").print_stats(args.top)

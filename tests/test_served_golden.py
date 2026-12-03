@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 
 import pytest
+from kubed.mcp.protocol import MCPError
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
@@ -45,7 +46,9 @@ def _config(base: Path) -> Config:
     _write(kit / "skills/cite/SKILL.md", _skill("cite", NAMES))
     _write(kit / "skills/cite/references/more.md", "kit:writing stays.\r\nSecond.\r\n")
     _write(kit / "skills/crlf/SKILL.md", _skill("crlf", "kit-extra:ops\r\nmore\r\n"))
-    _write(kit / "agents/helper.md", "---\nname: helper\ndescription: H.\n---\n" + NAMES)
+    _write(
+        kit / "agents/helper.md", "---\nname: helper\ndescription: H.\n---\n" + NAMES
+    )
     _write(kit / "commands/cite.md", "---\ndescription: Cite.\n---\n" + NAMES)
     _write(extra / ".claude-plugin/plugin.json", json.dumps({"name": "kit-extra"}))
     _write(extra / "skills/ops/SKILL.md", _skill("ops", "See kit:cite.\n" + NAMES))
@@ -81,23 +84,25 @@ async def _capture(client, prefix: str) -> dict[str, object]:
     for uri in reads:
         try:
             got[uri] = (await client.read_resource(uri))[0].text
-        except Exception as error:  # a refused or absent read is served output too
+        except MCPError as error:
             got[uri] = f"{type(error).__name__}"
     try:
         got["skills/get"] = await ext_request(
             client, "skills/get", uri=f"{prefix}skill://kit/cite/SKILL.md"
         )
-    except Exception as error:
+    except MCPError as error:
         got["skills/get"] = f"{type(error).__name__}"
     for name in ("kit_helper", "kit_cite"):
         try:
-            got[f"agents/get {name}"] = await ext_request(client, "agents/get", name=name)
-        except Exception as error:
+            got[f"agents/get {name}"] = await ext_request(
+                client, "agents/get", name=name
+            )
+        except MCPError as error:
             got[f"agents/get {name}"] = f"{type(error).__name__}"
         try:
             prompt = await client.get_prompt(name)
             got[f"prompt {name}"] = prompt.messages[0].content.text
-        except Exception as error:
+        except MCPError as error:
             got[f"prompt {name}"] = f"{type(error).__name__}"
     return got
 
@@ -108,7 +113,9 @@ async def test_the_served_text_is_what_it_was(tmp_path):
     with serve_http(kb) as url:
         for key, headers in KEYS.items():
             async with http_client(url, {**headers, "Kb-Via": "extension"}) as client:
-                captured[key] = await _capture(client, headers.get("Kb-Resource-Prefix", ""))
+                captured[key] = await _capture(
+                    client, headers.get("Kb-Resource-Prefix", "")
+                )
     text = json.dumps(captured, indent=1, sort_keys=True, default=str)
     text = text.replace(str(tmp_path), "<tmp>")
     if os.environ.get("UPDATE_GOLDEN"):
