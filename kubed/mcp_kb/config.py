@@ -85,6 +85,8 @@ from pydantic import (
     model_validator,
 )
 
+from .health import CatalogueHealth
+
 if TYPE_CHECKING:  # the one direction that would be a cycle at runtime
     from .plugins.address import Address
 
@@ -653,9 +655,7 @@ SECTIONS: tuple[type[BaseModel], ...] = (Config, Serving, Telemetry)
 built-ins kb changes. ``delivery`` is kubed-mcp's as it is."""
 
 
-def load(
-    argv: Sequence[str], environ: Mapping[str, str] | None = None
-) -> LoadedConfig:
+def load(argv: Sequence[str], environ: Mapping[str, str] | None = None) -> LoadedConfig:
     """The config, loaded once from the file, ``environ`` and ``argv``.
 
     ``environ`` is ``os.environ`` when None. kubed-mcp's error names each item
@@ -666,7 +666,12 @@ def load(
         ConfigError: the config did not load.
     """
     try:
-        return load_config(sections=SECTIONS, argv=list(argv), environ=environ)
+        return load_config(
+            sections=SECTIONS,
+            components=(CatalogueHealth(),),
+            argv=list(argv),
+            environ=environ,
+        )
     except ValueError as exc:
         message = scrub(str(exc))
     raise ConfigError(message)

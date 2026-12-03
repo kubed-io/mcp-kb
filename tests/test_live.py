@@ -686,7 +686,7 @@ async def test_health_says_a_live_source_is_cooling_after_a_failure(
 
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
-        body = (await http.get("/health")).json()
+        body = (await http.get("/health")).json()["components"]["catalogue"]
 
     assert body["fetches"][KEY]["cooling"] is True
 
@@ -818,7 +818,7 @@ async def test_health_reports_what_a_live_source_revalidated(webdav, tmp_path):
 
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
-        body = (await http.get("/health")).json()
+        body = (await http.get("/health")).json()["components"]["catalogue"]
 
     fetch = body["fetches"][KEY]
     assert fetch["live"] is True

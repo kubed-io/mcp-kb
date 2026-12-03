@@ -34,7 +34,7 @@ dependencies = [
   # answering while it builds, and 0.7.0 lists one way per Via. Never lower it
   # below 0.5.2, the first release that leaves a skill's hidden files (a `.env`)
   # out, which kb no longer guards itself.
-  "kubed-mcp>=0.8.0,<0.9",
+  "kubed-mcp>=0.9.0,<0.10",
   "pyyaml>=6.0",
   "python-frontmatter>=1.1",
   # git sources. pygit2 bundles libgit2, so the image needs no git binary and

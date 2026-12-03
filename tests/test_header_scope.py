@@ -284,7 +284,9 @@ def test_health_reports_the_catalogue(server_url, skills_dir_module):
     """/health is plain HTTP outside the MCP protocol, so it is fetched directly."""
     url = server_url.removesuffix("/mcp") + "/health"
     with urllib.request.urlopen(url) as response:
-        body = json.loads(response.read())
+        probe = json.loads(response.read())
+    assert probe["status"] == "ok"
+    body = probe["components"]["catalogue"]
     assert body["status"] == "ok"
     assert sorted(body["libraries"]) == ["deepsource", "flatsource"]
     assert body["skills"] == 4

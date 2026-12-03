@@ -1,9 +1,12 @@
 """The OpenAPI description of the HTTP surface.
 
-The surface is two plain routes outside the MCP protocol -- `GET /health`,
-`POST /reindex` -- so there is no tool schema to derive a request body from,
-the way the sibling `selenium-flow` derives its browser actions'. What is
-described here is entirely the response shape, kept level with `routes.py`'s
+The surface kb owns is one plain route outside the MCP protocol,
+`POST /reindex`. `/health`, `/started` and `/ready` are kubed-mcp's, and its own
+document describes them; what kb adds to `/health` is its catalogue report, the
+`Health` schema here, which `/reindex` answers with too. There is no tool
+schema to derive a request body from, the way the sibling `selenium-flow`
+derives its browser actions'. What is
+described here is entirely the response shape, kept level with `health.py`'s
 `report()` and `snapshot.py`'s status entries by hand; `tests/test_openapi.py`
 is what catches them drifting.
 
@@ -319,7 +322,8 @@ LIBRARY_STATUS = {
 HEALTH = {
     "type": "object",
     "description": (
-        "Always 200: a fetch or a plugin that failed to load is reported "
+        "The catalogue report, `components.catalogue` of `/health`. Always 200: "
+        "a fetch or a plugin that failed to load is reported "
         "inside `fetches` and `plugins`, never raised as a failed request."
     ),
     "required": [
@@ -394,7 +398,7 @@ REINDEX_ERROR = {
 
 
 def build_spec() -> dict:
-    """Assemble the OpenAPI 3.1 document for `/health` and `/reindex`.
+    """Assemble the OpenAPI 3.1 document for `/reindex`.
 
     3.1 for the same reason the sibling picks it: a strict superset of JSON
     Schema, so a future request schema drawn from a pydantic model never needs
@@ -422,32 +426,6 @@ def build_spec() -> dict:
         # "nobody declared one" from "one was declared and it is none".
         "security": [],
         "paths": {
-            "/health": {
-                "get": {
-                    "operationId": "health",
-                    "summary": (
-                        "Readiness, and the fastest way to see which fetches loaded."
-                    ),
-                    "description": (
-                        "Ignores Kb-Library: an operator asking what "
-                        "this pod serves wants the real catalogue, not one "
-                        "client's scoped view of it."
-                    ),
-                    "tags": ["ops"],
-                    "responses": {
-                        "200": {
-                            "description": (
-                                "The catalogue this pod is serving right now."
-                            ),
-                            "content": {
-                                "application/json": {
-                                    "schema": {"$ref": "#/components/schemas/Health"}
-                                }
-                            },
-                        }
-                    },
-                }
-            },
             "/reindex": {
                 "post": {
                     "operationId": "reindex",
@@ -455,7 +433,8 @@ def build_spec() -> dict:
                     "description": (
                         "Re-reads exactly the fetches the config's plugins and "
                         "marketplaces name -- what the background refresh loop "
-                        "would do on its own -- and returns /health plus `rebuilt`. "
+                        "would do on its own -- and returns the catalogue report plus "
+                        "`rebuilt`. "
                         "Takes no input and needs no authorisation beyond "
                         "what the config has already decided."
                     ),

@@ -345,5 +345,5 @@ async def test_health_shows_the_resolved_description(tmp_path):
         app=server_of(KnowledgeBase(config, tmp_path / "cache")).http_app()
     )
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
-        health = (await http.get("/health")).json()
+        health = (await http.get("/health")).json()["components"]["catalogue"]
     assert health["libraries"]["up"]["description"] == "Upstream words."

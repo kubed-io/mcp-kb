@@ -68,7 +68,7 @@ def _pair(
 async def _health(knowledge_base):
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
-        return (await http.get("/health")).json()
+        return (await http.get("/health")).json()["components"]["catalogue"]
 
 
 async def _serves(knowledge_base, uri):
