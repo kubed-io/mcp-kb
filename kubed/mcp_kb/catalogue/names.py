@@ -74,7 +74,7 @@ class QualifiedNames:
 
     @cached_property
     def _needles(self) -> tuple[str, ...]:
-        """What a text must hold for any name to resolve: a plugin's name, then ``:``."""
+        """What a text must hold for a name to resolve: a plugin's name, then ``:``."""
         return tuple({f"{name}:" for name, _ in self.plugins})
 
     def address(self, plugin: str, skill: str) -> str | None:

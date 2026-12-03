@@ -441,9 +441,12 @@ class SkillIndex:
         """The skills a client restricted to ``scope`` may see."""
         return [s for s in self._skills if _admits(scope, s)]
 
-    def of_plugin(self, library: str, plugin: str, scope: Scope = EVERYTHING) -> list[Skill]:
+    def of_plugin(
+        self, library: str, plugin: str, scope: Scope = EVERYTHING
+    ) -> list[Skill]:
         """``visible``, narrowed to one plugin's skills in one library."""
-        return [s for s in self._by_plugin.get((library, plugin), ()) if _admits(scope, s)]
+        mine = self._by_plugin.get((library, plugin), ())
+        return [s for s in mine if _admits(scope, s)]
 
     def get(self, address: str, scope: Scope = EVERYTHING) -> Skill | None:
         """Look up one skill by its address, or None when absent or out of scope.

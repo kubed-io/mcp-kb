@@ -59,6 +59,7 @@ import mimetypes
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import TypeVar
 
 from ..mcp.scope import EVERYTHING, Scope
 from . import placeholders
@@ -82,6 +83,27 @@ RESERVED_NAMES = frozenset({INDEX, INDEX_JSON, LIBRARY_FILES})
 DIRECTORY = "inode/directory"
 # Distinct scopes a catalogue remembers listings for before starting over.
 MEMO_LIMIT = 64
+
+
+_V = TypeVar("_V")
+
+
+def _scoped(
+    memo: dict[Scope, dict[tuple[str, str], _V]], scope: Scope
+) -> dict[tuple[str, str], _V]:
+    """``memo``'s map for ``scope``; past MEMO_LIMIT scopes, the lot is dropped first.
+
+    A scope is the client's choice of tags, so the scopes are not bounded by the
+    catalogue; ``entries`` bounds its memo the same way.
+    """
+    found = memo.get(scope)
+    if found is None:
+        if len(memo) >= MEMO_LIMIT:
+            memo.clear()
+        found = memo[scope] = {}
+    return found
+
+
 # Where an agent definition says what kb knows of it (AGT-9).
 AGENT_META = "io.kubed.mcp-kb/agent"
 
@@ -283,8 +305,9 @@ class Catalogue:
         self._texts: dict[Path, str] = {}
         # What a plugin's skill directories and cited names come to, by plugin
         # and scope: every text of a plugin asks, once per key it is built for.
-        self._dirs: dict[tuple[str, str, Scope], dict[str, str]] = {}
-        self._names: dict[tuple[str, str, Scope], QualifiedNames] = {}
+        # Keyed by scope first, so they are bounded by MEMO_LIMIT as ``_memo`` is.
+        self._dirs: dict[Scope, dict[tuple[str, str], dict[str, str]]] = {}
+        self._names: dict[Scope, dict[tuple[str, str], QualifiedNames]] = {}
 
     # -- listing ------------------------------------------------------------
 
@@ -444,11 +467,11 @@ class Catalogue:
         Memoised per plugin and scope, like ``entries``: the map is shared, so
         read it, never edit it.
         """
-        key = (library, plugin, scope)
-        dirs = self._dirs.get(key)
+        memo = _scoped(self._dirs, scope)
+        dirs = memo.get((library, plugin))
         if dirs is not None:
             return dirs
-        dirs = self._dirs[key] = {}
+        dirs = memo[(library, plugin)] = {}
         for skill in self._index.of_plugin(library, plugin, scope):
             base = skill.root
             if not skill.path.is_relative_to(base):
@@ -471,10 +494,11 @@ class Catalogue:
 
         Memoised per plugin and scope, as ``plugin_skill_dirs`` is.
         """
-        key = (library, plugin, scope)
-        names = self._names.get(key)
+        memo = _scoped(self._names, scope)
+        names = memo.get((library, plugin))
         if names is None:
-            names = self._names[key] = self._qualified_names(library, plugin, scope)
+            names = self._qualified_names(library, plugin, scope)
+            memo[(library, plugin)] = names
         return names
 
     def _qualified_names(
