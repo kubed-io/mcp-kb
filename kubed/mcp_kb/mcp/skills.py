@@ -935,9 +935,11 @@ class SkillServing:
         for skill in skills:
             for base, resolved in spellings:
                 path = skill.path.resolve() if resolved else skill.path
-                if path.is_relative_to(base):
+                try:
                     folders[skill.address] = path.relative_to(base).as_posix()
-                    break
+                except ValueError:
+                    continue
+                break
         return folders
 
     def _unlisted(

@@ -15,6 +15,7 @@ from kubed.mcp import Context
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.catalogue import refresh, snapshot
+from kubed.mcp_kb.catalogue.uris import MEMO_LIMIT
 from kubed.mcp_kb.config import Config
 from kubed.mcp_kb.mcp.announce import _can_remember
 from kubed.mcp_kb.mcp.scope import Scope
@@ -647,6 +648,22 @@ def test_listings_are_memoised_per_scope(skills_dir, cache):
     assert catalogue.entries(Scope()) is catalogue.entries(Scope())
     assert catalogue.entries(Scope("deepsource")) is catalogue.entries(Scope("deepsource"))
     assert catalogue.entries(Scope("deepsource")) is not catalogue.entries(Scope())
+
+
+@pytest.mark.unit
+def test_a_plugins_dirs_and_names_are_memoised_and_bounded(skills_dir, cache):
+    """Scopes are the client's tags, so the per-plugin memos keep MEMO_LIMIT, as entries does."""
+    catalogue = KnowledgeBase(make_config(skills_dir), cache).snapshot.catalogue
+    dirs = catalogue.plugin_skill_dirs("deepsource", "plugin-a", Scope())
+    names = catalogue.qualified_names("deepsource", "plugin-a", Scope())
+
+    assert catalogue.plugin_skill_dirs("deepsource", "plugin-a", Scope()) is dirs
+    assert catalogue.qualified_names("deepsource", "plugin-a", Scope()) is names
+    for n in range(MEMO_LIMIT * 2):
+        catalogue.plugin_skill_dirs("deepsource", "plugin-a", Scope(f"tag-{n}"))
+        catalogue.qualified_names("deepsource", "plugin-a", Scope(f"tag-{n}"))
+    assert len(catalogue._dirs) <= MEMO_LIMIT
+    assert len(catalogue._names) <= MEMO_LIMIT
 
 
 # -- what a live client sees ---------------------------------------------------
