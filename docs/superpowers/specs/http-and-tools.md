@@ -33,7 +33,7 @@ parameters, so every request setting in this file takes its default.
 variable or with its flag (CFG-1). `transport` (`TRANSPORT`, `--transport`) is `http` (default) or
 `stdio`, kb's narrowing of kubed-mcp's four transports: `sse` or `streamable-http` is a config
 error (CFG-7). Over `http` the server binds `host` (`HOST`, `--host`, default `0.0.0.0`) and `port`
-(`PORT`, `--port`, default `8000`). `log_level` is HTTP-39's. The rest of the config is in
+(`PORT`, `--port`, default `8000`). `logging.level` is HTTP-39's. The rest of the config is in
 [config-and-sources.md](config-and-sources.md).
 
 ## `GET /health`
@@ -213,7 +213,7 @@ empty, which is no label. Both are set after the image's last `RUN`.
 read-only when the cache directory is a writable mount.
 
 **HTTP-39.** Every log line goes to stderr in one format, `<UTC time> <LEVEL> <logger>: <message>`,
-at the level set by `serving.log_level` (`LOG_LEVEL`, `--log-level`, default `INFO`) for every
+at the level set by `logging.level` (`LOG_LEVEL`, `--log-level`, default `INFO`) for every
 logger in the process. `LOG_LEVEL` is read case-insensitively, so `debug` is `DEBUG`.
 
 **HTTP-40.** Per-request traffic lines (uvicorn's access log, httpx's per-request lines) are

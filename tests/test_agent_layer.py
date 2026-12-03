@@ -162,25 +162,25 @@ def _nested(tmp_path: Path, *, main: bool) -> QuickMCP:
 
 
 async def test_the_agents_namespace_folder_needs_an_agent_of_its_own(tmp_path):
-    """PLUG-68 for ``agents://`` under 0.3.0 (observed, #85 Task 0).
+    """PLUG-68 for ``agent://`` under 0.3.0 (observed, #85 Task 0).
 
-    As for ``prompts://``: ``agents://lib`` is a folder only when ``lib`` itself
-    serves an agent, and then ``agents://lib/sub`` is a row in it.
+    As for ``prompt://``: ``agent://lib`` is a folder only when ``lib`` itself
+    serves an agent, and then ``agent://lib/sub`` is a row in it.
     """
     both = _nested(tmp_path / "a", main=True)
-    index = (await _text(both, "agents://lib/_index.md")).splitlines()
-    assert "agents://lib/helper.md: D." in index
-    assert "agents://lib/sub: A folder of agents in lib/sub" in index
+    index = (await _text(both, "agent://lib/_index.md")).splitlines()
+    assert "agent://lib/helper.md: D." in index
+    assert "agent://lib/sub: A folder of agents in lib/sub" in index
     assert (
-        await _text(both, "agents://lib/sub/_index.md")
-        == "agents://lib/sub/other.md: D.\n"
+        await _text(both, "agent://lib/sub/_index.md")
+        == "agent://lib/sub/other.md: D.\n"
     )
 
     only = _nested(tmp_path / "b", main=False)
     with pytest.raises(Exception) as miss:
-        await only.server.read_resource("agents://lib/_index.md")
+        await only.server.read_resource("agent://lib/_index.md")
     assert type(miss.value).__name__ == "NotFoundError"
     assert (
-        await _text(only, "agents://lib/sub/_index.md")
-        == "agents://lib/sub/other.md: D.\n"
+        await _text(only, "agent://lib/sub/_index.md")
+        == "agent://lib/sub/other.md: D.\n"
     )

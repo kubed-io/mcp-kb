@@ -151,7 +151,7 @@ With Docker running, start the bundled example from any directory — no clone o
 docker run --name mcp-kb -d -p 127.0.0.1:8000:8000 --mount type=volume,source=mcp-kb-cache,target=/var/cache/mcp-kb kubed/mcp-kb:latest
 ```
 
-The first start fetches four pinned GitHub libraries; follow progress with `docker logs -f mcp-kb`. Once ready, check `http://localhost:8000/health` and connect your MCP client to `http://localhost:8000/mcp`.
+The first start fetches four pinned GitHub libraries; follow progress with `docker logs -f mcp-kb`. Once ready, check `http://localhost:8000/ready` and connect your MCP client to `http://localhost:8000/mcp`.
 
 For custom config mounts, native Python setup on Windows or POSIX, and container lifecycle commands, see the **[Quick start](https://github.com/kubed-io/mcp-kb/wiki/Quick-Start)**.
 
@@ -190,7 +190,7 @@ Per request, on the MCP URL — each with a header form that beats it:
 | `?tag=a,b` | `Kb-Tag` | Restricts it to what carries all of those tags; repeat for any-of |
 | `?listed=` | `Kb-Listed` | What the listing holds: `skills` (the default), `prompts`, `agents` or `none` |
 | `?max=<n>` | `Kb-Max` | Lists at most n skills (100 by default); all for every one |
-| `?prefix=kb+` | `Kb-Resource-Prefix` | Writes a gateway's prefix before addresses in text |
+| `?prefix=kb+` | `Kb-Resource-Prefix` | Writes a gateway's form of every address in text: `skill://kb/x` for a skill, `kb+prompt://x` for the rest |
 
 The old `X-Skill-*` and `X-MCP-Resource-Prefix` names (and `?categories=`, `?tags=`) still work, though a pin under an old header yields to a client-sent `Kb-` one.
 
@@ -202,9 +202,9 @@ The old `X-Skill-*` and `X-MCP-Resource-Prefix` names (and `?categories=`, `?tag
 
 ## 🩺 Operations
 
-`GET /health` reports the generation being served, the skill and prompt counts, and three maps: the **libraries** and what each serves, the **plugins** and what each yielded, and the **fetches** — one per materialised tree — each `ok`, `stale` or `failed`. It needs no credentials and answers 200 whenever the process is serving, *including* when a fetch failed to load: one unreachable remote must not take a working catalogue down.
+`GET /health` is the liveness probe, and `GET /ready` and `GET /started` are the others. kb's part of `/health` is `components.catalogue`, which reports the generation being served, the skill and prompt counts, and three maps: the **libraries** and what each serves, the **plugins** and what each yielded, and the **fetches** — one per materialised tree — each `ok`, `stale` or `failed`. It needs no credentials and answers 200 whenever the process is serving, *including* when a fetch failed to load: one unreachable remote must not take a working catalogue down.
 
-`POST /reindex` rebuilds every fetch now and answers with the same body plus what it rebuilt. `GET /openapi.yaml` is the machine-readable contract for both.
+`POST /reindex` rebuilds every fetch now and answers with the same report plus what it rebuilt. `GET /openapi.yaml` is the machine-readable contract.
 
 📖 [Operations](https://github.com/kubed-io/mcp-kb/wiki/Operations) · [Endpoints](https://github.com/kubed-io/mcp-kb/wiki/Endpoints)
 

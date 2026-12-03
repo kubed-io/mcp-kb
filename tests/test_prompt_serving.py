@@ -290,7 +290,7 @@ async def test_elicitation_survives_the_prefix(tmp_path):
             got = await client.get_prompt("lib_ask", {})
     text = got.messages[0].content.text
     assert asked == ["The lib_ask prompt needs app."]
-    assert text == "Read kb+skill://lib/shared/x.md for nextcloud.\n"
+    assert text == "Read skill://kb/lib/shared/x.md for nextcloud.\n"
     assert "kb+kb+" not in text
 
 

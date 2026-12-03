@@ -22,7 +22,7 @@ below it whole. A blank value is unset.
 | `serving.transport` | `TRANSPORT` | `--transport` | `http` (`stdio` or `http`) |
 | `serving.host` | `HOST` | `--host` | `0.0.0.0` |
 | `serving.port` | `PORT` | `--port` | `8000` |
-| `serving.log_level` | `LOG_LEVEL` | `--log-level` | `INFO` |
+| `logging.level` | `LOG_LEVEL` | `--log-level` | `INFO` |
 | `serving.graceful_timeout` | `GRACEFUL_TIMEOUT` | `--graceful-timeout` | `15` |
 | `telemetry.profiles` | `TELEMETRY_PROFILES` | `--telemetry-profiles` | none |
 | `telemetry.profile_cpu` | `TELEMETRY_PROFILE_CPU` | `--telemetry-profile-cpu` | `true` |

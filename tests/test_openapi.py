@@ -105,7 +105,11 @@ def test_the_document_validates():
     validator.validate(build_spec())
 
 
-def test_every_registered_route_except_openapi_yaml_is_documented(knowledge_base):
+# kubed-mcp 0.9's probes: its own routes, described in its own document.
+PROBES = {"/health", "/started", "/ready"}
+
+
+def test_every_registered_route_kb_owns_is_documented(knowledge_base):
     """The path list comes from the LIVE app, not a second hand-kept list.
 
     `mcp._additional_http_routes` is exactly what `@mcp.custom_route`
@@ -115,7 +119,7 @@ def test_every_registered_route_except_openapi_yaml_is_documented(knowledge_base
     watching it fail before removing it again.
     """
     registered = {route.path for route in server_of(knowledge_base)._additional_http_routes}
-    assert registered - {"/openapi.yaml"} == set(build_spec()["paths"])
+    assert registered - PROBES - {"/openapi.yaml"} == set(build_spec()["paths"])
 
 
 async def test_the_served_document_equals_the_built_one(knowledge_base):
@@ -204,7 +208,7 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
     """
     transport = httpx.ASGITransport(app=server_of(every_status).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
-        body = (await http.get("/health")).json()
+        body = (await http.get("/health")).json()["components"]["catalogue"]
 
     assert {info["status"] for info in body["fetches"].values()} == {
         "ok",
@@ -247,7 +251,7 @@ async def test_a_health_response_with_plugin_notes_validates(tmp_path):
     knowledge_base = KnowledgeBase(config, tmp_path / "cache")
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
-        body = (await http.get("/health")).json()
+        body = (await http.get("/health")).json()["components"]["catalogue"]
 
     assert body["plugins"]["kit"]["notes"] == [
         "skills path 'extra' does not start with ./"
@@ -274,7 +278,7 @@ async def test_a_health_response_with_layer_rows_validates(tmp_path):
     knowledge_base = KnowledgeBase(config, tmp_path / "cache")
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
-        body = (await http.get("/health")).json()
+        body = (await http.get("/health")).json()["components"]["catalogue"]
 
     assert body["plugins"]["kit"]["skipped"] == [
         {"path": "skills/big", "reason": BIG_REASON}
@@ -289,7 +293,7 @@ async def test_a_failed_fetch_carries_only_its_status_and_error(every_status):
     is checked here rather than the field list, which a superset satisfies."""
     transport = httpx.ASGITransport(app=server_of(every_status).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
-        fetches = (await http.get("/health")).json()["fetches"]
+        fetches = (await http.get("/health")).json()["components"]["catalogue"]["fetches"]
 
     assert [
         set(info) for info in fetches.values() if info["status"] == "failed"
@@ -320,7 +324,7 @@ async def test_health_counts_the_agents_and_validates(tmp_path):
     knowledge_base = agents_tree(tmp_path).knowledge_base(tmp_path / "cache")
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
-        health = (await http.get("/health")).json()
+        health = (await http.get("/health")).json()["components"]["catalogue"]
         reindex = (await http.post("/reindex")).json()
 
     assert health["agents"] == 5

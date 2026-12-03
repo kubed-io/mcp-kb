@@ -386,7 +386,7 @@ async def test_the_mirror_reads_what_resources_read_does(server_url):  # noqa: F
             read = await client.read_resource(uri)
             assert tool.content[0].text == read[0].text
         index = (await client.read_resource("skill://flatsource/alpha/_index.md"))[0].text
-        assert index.startswith("kb+skill://flatsource/alpha/SKILL.md: ")
+        assert index.startswith("skill://kb/flatsource/alpha/SKILL.md: ")
 
 
 def _serve(knowledge_base):

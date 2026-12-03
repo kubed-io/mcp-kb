@@ -5,7 +5,7 @@ name: 🧹 Lint
 #
 #   Dependency Audit  pip-audit over the resolved RUNTIME dependency set
 #   Dockerfile Lint   hadolint over the image that actually ships
-#   OpenAPI Spec      redocly over the generated /health, /reindex contract
+#   OpenAPI Spec      redocly over the generated /reindex contract
 #
 # A failure here is the code agent's to fix before any review (pr.yml's collector). The
 # scanners, whose findings go to code scanning, are quality.yml.

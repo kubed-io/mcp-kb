@@ -51,9 +51,9 @@ async def test_old_names_still_work(server_url, row):  # noqa: F811
 async def test_prefix_names(server_url):  # noqa: F811
     for header in ("Kb-Resource-Prefix", "X-MCP-Resource-Prefix"):
         async with _client(server_url, {header: "kb+"}) as client:
-            assert "kb+skill://" in client.instructions
+            assert "skill://kb/" in client.instructions
     async with _client(server_url + "?prefix=kb%2B", {}) as client:
-        assert "kb+skill://" in client.instructions
+        assert "skill://kb/" in client.instructions
 
 
 @pytest.mark.parametrize("row", SETTINGS, ids=IDS)
@@ -66,8 +66,8 @@ async def test_new_header_beats_its_alias(server_url, row):  # noqa: F811
 async def test_new_header_beats_its_alias_for_the_prefix(server_url):  # noqa: F811
     new, old = "Kb-Resource-Prefix", "X-MCP-Resource-Prefix"
     async with _client(server_url, {new: "new+", old: "old+"}) as client:
-        assert "new+skill://" in client.instructions
-        assert "old+skill://" not in client.instructions
+        assert "skill://new/" in client.instructions
+        assert "skill://old/" not in client.instructions
 
 
 async def test_precedence_runs_header_then_param(server_url):  # noqa: F811

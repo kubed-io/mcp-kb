@@ -74,8 +74,8 @@ def _section(
     else:
         lines.append(f"Skills: {uri}")
     for label, scheme, namespaces in (
-        ("Prompts", "prompts", folders.prompts),
-        ("Agents", "agents", folders.agents),
+        ("Prompts", "prompt", folders.prompts),
+        ("Agents", "agent", folders.agents),
     ):
         line = kind_pointer(label, scheme, text.name, namespaces)
         if line is not None:

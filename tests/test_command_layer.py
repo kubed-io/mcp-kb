@@ -68,25 +68,25 @@ async def test_a_namespace_named_like_the_server_has_no_prefix(tmp_path):
 
 async def test_a_served_command_adds_no_listing_row(tmp_path):
     rows = await _listed_uris(tmp_path, "lib")
-    assert not [uri for uri in rows if uri.startswith("prompts://")]
+    assert not [uri for uri in rows if uri.startswith("prompt://")]
 
 
 async def test_a_served_commands_prompts_address(tmp_path):
-    """P6: what ``prompts://`` reads as under the pinned rc (observed, rc2).
+    """P6: what ``prompt://`` reads as under the pinned rc (observed, rc2).
 
-    ``prompts://lib/commands/top.md`` is a miss: the layer's ``place`` is the file's
+    ``prompt://lib/commands/top.md`` is a miss: the layer's ``place`` is the file's
     path below its commands folder, so ``commands/`` is not in the address. The
     spelling ``_file_uri("prompts", "lib", ("top.md",))`` builds,
-    ``prompts://lib/top.md``, reads, and gives the file's raw text, frontmatter
+    ``prompt://lib/top.md``, reads, and gives the file's raw text, frontmatter
     included. It is never listed (see the listing test above).
     """
     mcp = _served(tmp_path, "lib")
 
     with pytest.raises(Exception) as miss:
-        await mcp.server.read_resource("prompts://lib/commands/top.md")
+        await mcp.server.read_resource("prompt://lib/commands/top.md")
     assert type(miss.value).__name__ == "NotFoundError"
 
-    result = await mcp.server.read_resource("prompts://lib/top.md")
+    result = await mcp.server.read_resource("prompt://lib/top.md")
     assert [item.content for item in result.contents] == [_FILE]
 
 
@@ -125,29 +125,29 @@ def _nested(tmp_path: Path, *, main: bool) -> QuickMCP:
 async def test_the_namespace_folder_needs_a_prompt_of_its_own(tmp_path):
     """PLUG-68 under 0.3.0 (observed, #85 Task 0).
 
-    ``prompts://lib`` is a folder only when the namespace ``lib`` itself serves a
+    ``prompt://lib`` is a folder only when the namespace ``lib`` itself serves a
     prompt; then each served ``lib/<plugin>`` is a row in it, as
-    ``prompts://lib/sub: A folder of prompts in lib/sub``. With only ``lib/sub``
-    serving, ``prompts://lib/_index.md`` is a miss like any absent address, and
-    ``prompts://lib/sub/_index.md`` reads. So INS-19 falls back to each plugin
+    ``prompt://lib/sub: A folder of prompts in lib/sub``. With only ``lib/sub``
+    serving, ``prompt://lib/_index.md`` is a miss like any absent address, and
+    ``prompt://lib/sub/_index.md`` reads. So INS-19 falls back to each plugin
     folder (D2).
     """
     both = _nested(tmp_path / "a", main=True)
-    index = await _text(both, "prompts://lib/_index.md")
-    assert "prompts://lib/top.md: D." in index.splitlines()
-    assert "prompts://lib/sub: A folder of prompts in lib/sub" in index.splitlines()
+    index = await _text(both, "prompt://lib/_index.md")
+    assert "prompt://lib/top.md: D." in index.splitlines()
+    assert "prompt://lib/sub: A folder of prompts in lib/sub" in index.splitlines()
     assert (
-        await _text(both, "prompts://lib/sub/_index.md")
-        == "prompts://lib/sub/x.md: D.\n"
+        await _text(both, "prompt://lib/sub/_index.md")
+        == "prompt://lib/sub/x.md: D.\n"
     )
 
     only = _nested(tmp_path / "b", main=False)
     with pytest.raises(Exception) as miss:
-        await only.server.read_resource("prompts://lib/_index.md")
+        await only.server.read_resource("prompt://lib/_index.md")
     assert type(miss.value).__name__ == "NotFoundError"
     assert (
-        await _text(only, "prompts://lib/sub/_index.md")
-        == "prompts://lib/sub/x.md: D.\n"
+        await _text(only, "prompt://lib/sub/_index.md")
+        == "prompt://lib/sub/x.md: D.\n"
     )
 
 
@@ -169,10 +169,10 @@ async def test_the_namespace_folder_needs_a_prompt_of_its_own(tmp_path):
     ],
 )
 async def test_two_commands_at_one_place(tmp_path, commands, kept, skipped, first):
-    """The ``prompts://`` place collision under 0.3.0 (observed, #85 Task 0; D4).
+    """The ``prompt://`` place collision under 0.3.0 (observed, #85 Task 0; D4).
 
     ``commands/prompts/x.md`` (by the ``./commands`` entry) and ``prompts/x.md`` (by
-    its own) are both ``prompts://lib/prompts/x.md``. The file the manifest lists
+    its own) are both ``prompt://lib/prompts/x.md``. The file the manifest lists
     first keeps the address and its prompt; the other is skipped whole, its prompt
     included, and the plugin's ``skipped`` says why. kb hands the layer its entries
     at their first file in path order (``harvest.command_entries``), so under kb the
@@ -188,9 +188,9 @@ async def test_two_commands_at_one_place(tmp_path, commands, kept, skipped, firs
     mcp.serve(staging)
 
     assert [prompt.name for prompt in await mcp.server.list_prompts()] == [kept]
-    index = await _text(mcp, "prompts://lib/prompts/_index.md")
-    assert index == "prompts://lib/prompts/x.md: D.\n"
+    index = await _text(mcp, "prompt://lib/prompts/_index.md")
+    assert index == "prompt://lib/prompts/x.md: D.\n"
     (plugin,) = mcp.plugins
     assert dict(plugin.skipped) == {
-        skipped: f"prompts://lib/prompts/x.md is already served by {first}"
+        skipped: f"prompt://lib/prompts/x.md is already served by {first}"
     }

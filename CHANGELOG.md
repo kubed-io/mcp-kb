@@ -48,6 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **BREAKING:** `GET /health` is kubed-mcp's: kb's report moves to `components.catalogue`, and `GET /ready` and `GET /started` join it; point probes at them.
+- **BREAKING:** Prompts and agents read at `prompt://` and `agent://`, not `prompts://` and `agents://`.
+- **BREAKING:** Behind a prefix (`Kb-Resource-Prefix: kb+`), a skill address is written `skill://kb/x`, as the gateway lists it; `kb+skill://x` still reads.
+- **BREAKING:** The log level is `logging.level` in a config file; `LOG_LEVEL` and `--log-level` are as they were.
 - **BREAKING:** A deployment serving more than 100 skills now lists only the first 100 (in config order) in `skills/list` and `resources/list` unless `Kb-Max` (`?max=`, `DELIVERY_MAX`) is set, `all` for every one; a cut skill still reads, and the instructions say when the list was cut.
 - **BREAKING:** `CONFIG_FILE` and `--config-file` name the config file, in place of `CONFIG` and `--config`; a leftover `CONFIG` stops the boot, and outside the image no file is read unless one is named.
 - `mcp-kb schema` prints the whole config's schema, with each item's env var and flag.

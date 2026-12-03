@@ -149,7 +149,7 @@ async def test_the_listing_is_the_plugin_layers_rows_then_kbs_files_rows(skills_
 
 async def test_kubed_mcp_serves_the_prompts(tmp_path):
     """The prompts are the plugin layer's, under kb's names (PLG-25); a command
-    lists no resource row, and reads unlisted at ``prompts://<namespace>/<place>``,
+    lists no resource row, and reads unlisted at ``prompt://<namespace>/<place>``,
     its raw text, where ``<place>`` is its path below the entry that read it (P6)."""
     command = "---\ndescription: Say it.\n---\nSay it.\n"
     skill = "---\nname: {0}\ndescription: Skill {0}.\n---\n{0}\n"
@@ -172,14 +172,14 @@ async def test_kubed_mcp_serves_the_prompts(tmp_path):
         rows = [str(r.uri) for r in await client.list_resources()]
         read = {
             uri: await _text(client, uri)
-            for uri in ("prompts://lib/a/hello.md", "prompts://lib/b/prompts/x.md")
+            for uri in ("prompt://lib/a/hello.md", "prompt://lib/b/prompts/x.md")
         }
         with pytest.raises(MCPError):
-            await client.read_resource("prompts://lib/a/commands/hello.md")
+            await client.read_resource("prompt://lib/a/commands/hello.md")
         assert await _text(client, "skill://lib/a/sa/SKILL.md")
     assert names == [p.name for p in knowledge_base.snapshot.prompts]
     assert sorted(names) == ["lib_hello", "lib_x"]
-    assert not [uri for uri in rows if uri.startswith("prompts://")]
+    assert not [uri for uri in rows if uri.startswith("prompt://")]
     assert set(read.values()) == {command}
 
 
@@ -279,7 +279,7 @@ async def test_one_prefix_wins_everywhere(tmp_path):
             index = await _text(client, "kb+skill://lib/_index.md")
             agent = await ext_request(client, "agents/get", name="lib_helper")
     for text in (body, index, agent["instructions"]):
-        assert "kb+skill://" in text
+        assert "skill://kb/" in text
         assert "other+" not in text
 
 
@@ -699,5 +699,5 @@ async def test_kbs_index_json_carries_the_prefix_as_its_index_md_does(tmp_path):
             theirs = await _text(client, "skill://lib/kit/_index.json")
             md = await _text(client, "skill://lib/_index.md")
     for text in (ours, theirs, md):
-        assert "kb+skill://" in text
-        assert re.search(r"(?<![+\w])skill://", text) is None, text
+        assert "skill://kb/" in text
+        assert re.search(r"(?<![+\w])skill://(?!kb/)", text) is None, text

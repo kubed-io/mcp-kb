@@ -3,7 +3,7 @@
 kb serves the subagent definitions that plugins ship, through the draft MCP Agent Discovery
 Extension (`io.modelcontextprotocol/agents`, agents-wg proposal 0000 at `137d88b`, targeting MCP
 `2026-07-28`). It serves definitions only. The host builds and runs the agent. Agents are never
-served as prompts or tools, and as a resource only at `agents://` (AGT-18, AGT-19), which the
+served as prompts or tools, and as a resource only at `agent://` (AGT-18, AGT-19), which the
 instructions point at (INS-19), and at `skill://` only when an operator's `files:` glob names one
 (AGT-3). The extension is kubed-mcp's plugin layer's: it serves the agents of the plugins kb adds to
 its plugin set (SKL-58), named, read and rewritten as this file says.
@@ -197,15 +197,15 @@ alone, which every scope that sees the agent also sees.
   `frontmatter` stays verbatim, and the addresses are never prefixed (SKL-41).
 
 **AGT-18.** An agent's file also reads as a resource at
-`agents://<namespace>/<path>`: its plugin's namespace in the library (SKL-59), and the file's path
+`agent://<namespace>/<path>`: its plugin's namespace in the library (SKL-59), and the file's path
 below `agents/`. A file from a listed folder sits below that folder, and a listed file outside both
-below the plugin root. A renamed agent (AGT-8) reads at `agents://<namespace>/<name>@<plugin>.md`. It is in no listing unless
+below the plugin root. A renamed agent (AGT-8) reads at `agent://<namespace>/<name>@<plugin>.md`. It is in no listing unless
 the request's `Listed` setting names `agents` (DLV-8). It is held to the request's scope as
 `agents/get` is, and out of scope it fails as an absent address does. It reads as the plugin layer
 builds the file, after kb's rewriter and the prefix.
 
 **AGT-19.** Every folder holding a served agent file is a directory with `_index.md` and
-`_index.json` (kubed-mcp's PLUG-68), under the request's scope. `agents://<library>` is one only
+`_index.json` (kubed-mcp's PLUG-68), under the request's scope. `agent://<library>` is one only
 when the main plugin serves an agent. The instructions point at it, or at each plugin folder that
 serves one (INS-19).
 

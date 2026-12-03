@@ -171,7 +171,7 @@ async def test_unknown_category_lists_library_categories(server_url):
 def test_health_shows_library_categories(server_url):
     url = server_url.removesuffix("/mcp") + "/health"
     with urllib.request.urlopen(url) as response:
-        body = json.loads(response.read())
+        body = json.loads(response.read())["components"]["catalogue"]
     libraries = body["libraries"]
     assert libraries["alpha"]["categories"] == ["dev"]
     assert libraries["beta"]["categories"] == ["dev"]

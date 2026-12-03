@@ -60,7 +60,7 @@ def _kb(tmp_path, build, globs, name="src"):
 async def _health(knowledge_base):
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
-        return (await http.get("/health")).json()
+        return (await http.get("/health")).json()["components"]["catalogue"]
 
 
 async def _read(knowledge_base, uri):

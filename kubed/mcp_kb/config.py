@@ -22,7 +22,7 @@ the file                      ``CONFIG_FILE``       ``--config-file``       none
 ``serving.transport``         ``TRANSPORT``         ``--transport``         ``http``
 ``serving.host``              ``HOST``              ``--host``              ``0.0.0.0``
 ``serving.port``              ``PORT``              ``--port``              ``8000``
-``serving.log_level``         ``LOG_LEVEL``         ``--log-level``         ``INFO``
+``logging.level``             ``LOG_LEVEL``         ``--log-level``         ``INFO``
 ``serving.graceful_timeout``  ``GRACEFUL_TIMEOUT``  ``--graceful-timeout``  ``15``
 ``telemetry.*``               ``TELEMETRY_*``       ``--telemetry-*``       kubed-mcp's
 ``delivery.*``                ``DELIVERY_*``        ``--delivery-*``        none
@@ -70,6 +70,7 @@ from urllib.parse import urlsplit
 from kubed.mcp import Field as Item
 from kubed.mcp import (
     LoadedConfig,
+    OpenAPISettings,
     ServingSettings,
     TelemetrySettings,
     config,
@@ -84,6 +85,8 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+
+from .health import CatalogueHealth
 
 if TYPE_CHECKING:  # the one direction that would be a cycle at runtime
     from .plugins.address import Address
@@ -601,8 +604,7 @@ class Serving(ServingSettings):
 
     kb serves ``http`` on every address by default, as a container does, and
     serves ``stdio`` or ``http`` alone: ``sse`` and ``streamable-http`` are a
-    config error. ``port``, ``log_level`` and ``graceful_timeout`` are
-    kubed-mcp's as they are.
+    config error. ``port`` and ``graceful_timeout`` are kubed-mcp's as they are.
     """
 
     transport: Literal["stdio", "http"] = Item(
@@ -648,14 +650,30 @@ class Telemetry(TelemetrySettings):
         return profiles
 
 
-SECTIONS: tuple[type[BaseModel], ...] = (Config, Serving, Telemetry)
-"""kb's sections, composed after kubed-mcp's built-ins: the root, then the two
+@config("openapi")
+class OpenAPI(OpenAPISettings):
+    """kubed-mcp's ``openapi`` section, off by default.
+
+    kb serves its own hand-built document at ``/openapi.yaml`` (``routes.py``),
+    which describes ``/reindex``; kubed-mcp's built-in would answer that path
+    first, and serve ``/openapi.json`` and ``/config.schema.json`` besides, which
+    kb has never served. Set ``OPENAPI_ENABLED`` to take kubed-mcp's instead.
+    """
+
+    enabled: bool = Item(
+        False,
+        doc="Whether the server serves kubed-mcp's OpenAPI document and config schema.",
+        env="OPENAPI_ENABLED",
+        arg="--openapi-enabled",
+    )
+
+
+SECTIONS: tuple[type[BaseModel], ...] = (Config, Serving, Telemetry, OpenAPI)
+"""kb's sections, composed after kubed-mcp's built-ins: the root, then the
 built-ins kb changes. ``delivery`` is kubed-mcp's as it is."""
 
 
-def load(
-    argv: Sequence[str], environ: Mapping[str, str] | None = None
-) -> LoadedConfig:
+def load(argv: Sequence[str], environ: Mapping[str, str] | None = None) -> LoadedConfig:
     """The config, loaded once from the file, ``environ`` and ``argv``.
 
     ``environ`` is ``os.environ`` when None. kubed-mcp's error names each item
@@ -666,7 +684,12 @@ def load(
         ConfigError: the config did not load.
     """
     try:
-        return load_config(sections=SECTIONS, argv=list(argv), environ=environ)
+        return load_config(
+            sections=SECTIONS,
+            components=(CatalogueHealth(),),
+            argv=list(argv),
+            environ=environ,
+        )
     except ValueError as exc:
         message = scrub(str(exc))
     raise ConfigError(message)

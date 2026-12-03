@@ -257,7 +257,7 @@ async def test_a_skill_citing_its_plugins_skills_through_the_root_reads_them(url
 async def test_a_skills_rendered_citation_with_a_prefix(url):
     """The map carries no prefix, so the gateway's is written exactly once."""
     body = await _read(url, "skill://kit/cite/SKILL.md", prefix="kb+")
-    assert "A kb+skill://kit/writing/notes.md\n" in body
+    assert "A skill://kb/kit/writing/notes.md\n" in body
     assert "kb+kb+" not in body
 
 
@@ -273,7 +273,7 @@ async def test_a_prompts_rendered_citation_with_a_prefix(url):
     """The map carries no prefix, so the gateway's is written exactly once."""
     async with _client(url, prefix="kb+") as client:
         text = (await client.get_prompt("kit_cite")).messages[0].content.text
-    assert "A kb+skill://kit/writing/notes.md\n" in text
+    assert "A skill://kb/kit/writing/notes.md\n" in text
     assert "kb+kb+" not in text
 
 

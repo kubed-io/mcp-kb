@@ -174,17 +174,17 @@ def test_blank_lines_inside_a_description_cannot_open_a_section(tmp_path):
 
 @pytest.mark.unit
 def test_kind_pointer_names_the_library_index_when_the_main_plugin_serves():
-    assert kind_pointer("Prompts", "prompts", "lib", ("lib", "lib/a")) == (
-        "Prompts: prompts://lib/_index.md"
+    assert kind_pointer("Prompts", "prompt", "lib", ("lib", "lib/a")) == (
+        "Prompts: prompt://lib/_index.md"
     )
 
 
 @pytest.mark.unit
 def test_the_pointer_falls_back_to_each_plugin_folder():
-    assert kind_pointer("Agents", "agents", "lib", ("lib/a", "lib/b")) == (
-        "Agents: agents://lib/a/_index.md, agents://lib/b/_index.md"
+    assert kind_pointer("Agents", "agent", "lib", ("lib/a", "lib/b")) == (
+        "Agents: agent://lib/a/_index.md, agent://lib/b/_index.md"
     )
-    assert kind_pointer("Agents", "agents", "lib", ()) is None
+    assert kind_pointer("Agents", "agent", "lib", ()) is None
 
 
 @pytest.mark.unit
@@ -193,8 +193,8 @@ def test_prompt_and_agent_lines_follow_the_skills_pointer(tmp_path):
     cat = _catalogue(tmp_path, {text: ["x"]})
     folders = {"lib": Folders(prompts=("lib",), agents=("lib/a", "lib/b"))}
     assert _build(cat, folders=folders) == (
-        "L.\nSkills: skill://lib/_index.md\nPrompts: prompts://lib/_index.md\n"
-        "Agents: agents://lib/a/_index.md, agents://lib/b/_index.md\n\n" + RES_FOOTER
+        "L.\nSkills: skill://lib/_index.md\nPrompts: prompt://lib/_index.md\n"
+        "Agents: agent://lib/a/_index.md, agent://lib/b/_index.md\n\n" + RES_FOOTER
     )
 
 
@@ -203,7 +203,7 @@ def test_the_names_form_keeps_the_lines(tmp_path):
     cat = _catalogue(tmp_path, {LibraryText("lib"): ["x"]})
     out = _build(cat, folders={"lib": Folders(prompts=("lib",))})
     assert out.startswith(
-        "Skills (skill://lib/_index.md): x\nPrompts: prompts://lib/_index.md\n\n"
+        "Skills (skill://lib/_index.md): x\nPrompts: prompt://lib/_index.md\n\n"
     )
 
 
@@ -214,11 +214,11 @@ def test_each_section_gets_its_own_lines_and_an_unselected_library_none(tmp_path
     folders = {"b": Folders(agents=("b",)), "c": Folders(prompts=("c",))}
     assert _build(cat, folders=folders) == (
         "[a]\nA.\nSkills: skill://a/_index.md\n\n"
-        "[b]\nB.\nSkills: skill://b/_index.md\nAgents: agents://b/_index.md\n\n"
+        "[b]\nB.\nSkills: skill://b/_index.md\nAgents: agent://b/_index.md\n\n"
         + RES_FOOTER
     )
     assert _build(cat, folders=folders, resources=False).endswith(
-        "Agents: agents://b/_index.md\n\n" + TOOLS_FOOTER
+        "Agents: agent://b/_index.md\n\n" + TOOLS_FOOTER
     )
 
 
@@ -227,8 +227,8 @@ def test_the_lines_are_prefixed_once(tmp_path):
     cat = _catalogue(tmp_path, {LibraryText("lib", list_skills=False): ["x"]})
     folders = {"lib": Folders(prompts=("lib",), agents=("lib",))}
     out = prefixed(_build(cat, folders=folders), "kb+")
-    assert "Prompts: kb+prompts://lib/_index.md" in out.splitlines()
-    assert "Agents: kb+agents://lib/_index.md" in out.splitlines()
+    assert "Prompts: kb+prompt://lib/_index.md" in out.splitlines()
+    assert "Agents: kb+agent://lib/_index.md" in out.splitlines()
     assert "kb+kb+" not in prefixed(out, "kb+")
 
 
@@ -593,10 +593,10 @@ def test_prefixed_pointer_and_footer(tmp_path):
         "kb+",
     )
     assert out.splitlines()[0] == (
-        "Skills (kb+skill://flatsource/_index.md): alpha, beta"
+        "Skills (skill://kb/flatsource/_index.md): alpha, beta"
     )
     assert out.splitlines()[-1] == (
-        "Read a listed skill at kb+skill://<library>/<path>/SKILL.md; read its "
+        "Read a listed skill at skill://kb/<library>/<path>/SKILL.md; read its "
         "_manifest in place of SKILL.md for the other files it ships."
     )
 
@@ -609,7 +609,7 @@ def test_prefixed_pointer_without_names_and_notes(tmp_path):
         build_instructions(cat, EVERYTHING, resources=True),
         "kb+",
     )
-    assert "Start at kb+skill://a/x/SKILL.md." in out.splitlines()
+    assert "Start at skill://kb/a/x/SKILL.md." in out.splitlines()
 
 
 @pytest.mark.unit
@@ -621,8 +621,8 @@ def test_prefixed_multi_library_pointers(tmp_path):
         "kb+",
     )
     lines = out.splitlines()
-    assert "Skills: kb+skill://a/_index.md" in lines
-    assert "Skills: kb+skill://b/_index.md" in lines
+    assert "Skills: skill://kb/a/_index.md" in lines
+    assert "Skills: skill://kb/b/_index.md" in lines
 
 
 @pytest.mark.unit
@@ -641,7 +641,7 @@ def test_the_text_is_built_unprefixed(tmp_path):
 def test_prefixed_instructions_never_double_prefix(tmp_path):
     a = LibraryText("a", "A.", "See kb+skill://a/x/SKILL.md and myskill://a.")
     out = prefixed(_build(_catalogue(tmp_path, {a: ["x"]}), EVERYTHING), "kb+")
-    assert "See kb+skill://a/x/SKILL.md and myskill://a." in out.splitlines()
+    assert "See skill://kb/a/x/SKILL.md and myskill://a." in out.splitlines()
 
 
 @pytest.mark.integration
@@ -649,11 +649,11 @@ def test_prefixed_instructions_never_double_prefix(tmp_path):
 async def test_instructions_follow_headers(server_url, mode):  # noqa: F811
     headers = {"Kb-Library": "flatsource", "Kb-Resource-Prefix": "kb+"}
     text = await told(server_url, mode, headers)
-    assert "Skills (kb+skill://flatsource/_index.md): alpha, beta" in (
+    assert "Skills (skill://kb/flatsource/_index.md): alpha, beta" in (
         text.splitlines()
     )
     assert text.splitlines()[-1] == (
-        "Read a listed skill at kb+skill://<library>/<path>/SKILL.md; read its "
+        "Read a listed skill at skill://kb/<library>/<path>/SKILL.md; read its "
         "_manifest in place of SKILL.md for the other files it ships."
     )
 
@@ -731,11 +731,11 @@ def test_folders_are_the_namespaces_serving_each_kind(tmp_path):
 async def test_every_pointed_index_reads(tmp_path, mode):
     kb = KnowledgeBase(_three(tmp_path), tmp_path / "cache")
     expected = {
-        "": ["Prompts: prompts://lib/_index.md", "Agents: agents://lib/b/_index.md"],
-        "?tag=t": ["Prompts: prompts://lib/a/_index.md"],
+        "": ["Prompts: prompt://lib/_index.md", "Agents: agent://lib/b/_index.md"],
+        "?tag=t": ["Prompts: prompt://lib/a/_index.md"],
         "?library=lib": [
-            "Prompts: prompts://lib/_index.md",
-            "Agents: agents://lib/b/_index.md",
+            "Prompts: prompt://lib/_index.md",
+            "Agents: agent://lib/b/_index.md",
         ],
     }
     with served(kb) as url:
@@ -746,8 +746,8 @@ async def test_every_pointed_index_reads(tmp_path, mode):
                 assert (await _read(url + query, mode, uri))[0].text, (query, uri)
         # Out of scope reads as absent does (SCP-27).
         scoped = url + "?tag=t"
-        assert await _miss(scoped, mode, "prompts://lib/_index.md") == (
-            await _miss(scoped, mode, "prompts://nope/_index.md")
+        assert await _miss(scoped, mode, "prompt://lib/_index.md") == (
+            await _miss(scoped, mode, "prompt://nope/_index.md")
         )
 
 
@@ -767,7 +767,7 @@ async def test_a_library_without_a_main_plugin_points_at_its_folders(tmp_path):
     with served(kb) as url:
         pointers = _pointers(await told(url, "default"))
         assert pointers == [
-            "Prompts: prompts://lib/a/_index.md, prompts://lib/c/_index.md"
+            "Prompts: prompt://lib/a/_index.md, prompt://lib/c/_index.md"
         ]
         for uri in _addresses(pointers):
             assert (await _read(url, "default", uri))[0].text
@@ -798,13 +798,13 @@ def test_a_refused_plugin_adds_no_folder(tmp_path):
 async def test_a_refresh_drops_the_prompts_line(tmp_path, mode):
     kb = KnowledgeBase(_three(tmp_path), tmp_path / "cache")
     with served(kb) as url:
-        assert "Prompts: prompts://lib/_index.md" in await told(url, mode)
+        assert "Prompts: prompt://lib/_index.md" in await told(url, mode)
         (tmp_path / "lib" / "main" / "commands" / "top.md").unlink()
         (tmp_path / "lib" / "a" / "commands" / "hello.md").unlink()
         kb.refresh(force=True)
         text = await told(url, mode)
     assert not [line for line in text.splitlines() if line.startswith("Prompts:")]
-    assert "Agents: agents://lib/b/_index.md" in text.splitlines()
+    assert "Agents: agent://lib/b/_index.md" in text.splitlines()
 
 
 @pytest.mark.unit
@@ -825,10 +825,10 @@ def test_a_refresh_between_the_pin_and_the_instructions(tmp_path):
     assert kb.snapshot.folders() == {"lib": Folders(agents=("lib/b",))}
 
     pinned = request.run(instructions, on)
-    assert "Prompts: prompts://lib/_index.md" in pinned.splitlines()
+    assert "Prompts: prompt://lib/_index.md" in pinned.splitlines()
     fresh = contextvars.Context().run(instructions, on)
     assert not [line for line in fresh.splitlines() if line.startswith("Prompts:")]
-    assert "Agents: agents://lib/b/_index.md" in fresh.splitlines()
+    assert "Agents: agent://lib/b/_index.md" in fresh.splitlines()
 
 
 @pytest.mark.integration
@@ -837,8 +837,8 @@ async def test_the_lines_carry_the_prefix(tmp_path, mode):
     kb = KnowledgeBase(_three(tmp_path), tmp_path / "cache")
     with served(kb) as url:
         text = await told(url, mode, {"Kb-Resource-Prefix": "kb+"})
-    assert "Prompts: kb+prompts://lib/_index.md" in text.splitlines()
-    assert "Agents: kb+agents://lib/b/_index.md" in text.splitlines()
+    assert "Prompts: kb+prompt://lib/_index.md" in text.splitlines()
+    assert "Agents: kb+agent://lib/b/_index.md" in text.splitlines()
 
 
 # -- kubed-mcp's Via, as pinned -----------------------------------------------
@@ -966,8 +966,8 @@ def test_extension_keeps_pointer_and_lines_but_never_names(tmp_path):
     cat = _catalogue(tmp_path, {LibraryText("lib", "L.", "N."): ["x"]})
     folders = {"lib": Folders(prompts=("lib",), agents=("lib/b",))}
     assert _build(cat, folders=folders, via="extension") == (
-        "L.\nN.\nSkills: skill://lib/_index.md\nPrompts: prompts://lib/_index.md\n"
-        "Agents: agents://lib/b/_index.md\n\n" + EXTENSION_FOOTER
+        "L.\nN.\nSkills: skill://lib/_index.md\nPrompts: prompt://lib/_index.md\n"
+        "Agents: agent://lib/b/_index.md\n\n" + EXTENSION_FOOTER
     )
 
 
@@ -1106,8 +1106,8 @@ async def test_extension_text_carries_the_prefix_once(tmp_path, mode):
             url, mode, {"Kb-Via": "extension", "Kb-Resource-Prefix": "kb+"}
         )
     lines = text.splitlines()
-    assert "Skills: kb+skill://lib/_index.md" in lines
-    assert "Prompts: kb+prompts://lib/_index.md" in lines
+    assert "Skills: skill://kb/lib/_index.md" in lines
+    assert "Prompts: kb+prompt://lib/_index.md" in lines
     assert lines[-1] == prefixed(EXTENSION_FOOTER, "kb+")
     assert "kb+kb+" not in text
 
@@ -1162,9 +1162,9 @@ async def test_a_plugin_prompt_gets_under_every_via(tmp_path, via, listed):  # P
 # (every case but ``declared``, which is newer: a declared extension under the
 # default Via is told the names, INS-11)
 
-_DEEP = "Skills: skill://deepsource/_index.md\nPrompts: prompts://deepsource/deepsource-prompts/_index.md"
-_FLAT = "Skills: skill://flatsource/_index.md\nPrompts: prompts://flatsource/flatsource-prompts/_index.md"
-_FLAT_PROMPTS = "Prompts: prompts://flatsource/flatsource-prompts/_index.md"
+_DEEP = "Skills: skill://deepsource/_index.md\nPrompts: prompt://deepsource/deepsource-prompts/_index.md"
+_FLAT = "Skills: skill://flatsource/_index.md\nPrompts: prompt://flatsource/flatsource-prompts/_index.md"
+_FLAT_PROMPTS = "Prompts: prompt://flatsource/flatsource-prompts/_index.md"
 
 # case -> (query, headers, extension declared, expected text)
 MCP_TEXTS = {
@@ -1180,7 +1180,7 @@ MCP_TEXTS = {
         {"Kb-Library": "deepsource"},
         False,
         "Skills (skill://deepsource/_index.md): plugin-a/gamma, plugin-b/delta\n"
-        "Prompts: prompts://deepsource/deepsource-prompts/_index.md\n\n" + RES_FOOTER,
+        "Prompts: prompt://deepsource/deepsource-prompts/_index.md\n\n" + RES_FOOTER,
     ),
     "tag": (
         "",
@@ -1309,7 +1309,7 @@ def test_a_failing_build_with_a_count_answers_the_bare_footer(monkeypatch):
 async def test_the_cut_line_is_told_on_connect(server_url, mode, headers, line, prefixed):  # noqa: F811
     text = await told(server_url, mode, headers)
     assert text.split("\n\n")[-2] == line
-    assert ("kb+skill://" in text.split("\n\n")[-1]) is prefixed
+    assert ("skill://kb/" in text.split("\n\n")[-1]) is prefixed
 
 
 @pytest.mark.integration

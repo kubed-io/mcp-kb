@@ -112,6 +112,32 @@
       "title": "EnvRef",
       "type": "object"
     },
+    "HealthSettings": {
+      "additionalProperties": false,
+      "description": "How the readiness probe runs the components' ``ready()``.",
+      "properties": {
+        "ready_timeout": {
+          "arg": "--health-ready-timeout",
+          "default": 5,
+          "description": "Seconds each component's ready() gets before it counts as failed.",
+          "env": "HEALTH_READY_TIMEOUT",
+          "exclusiveMinimum": 0,
+          "title": "Ready Timeout",
+          "type": "number"
+        },
+        "ready_ttl": {
+          "arg": "--health-ready-ttl",
+          "default": 2,
+          "description": "Seconds an answer of the readiness probe is reused; 0 reuses none.",
+          "env": "HEALTH_READY_TTL",
+          "minimum": 0,
+          "title": "Ready Ttl",
+          "type": "number"
+        }
+      },
+      "title": "HealthSettings",
+      "type": "object"
+    },
     "LibraryConfig": {
       "additionalProperties": false,
       "description": "A library: a marketplace, plugins by name, or a query -- and their union.\n\nA library carries no tags. Tagging is what a plugin does, so ``?tag=``\nreaches a library only through what its plugins say, and the selector gets\nan unambiguous name of its own after Kubernetes' ``selector``. Its\n``categories`` label it for a category scope alone: they are not any\nplugin's category, so a ``pluginSelector`` never reads them.",
@@ -178,6 +204,136 @@
         "name"
       ],
       "title": "LibraryConfig",
+      "type": "object"
+    },
+    "LoggingSettings": {
+      "additionalProperties": false,
+      "description": "The ``logging`` section, registered in every server.\n\n``level`` is the root logger's, ``levels`` sets a logger's own over it, and\n``client_level`` is the least severe message FastMCP sends the client. Levels are\nread case-insensitively. A server changes a default by subclassing it, marked\n``@config(\"logging\")``, and restates ``Field(default, env=..., arg=...)`` on each\nfield it changes.",
+      "properties": {
+        "level": {
+          "arg": "--log-level",
+          "default": "INFO",
+          "description": "The root logger's level.",
+          "enum": [
+            "CRITICAL",
+            "ERROR",
+            "WARNING",
+            "INFO",
+            "DEBUG"
+          ],
+          "env": "LOG_LEVEL",
+          "title": "Level",
+          "type": "string"
+        },
+        "format": {
+          "arg": "--log-format",
+          "default": "%(asctime)s %(levelname)s %(name)s: %(message)s",
+          "description": "The %-style format of every log line.",
+          "env": "LOG_FORMAT",
+          "title": "Format",
+          "type": "string"
+        },
+        "levels": {
+          "additionalProperties": {
+            "enum": [
+              "CRITICAL",
+              "ERROR",
+              "WARNING",
+              "INFO",
+              "DEBUG"
+            ],
+            "type": "string"
+          },
+          "arg": "--log-levels",
+          "description": "A logger's own level, by logger name, over the root's.",
+          "env": "LOG_LEVELS",
+          "title": "Levels",
+          "type": "object"
+        },
+        "client_level": {
+          "anyOf": [
+            {
+              "enum": [
+                "debug",
+                "info",
+                "notice",
+                "warning",
+                "error",
+                "critical",
+                "alert",
+                "emergency"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "arg": "--log-client-level",
+          "default": null,
+          "description": "The least severe log message the server sends the client; None leaves FastMCP's own.",
+          "env": "LOG_CLIENT_LEVEL",
+          "title": "Client Level"
+        }
+      },
+      "title": "LoggingSettings",
+      "type": "object"
+    },
+    "OpenAPI": {
+      "additionalProperties": false,
+      "description": "kubed-mcp's ``openapi`` section, off by default.\n\nkb serves its own hand-built document at ``/openapi.yaml`` (``routes.py``),\nwhich describes ``/reindex``; kubed-mcp's built-in would answer that path\nfirst, and serve ``/openapi.json`` and ``/config.schema.json`` besides, which\nkb has never served. Set ``OPENAPI_ENABLED`` to take kubed-mcp's instead.",
+      "properties": {
+        "enabled": {
+          "arg": "--openapi-enabled",
+          "default": false,
+          "description": "Whether the server serves kubed-mcp's OpenAPI document and config schema.",
+          "env": "OPENAPI_ENABLED",
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "arg": "--openapi-title",
+          "default": null,
+          "description": "The document's title; the server's name when unset.",
+          "env": "OPENAPI_TITLE",
+          "title": "Title"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "arg": "--openapi-description",
+          "default": null,
+          "description": "The document's description; the distribution's summary when unset.",
+          "env": "OPENAPI_DESCRIPTION",
+          "title": "Description"
+        },
+        "servers": {
+          "arg": "--openapi-servers",
+          "description": "The document's servers, as OpenAPI writes them.",
+          "env": "OPENAPI_SERVERS",
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Servers",
+          "type": "array"
+        }
+      },
+      "title": "OpenAPI",
       "type": "object"
     },
     "PluginConfig": {
@@ -325,7 +481,7 @@
     },
     "Serving": {
       "additionalProperties": false,
-      "description": "How kb serves: kubed-mcp's ``serving`` section, with kb's defaults.\n\nkb serves ``http`` on every address by default, as a container does, and\nserves ``stdio`` or ``http`` alone: ``sse`` and ``streamable-http`` are a\nconfig error. ``port``, ``log_level`` and ``graceful_timeout`` are\nkubed-mcp's as they are.",
+      "description": "How kb serves: kubed-mcp's ``serving`` section, with kb's defaults.\n\nkb serves ``http`` on every address by default, as a container does, and\nserves ``stdio`` or ``http`` alone: ``sse`` and ``streamable-http`` are a\nconfig error. ``port`` and ``graceful_timeout`` are kubed-mcp's as they are.",
       "properties": {
         "transport": {
           "arg": "--transport",
@@ -354,21 +510,6 @@
           "env": "PORT",
           "title": "Port",
           "type": "integer"
-        },
-        "log_level": {
-          "arg": "--log-level",
-          "default": "INFO",
-          "description": "The root logger's level, set when the server runs.",
-          "enum": [
-            "CRITICAL",
-            "ERROR",
-            "WARNING",
-            "INFO",
-            "DEBUG"
-          ],
-          "env": "LOG_LEVEL",
-          "title": "Log Level",
-          "type": "string"
         },
         "graceful_timeout": {
           "arg": "--graceful-timeout",
@@ -436,6 +577,40 @@
       "title": "SourceConfig",
       "type": "object"
     },
+    "StoreSettings": {
+      "additionalProperties": false,
+      "description": "Where the server's ``Store`` keeps its values, and under what prefix.\n\n``memory://`` keeps them in the process; ``redis://`` and ``rediss://`` keep them on\na Redis server. Both need ``kubed-mcp[store]``. The store is opened when a tool asks\nfor it, and at start-up on Redis, so an unreachable server fails the boot.",
+      "properties": {
+        "url": {
+          "arg": "--store-url",
+          "description": "The store's engine: memory://, redis:// or rediss://, with credentials.",
+          "env": "STORE_URL",
+          "format": "password",
+          "sensitive": true,
+          "title": "Url",
+          "type": "string",
+          "writeOnly": true
+        },
+        "prefix": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "arg": "--store-prefix",
+          "default": null,
+          "description": "The prefix of every key the store writes; the server's name when unset.",
+          "env": "STORE_PREFIX",
+          "title": "Prefix"
+        }
+      },
+      "title": "StoreSettings",
+      "type": "object"
+    },
     "Telemetry": {
       "additionalProperties": false,
       "description": "What the process reports: kubed-mcp's ``telemetry`` section, profiles,\ntraces and metrics, with kb's one guard on the profiles address. Absent,\nevery signal is off.",
@@ -498,6 +673,10 @@
   },
   "additionalProperties": false,
   "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The URL of this schema, for an editor."
+    },
     "sources": {
       "arg": "--sources",
       "description": "Backends, named once: where bytes come from and how to log in.",
@@ -545,6 +724,18 @@
     },
     "delivery": {
       "$ref": "#/$defs/DeliverySettings"
+    },
+    "logging": {
+      "$ref": "#/$defs/LoggingSettings"
+    },
+    "openapi": {
+      "$ref": "#/$defs/OpenAPI"
+    },
+    "health": {
+      "$ref": "#/$defs/HealthSettings"
+    },
+    "store": {
+      "$ref": "#/$defs/StoreSettings"
     }
   },
   "title": "Config",

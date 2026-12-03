@@ -229,7 +229,7 @@ def test_a_build_pinned_before_a_refresh_publishes_reads_its_own_state(
     site = _skill_site(serving, view.key)
     # The same build's command: its body cites x by its qualified name (D6).
     cite = replace(
-        site, kind="command", path="prompts/cite.md", uri="prompts://notes/cite.md"
+        site, kind="command", path="prompts/cite.md", uri="prompt://notes/cite.md"
     )
     plugin = site.plugin
 
@@ -686,7 +686,7 @@ async def test_health_says_a_live_source_is_cooling_after_a_failure(
 
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
-        body = (await http.get("/health")).json()
+        body = (await http.get("/health")).json()["components"]["catalogue"]
 
     assert body["fetches"][KEY]["cooling"] is True
 
@@ -818,7 +818,7 @@ async def test_health_reports_what_a_live_source_revalidated(webdav, tmp_path):
 
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
-        body = (await http.get("/health")).json()
+        body = (await http.get("/health")).json()["components"]["catalogue"]
 
     fetch = body["fetches"][KEY]
     assert fetch["live"] is True
@@ -1687,7 +1687,7 @@ async def test_a_reread_in_a_refreshs_window_names_no_cache_path(
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
         body = (await http.get("/health")).text
-    (row,) = json.loads(body)["plugins"]["notes"]["skipped"]
+    (row,) = json.loads(body)["components"]["catalogue"]["plugins"]["notes"]["skipped"]
     assert row["path"] == "prompts/bad.md"
     assert "cannot be read" in row["reason"]
     assert str(tmp_path) not in body

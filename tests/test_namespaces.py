@@ -58,7 +58,7 @@ def _addresses(kb, scope=None):
 async def _health(kb):
     transport = httpx.ASGITransport(app=server_of(kb).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
-        return (await http.get("/health")).json()
+        return (await http.get("/health")).json()["components"]["catalogue"]
 
 
 async def _read(kb, uri):

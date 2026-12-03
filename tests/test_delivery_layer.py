@@ -79,7 +79,7 @@ async def test_the_default_lists_a_skill_md_row_per_skill(tmp_path):
     assert not [
         u for u in uris if u.endswith(("_index.md", "_index.json", "_manifest"))
     ]
-    assert not [u for u in uris if u.startswith(("prompts://", "agents://"))]
+    assert not [u for u in uris if u.startswith(("prompt://", "agent://"))]
     row = next(
         r
         for r in await mcp.server.list_resources()
@@ -96,8 +96,8 @@ async def test_the_default_lists_a_skill_md_row_per_skill(tmp_path):
 @pytest.mark.parametrize(
     ("listed", "scheme"),
     [
-        (frozenset({"prompts"}), "prompts://"),
-        (frozenset({"agents"}), "agents://"),
+        (frozenset({"prompts"}), "prompt://"),
+        (frozenset({"agents"}), "agent://"),
         (frozenset(), None),
     ],
 )

@@ -571,7 +571,7 @@ async def test_health_reports_a_stale_fetch_with_its_error(
 
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
-        body = (await http.get("/health")).json()
+        body = (await http.get("/health")).json()["components"]["catalogue"]
 
     assert body["status"] == "ok"
     assert body["skills"] == 4

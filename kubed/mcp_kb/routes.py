@@ -4,10 +4,12 @@ Operational, not agent-facing: these answer "what is this pod running?" for a
 kubelet probe or a human with curl, and are deliberately outside the MCP
 protocol so checking them needs no MCP client.
 
-``/health`` and ``/reindex`` read the knowledge base's current snapshot when
-they are called, not one captured at registration, so what they report is
-what the server is serving right now. ``/openapi.yaml`` describes those two
-routes and is the one built once, at registration -- see ``spec/builder.py``.
+``/reindex`` and the catalogue's section of ``/health`` read the knowledge
+base's current snapshot when they are called, not one captured at
+registration, so what they report is what the server is serving right now.
+``/health``, ``/started`` and ``/ready`` are kubed-mcp's; ``health.CatalogueHealth``
+is how the report reaches ``/health``. ``/openapi.yaml`` describes ``/reindex``
+and is the one built once, at registration -- see ``spec/builder.py``.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from .config import redact
+from .health import report
 from .spec import build_spec
 
 if TYPE_CHECKING:
@@ -42,49 +45,14 @@ def register(mcp: QuickMCP, knowledge_base: KnowledgeBase) -> None:
     # catalogue, so nothing about it can change while the process runs.
     spec_yaml = yaml.safe_dump(build_spec(), sort_keys=False, width=100)
 
-    def report() -> dict:
-        snapshot = knowledge_base.snapshot
-        return {
-            "status": "ok",
-            "generation": snapshot.generation,
-            "built": snapshot.built,
-            "skills": len(snapshot.index),
-            "prompts": len(snapshot.prompts),
-            "agents": len(snapshot.agents),
-            "libraries": snapshot.status.get("libraries", {}),
-            "plugins": snapshot.status.get("plugins", {}),
-            # The counters are read at report time, not at build time: a
-            # live fetch's reads happen long after its snapshot was made.
-            "fetches": {
-                key: {**info, **snapshot.stats(key)}
-                for key, info in snapshot.status.get("fetches", {}).items()
-            },
-        }
-
     @mcp.custom_route("/openapi.yaml", methods=["GET"])
     async def openapi_yaml(_request: Request) -> Response:
         """This HTTP surface as OpenAPI 3.1.
 
-        Unauthenticated, like /health: there is no auth on this server at
+        Unauthenticated, like the probes: there is no auth on this server at
         all, so there is no credential to gate a description of it behind.
         """
         return Response(spec_yaml, media_type="text/yaml")
-
-    @mcp.custom_route("/health", methods=["GET"])
-    async def health(_request: Request) -> JSONResponse:
-        """Readiness probe, and the fastest way to tell which fetches loaded.
-
-        Reports the catalogue as *loaded*, ignoring any ``Kb-Library``
-        header, because an operator asking what this pod serves wants the real
-        answer.
-        ``status`` is ``"ok"`` even when a fetch failed to materialise --
-        readiness stays green for whatever did load, and the failure shows up
-        in ``fetches`` instead, keyed by fetch key, and on every plugin that
-        reads it. Each fetch also carries the ``built`` timestamp and
-        ``fingerprint`` of the tree being served, so "is this pod stale?" is
-        answerable without an MCP client.
-        """
-        return JSONResponse(report())
 
     @mcp.custom_route("/reindex", methods=["POST"])
     async def reindex(_request: Request) -> JSONResponse:
@@ -94,7 +62,7 @@ def register(mcp: QuickMCP, knowledge_base: KnowledgeBase) -> None:
         takes no input: it re-reads exactly the fetches the config already
         names, which the background loop would re-read on its own anyway. There
         is nothing here to authorise that the config has not already decided.
-        The response is ``/health`` plus ``rebuilt``, the fetch keys actually
+        The response is the catalogue report plus ``rebuilt``, the fetch keys actually
         rebuilt this pass -- with ``force=True`` that is every fetch that did
         not fail identically to how it already had, changed or not, not only
         the ones whose content moved.
@@ -115,4 +83,4 @@ def register(mcp: QuickMCP, knowledge_base: KnowledgeBase) -> None:
             return JSONResponse(
                 {"status": "error", "error": REINDEX_FAILURE_MESSAGE}, status_code=500
             )
-        return JSONResponse({**report(), "rebuilt": rebuilt})
+        return JSONResponse({**report(knowledge_base), "rebuilt": rebuilt})

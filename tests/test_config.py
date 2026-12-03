@@ -760,10 +760,10 @@ def test_kb_serves_stdio_or_http_alone(transport):
 
 
 def test_log_level_reads_case_insensitively_and_a_flag_beats_it():
-    assert load([], environ={"LOG_LEVEL": "debug"}).config.serving.log_level == "DEBUG"
+    assert load([], environ={"LOG_LEVEL": "debug"}).config.logging.level == "DEBUG"
     flagged = load(["--log-level", "error"], environ={"LOG_LEVEL": "debug"})
-    assert flagged.config.serving.log_level == "ERROR"
-    assert load([], environ={}).config.serving.log_level == "INFO"
+    assert flagged.config.logging.level == "ERROR"
+    assert load([], environ={}).config.logging.level == "INFO"
 
 
 @pytest.mark.unit
