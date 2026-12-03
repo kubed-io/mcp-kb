@@ -190,7 +190,7 @@ Per request, on the MCP URL — each with a header form that beats it:
 | `?tag=a,b` | `Kb-Tag` | Restricts it to what carries all of those tags; repeat for any-of |
 | `?listed=` | `Kb-Listed` | What the listing holds: `skills` (the default), `prompts`, `agents` or `none` |
 | `?max=<n>` | `Kb-Max` | Lists at most n skills (100 by default); all for every one |
-| `?prefix=kb+` | `Kb-Resource-Prefix` | Writes a gateway's prefix before addresses in text |
+| `?prefix=kb+` | `Kb-Resource-Prefix` | Writes a gateway's form of every address in text: `skill://kb/x` for a skill, `kb+prompt://x` for the rest |
 
 The old `X-Skill-*` and `X-MCP-Resource-Prefix` names (and `?categories=`, `?tags=`) still work, though a pin under an old header yields to a client-sent `Kb-` one.
 
