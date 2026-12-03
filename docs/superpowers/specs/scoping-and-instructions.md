@@ -292,7 +292,8 @@ is the footer alone under `mcp` and `extension`, and empty under `local` (INS-22
 INS-21 gives the footer under `extension`, and `local` has none.
 
 **INS-16.** With a resource prefix, every address in the description, the notes, the pointer, the
-`Prompts:` and `Agents:` lines and the footer is written with the prefix in front (`kb+skill://…`):
+`Prompts:` and `Agents:` lines and the footer is written in the gateway's form (GW-13): `skill://kb/…` for a skill, and the prefix in
+front (`kb+prompt://…`) for a prompt or an agent:
 the resources footer (INS-15) and the extension footer (INS-21) each carry one. kubed-mcp writes the
 prefix over the whole text kb's instructions hook returns (DLV-11), by SKL-40 and SKL-41
 ([skills.md](skills.md)).
@@ -302,9 +303,9 @@ prefix over the whole text kb's instructions hook returns (DLV-11), by SKL-40 an
 ```
 Penpot design tooling.
 Start at penpot-router.
-Skills (kb+skill://penpot/_index.md): penpot-anti-slop, penpot-router
+Skills (skill://kb/penpot/_index.md): penpot-anti-slop, penpot-router
 
-Read a listed skill at kb+skill://<library>/<path>/SKILL.md; read its _manifest in place of SKILL.md for the other files it ships.
+Read a listed skill at skill://kb/<library>/<path>/SKILL.md; read its _manifest in place of SKILL.md for the other files it ships.
 ```
 
 **INS-18.** Several libraries selected, tools mode:

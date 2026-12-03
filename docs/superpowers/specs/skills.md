@@ -353,9 +353,13 @@ GW-3), read with the server's header prefix `Kb` (DLV-16): `Kb-Resource-Prefix`,
 valid prefix is a letter, then letters, digits, `+`, `-` or `.`, ending in `+` (`kb+`). An invalid
 prefix is ignored.
 
-**SKL-41.** With a prefix, every `skill://`, `prompt://` and `agent://` address in text a client
-reads is written with the prefix in front (`kb+skill://`), except where the scheme follows a
-letter, digit, `+`, `-` or `.` (`kb+skill://` and `myskill://` stay as they are).
+**SKL-41.** With a prefix, every `skill://`, `prompt://`, `agent://` and `rule://` address in text a
+client reads is written in the gateway's form (GW-13), except where the scheme follows a letter,
+digit, `+`, `-` or `.` (`myskill://` stays as it is). The prefix `kb+` names the target `kb`, so a
+skill address `skill://x` is written `skill://kb/x`, and `prompt://`, `agent://` and `rule://` keep
+the prefix in front (`kb+prompt://x`). `kb+skill://x`, the form before agentgateway 1.8, still
+reads, and one found in a served file is written `skill://kb/x`. kb writes its own text through
+`kubed.mcp.gateway.prefixed`, never by hand.
 
 | Where | Prefixed |
 |---|---|
