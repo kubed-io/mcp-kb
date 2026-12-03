@@ -468,7 +468,18 @@ class Catalogue:
         plugins in library order, then any others by id; each maps a skill name
         to its ``SKILL.md`` addresses, from what ``scope`` admits and nothing
         else, so an out-of-scope skill is as absent as a missing one.
+
+        Memoised per plugin and scope, as ``plugin_skill_dirs`` is.
         """
+        key = (library, plugin, scope)
+        names = self._names.get(key)
+        if names is None:
+            names = self._names[key] = self._qualified_names(library, plugin, scope)
+        return names
+
+    def _qualified_names(
+        self, library: str, plugin: str, scope: Scope
+    ) -> QualifiedNames:
         mine = next((t for t in self._libraries if t.name == library), None)
         pairs = dict(mine.plugins) if mine is not None else {}
         found: dict[str, dict[str, list[str]]] = {plugin: {}}
