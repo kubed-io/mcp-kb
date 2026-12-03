@@ -65,7 +65,7 @@
     },
     "io.modelcontextprotocol/serverInfo": {
      "name": "mcp-kb",
-     "version": "0.1.1.dev46+g9de666c5b"
+     "version": "<version>"
     }
    },
    "agent": "kit_helper",
@@ -92,7 +92,7 @@
    "_meta": {
     "io.modelcontextprotocol/serverInfo": {
      "name": "mcp-kb",
-     "version": "0.1.1.dev46+g9de666c5b"
+     "version": "<version>"
     }
    },
    "cacheScope": "private",
@@ -220,7 +220,7 @@
     },
     "io.modelcontextprotocol/serverInfo": {
      "name": "mcp-kb",
-     "version": "0.1.1.dev46+g9de666c5b"
+     "version": "<version>"
     }
    },
    "agent": "kit_helper",
@@ -247,7 +247,7 @@
    "_meta": {
     "io.modelcontextprotocol/serverInfo": {
      "name": "mcp-kb",
-     "version": "0.1.1.dev46+g9de666c5b"
+     "version": "<version>"
     }
    },
    "cacheScope": "private",
@@ -375,7 +375,7 @@
     },
     "io.modelcontextprotocol/serverInfo": {
      "name": "mcp-kb",
-     "version": "0.1.1.dev46+g9de666c5b"
+     "version": "<version>"
     }
    },
    "agent": "kit_helper",
@@ -398,7 +398,7 @@
    "_meta": {
     "io.modelcontextprotocol/serverInfo": {
      "name": "mcp-kb",
-     "version": "0.1.1.dev46+g9de666c5b"
+     "version": "<version>"
     }
    },
    "cacheScope": "private",

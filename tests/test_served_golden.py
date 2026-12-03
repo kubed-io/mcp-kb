@@ -16,6 +16,7 @@ from kubed.mcp.protocol import MCPError
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
+from kubed.mcp_kb.spec.builder import package_version
 from tests.conftest import ext_request, http_client, serve_http
 
 pytestmark = pytest.mark.integration
@@ -118,6 +119,8 @@ async def test_the_served_text_is_what_it_was(tmp_path):
                 )
     text = json.dumps(captured, indent=1, sort_keys=True, default=str)
     text = text.replace(str(tmp_path), "<tmp>")
+    # The version is the checkout's, a new one per commit, not served text.
+    text = text.replace(f'"version": "{package_version()}"', '"version": "<version>"')
     if os.environ.get("UPDATE_GOLDEN"):
         GOLDEN.write_text(text + "\n")
     assert text + "\n" == GOLDEN.read_text()
