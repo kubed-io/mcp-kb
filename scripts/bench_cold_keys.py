@@ -60,7 +60,7 @@ def build(base: Path, plugins: int, skills: int) -> Config:
                 f"---\nname: sk{s}\ndescription: Skill {s} of {plugin}.\n---\n\n"
                 f"# Skill {s}\n\nSee {other}:sk{(s + 1) % skills} and /{plugin}:cmd, "
                 f"time 10:30, http://x:80/y, key: value.\n"
-                + "Some prose with a colon: here and there. " * 40
+                + "Some prose with a colon: here and there. " * (40 if s % 5 else 600)
                 + f"\nRead ${{CLAUDE_PLUGIN_ROOT}}/skills/sk{(s + 2) % skills}.\n"
             )
             write(root / f"skills/sk{s}/SKILL.md", body)
@@ -104,6 +104,7 @@ def main() -> None:
     parser.add_argument("--plugins", type=int, default=6)
     parser.add_argument("--skills", type=int, default=40)
     parser.add_argument("--top", type=int, default=25)
+    parser.add_argument("--callees", default="", help="print callees of functions matching this regex")
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -140,7 +141,10 @@ def main() -> None:
             if path.endswith(file) and name == func:
                 print(f"{label:30} calls={calls:6} self={own / args.keys:.3f}s/key cum={cum / args.keys:.3f}s/key")
     print()
-    stats.sort_stats("cumulative").print_stats(args.top)
+    if args.top:
+        stats.sort_stats("cumulative").print_stats(args.top)
+    if args.callees:
+        stats.print_callees(args.callees)
 
 
 if __name__ == "__main__":

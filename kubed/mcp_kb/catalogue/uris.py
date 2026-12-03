@@ -281,6 +281,10 @@ class Catalogue:
         # changes under a generation, so each is read once however many ask.
         self._files: dict[Path, dict[str, Path]] = {}
         self._texts: dict[Path, str] = {}
+        # What a plugin's skill directories and cited names come to, by plugin
+        # and scope: every text of a plugin asks, once per key it is built for.
+        self._dirs: dict[tuple[str, str, Scope], dict[str, str]] = {}
+        self._names: dict[tuple[str, str, Scope], QualifiedNames] = {}
 
     # -- listing ------------------------------------------------------------
 
@@ -436,11 +440,16 @@ class Catalogue:
         The key is the directory as the plugin names it, ``""`` for a plugin
         root that is itself a skill. A harvest resolves the root it walks, so
         either spelling may be the prefix; a skill under neither is left out.
+
+        Memoised per plugin and scope, like ``entries``: the map is shared, so
+        read it, never edit it.
         """
-        dirs: dict[str, str] = {}
-        for skill in self._index.visible(scope):
-            if skill.library != library or skill.plugin != plugin:
-                continue
+        key = (library, plugin, scope)
+        dirs = self._dirs.get(key)
+        if dirs is not None:
+            return dirs
+        dirs = self._dirs[key] = {}
+        for skill in self._index.of_plugin(library, plugin, scope):
             base = skill.root
             if not skill.path.is_relative_to(base):
                 base = skill.root.resolve()

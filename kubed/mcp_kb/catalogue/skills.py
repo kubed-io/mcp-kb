@@ -423,6 +423,11 @@ class SkillIndex:
         self._by_address: dict[str, Skill] = {}
         for skill in skills:
             self._by_address.setdefault(skill.address, skill)
+        # Each plugin's skills in each library, so a question about one plugin
+        # does not walk the whole catalogue.
+        self._by_plugin: dict[tuple[str, str], list[Skill]] = {}
+        for skill in skills:
+            self._by_plugin.setdefault((skill.library, skill.plugin), []).append(skill)
 
     def __len__(self) -> int:
         return len(self._skills)
@@ -435,6 +440,10 @@ class SkillIndex:
     def visible(self, scope: Scope = EVERYTHING) -> list[Skill]:
         """The skills a client restricted to ``scope`` may see."""
         return [s for s in self._skills if _admits(scope, s)]
+
+    def of_plugin(self, library: str, plugin: str, scope: Scope = EVERYTHING) -> list[Skill]:
+        """``visible``, narrowed to one plugin's skills in one library."""
+        return [s for s in self._by_plugin.get((library, plugin), ()) if _admits(scope, s)]
 
     def get(self, address: str, scope: Scope = EVERYTHING) -> Skill | None:
         """Look up one skill by its address, or None when absent or out of scope.
