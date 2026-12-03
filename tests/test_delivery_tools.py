@@ -3,7 +3,7 @@
 kb registers no tool (DLV-7). ``list_resources`` and ``read_resource`` are
 kubed-mcp's (DLV-6), listed to a client that declared resources off; the prompt
 mirror and ``Kb-Prompts`` are gone, and a tools-only client reads a prompt's
-file at ``prompts://`` once ``Kb-Listed: prompts`` lists it.
+file at ``prompt://`` once ``Kb-Listed: prompts`` lists it.
 """
 
 import json
@@ -93,9 +93,9 @@ async def test_a_prompts_file_reads_through_the_tool_when_listed(server_url):
     async with http_client(server_url, headers) as client:
         listed = await client.call_tool("list_resources", {})
         rows = json.loads(listed.content[0].text)["resources"]
-        uris = [r["uri"] for r in rows if r["uri"].startswith("prompts://")]
-        assert "prompts://lib/top.md" in uris
-        read = await client.call_tool("read_resource", {"uri": "prompts://lib/top.md"})
+        uris = [r["uri"] for r in rows if r["uri"].startswith("prompt://")]
+        assert "prompt://lib/top.md" in uris
+        read = await client.call_tool("read_resource", {"uri": "prompt://lib/top.md"})
     assert "Body." in read.content[0].text
 
 

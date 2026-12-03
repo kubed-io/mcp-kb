@@ -1,4 +1,4 @@
-"""``prompts://`` and ``agents://`` through kb: its scope, the prefix, a collision.
+"""``prompt://`` and ``agent://`` through kb: its scope, the prefix, a collision.
 
 The resources are kubed-mcp's (PRM-63, AGT-19); these pin them to kb's view.
 """
@@ -12,14 +12,14 @@ from tests.test_instructions import CMD, _skill, _three
 from tests.test_plugin_serving import market
 
 URIS = [
-    "prompts://lib/_index.md",
-    "prompts://lib/top.md",
-    "prompts://lib/a/_index.md",
-    "prompts://lib/a/hello.md",
-    "agents://lib/b/_index.md",
-    "agents://lib/b/helper.md",
-    "prompts://else/_index.md",
-    "prompts://else/other.md",
+    "prompt://lib/_index.md",
+    "prompt://lib/top.md",
+    "prompt://lib/a/_index.md",
+    "prompt://lib/a/hello.md",
+    "agent://lib/b/_index.md",
+    "agent://lib/b/helper.md",
+    "prompt://else/_index.md",
+    "prompt://else/other.md",
 ]
 PREFIX = {"Kb-Resource-Prefix": "kb+"}
 
@@ -52,7 +52,7 @@ def _two_libraries(tmp_path) -> KnowledgeBase:
 
 def _absent_twin(uri: str) -> str:
     if uri.endswith("/_index.md"):
-        return "prompts://nope/_index.md"
+        return "prompt://nope/_index.md"
     return uri.rsplit("/", 1)[0] + "/nope.md"
 
 
@@ -87,8 +87,8 @@ async def test_every_scope_reads_an_addition_or_an_absence(tmp_path):
                             assert got == baseline[uri], (query, headers, uri)
                             continue
                         twin = _absent_twin(uri)
-                        if uri.startswith("agents://"):
-                            twin = twin.replace("prompts://", "agents://")
+                        if uri.startswith("agent://"):
+                            twin = twin.replace("prompt://", "agent://")
                         assert isinstance(got, tuple), (query, headers, uri, got)
                         assert got == await _outcome(client, twin, prefix), (
                             query,
@@ -102,16 +102,16 @@ async def test_the_prefixed_address_reads_through_both_paths(tmp_path):
     kb = KnowledgeBase(_three(tmp_path), tmp_path / "cache")
     with serve_http(kb) as url:
         async with http_client(url, PREFIX) as client:
-            plain = (await client.read_resource("prompts://lib/top.md"))[0].text
-            sent = (await client.read_resource("kb+prompts://lib/top.md"))[0].text
+            plain = (await client.read_resource("prompt://lib/top.md"))[0].text
+            sent = (await client.read_resource("kb+prompt://lib/top.md"))[0].text
             assert sent == plain
-            index = (await client.read_resource("kb+prompts://lib/_index.md"))[0].text
-            assert "kb+prompts://lib/top.md" in index
-            agent = (await client.read_resource("kb+agents://lib/b/helper.md"))[0].text
+            index = (await client.read_resource("kb+prompt://lib/_index.md"))[0].text
+            assert "kb+prompt://lib/top.md" in index
+            agent = (await client.read_resource("kb+agent://lib/b/helper.md"))[0].text
             assert "helper" in agent
         async with http_client(url, {**PREFIX, "X-MCP-Resources": "off"}) as client:
             result = await client.call_tool(
-                "read_resource", {"uri": "kb+prompts://lib/top.md"}
+                "read_resource", {"uri": "kb+prompt://lib/top.md"}
             )
             assert result.content[0].text == plain
 
@@ -135,7 +135,7 @@ async def test_two_files_at_one_prompts_place_serve_one(tmp_path):
     assert status["skipped"] == [
         {
             "path": "prompts/x.md",
-            "reason": "prompts://lib/prompts/x.md is already served by commands/prompts/x.md",
+            "reason": "prompt://lib/prompts/x.md is already served by commands/prompts/x.md",
         }
     ]
     with serve_http(kb) as url:
@@ -144,7 +144,7 @@ async def test_two_files_at_one_prompts_place_serve_one(tmp_path):
             assert [n for n in names if n in ("lib_prompts_x", "lib_x")] == [
                 "lib_prompts_x"
             ]
-            index = (await client.read_resource("prompts://lib/prompts/_index.md"))[
+            index = (await client.read_resource("prompt://lib/prompts/_index.md"))[
                 0
             ].text
-            assert index.count("prompts://lib/prompts/x.md") == 1
+            assert index.count("prompt://lib/prompts/x.md") == 1

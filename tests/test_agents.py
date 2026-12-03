@@ -1084,11 +1084,11 @@ def test_an_out_of_scope_agent_is_absent(tmp_path):
 
 
 def test_an_out_of_scope_agents_file_reads_as_absent(tmp_path):
-    """N7: an agent's file reads at ``agents://``, under the connection's scope,
+    """N7: an agent's file reads at ``agent://``, under the connection's scope,
     and out of scope it fails as an absent one does."""
     knowledge_base = agents_tree(tmp_path).knowledge_base(tmp_path / "cache")
-    uri = "agents://drawio/diagrammer.md"
-    nope = "agents://drawio/nope.md"
+    uri = "agent://drawio/diagrammer.md"
+    nope = "agent://drawio/nope.md"
 
     async def read(url):
         async with http_client(url) as client:

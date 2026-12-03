@@ -229,7 +229,7 @@ def test_a_build_pinned_before_a_refresh_publishes_reads_its_own_state(
     site = _skill_site(serving, view.key)
     # The same build's command: its body cites x by its qualified name (D6).
     cite = replace(
-        site, kind="command", path="prompts/cite.md", uri="prompts://notes/cite.md"
+        site, kind="command", path="prompts/cite.md", uri="prompt://notes/cite.md"
     )
     plugin = site.plugin
 

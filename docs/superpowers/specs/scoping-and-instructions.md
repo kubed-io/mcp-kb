@@ -237,8 +237,8 @@ else the one it serves now.
 [grafana]
 Grafana, Loki and the rest of the LGTM stack.
 Skills: skill://grafana/_index.md
-Prompts: prompts://grafana/_index.md
-Agents: agents://grafana/k6/_index.md
+Prompts: prompt://grafana/_index.md
+Agents: agent://grafana/k6/_index.md
 ```
 
 INS-17 and INS-18 stay as they are: their libraries are shown without prompts or agents.
@@ -327,7 +327,7 @@ Read these with read_resource.
 [grafana]
 Grafana, Loki and the rest of the LGTM stack.
 Skills: skill://grafana/_index.md
-Prompts: prompts://grafana/_index.md
+Prompts: prompt://grafana/_index.md
 
 [penpot]
 Penpot design tooling.

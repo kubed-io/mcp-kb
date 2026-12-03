@@ -112,12 +112,12 @@ async def test_listed_chooses_the_plugin_rows_and_keeps_files_md(server_url, sen
 async def test_listed_prompts_lists_prompt_files_and_files_md(server_url, sent):
     uris = await resource_uris(server_url, sent)
     assert uris
-    assert all(u.endswith("/_files.md") or u.startswith("prompts://") for u in uris)
-    assert any(u.startswith("prompts://") for u in uris)
+    assert all(u.endswith("/_files.md") or u.startswith("prompt://") for u in uris)
+    assert any(u.startswith("prompt://") for u in uris)
     assert f"skill://{FILES_LIBRARIES[0]}/_files.md" in uris
     async with http_client(server_url, sent if isinstance(sent, dict) else None) as c:
         for uri in uris:
-            if uri.startswith("prompts://"):
+            if uri.startswith("prompt://"):
                 assert (await c.read_resource(uri))[0].text is not None
 
 

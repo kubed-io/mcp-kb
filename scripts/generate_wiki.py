@@ -481,7 +481,7 @@ http://mcp-kb.flow.svc.cluster.local:8000/mcp?resources=off
 ```
 
 Prompt files are resources too. A tools-only client lists them with
-`?listed=prompts` (or `Kb-Listed: prompts`) and reads one at its `prompts://`
+`?listed=prompts` (or `Kb-Listed: prompts`) and reads one at its `prompt://`
 address with `read_resource`.
 
 {summary}

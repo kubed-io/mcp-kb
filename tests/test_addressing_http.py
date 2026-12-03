@@ -364,7 +364,7 @@ async def test_every_served_scheme_is_prefixed_in_the_instructions(tmp_path):
                     "source": f"file://{tmp_path / 'm'}",
                     "notes": (
                         "Start at skill://lib/s/SKILL.md. "
-                        "Ask agents://lib/agents/x.md or prompts://lib/p."
+                        "Ask agent://lib/agents/x.md or prompt://lib/p."
                     ),
                 }
             ]
@@ -377,11 +377,11 @@ async def test_every_served_scheme_is_prefixed_in_the_instructions(tmp_path):
 
         plain = await told({})
         both = await told({"Kb-Library": "lib", **PREFIX})
-    notes = "Start at skill://lib/s/SKILL.md. Ask agents://lib/agents/x.md or prompts://lib/p."
+    notes = "Start at skill://lib/s/SKILL.md. Ask agent://lib/agents/x.md or prompt://lib/p."
     assert notes in plain
     assert (
         "Start at kb+skill://lib/s/SKILL.md. "
-        "Ask kb+agents://lib/agents/x.md or kb+prompts://lib/p."
+        "Ask kb+agent://lib/agents/x.md or kb+prompt://lib/p."
     ) in both
 
 

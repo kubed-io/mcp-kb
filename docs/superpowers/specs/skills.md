@@ -57,7 +57,7 @@ one library are a conflict, as in [plugins-and-libraries.md](plugins-and-librari
 | `skill://<library>/_files.md` | the library's files outside every skill |
 | `skill://<library>/<path>` | one of those files |
 
-**SKL-61.** `prompts://` and `agents://` are the plugin layer's address spaces beside `skill://`,
+**SKL-61.** `prompt://` and `agent://` are the plugin layer's address spaces beside `skill://`,
 by the same namespaces (SKL-59): PRM-63 and AGT-18 to AGT-19. kb's `Catalogue` answers neither. The
 prefix is accepted and written on them as on `skill://` (GW-4, SKL-41).
 
@@ -353,7 +353,7 @@ GW-3), read with the server's header prefix `Kb` (DLV-16): `Kb-Resource-Prefix`,
 valid prefix is a letter, then letters, digits, `+`, `-` or `.`, ending in `+` (`kb+`). An invalid
 prefix is ignored.
 
-**SKL-41.** With a prefix, every `skill://`, `prompts://` and `agents://` address in text a client
+**SKL-41.** With a prefix, every `skill://`, `prompt://` and `agent://` address in text a client
 reads is written with the prefix in front (`kb+skill://`), except where the scheme follows a
 letter, digit, `+`, `-` or `.` (`kb+skill://` and `myskill://` stay as they are).
 

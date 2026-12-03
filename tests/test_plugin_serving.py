@@ -149,7 +149,7 @@ async def test_the_listing_is_the_plugin_layers_rows_then_kbs_files_rows(skills_
 
 async def test_kubed_mcp_serves_the_prompts(tmp_path):
     """The prompts are the plugin layer's, under kb's names (PLG-25); a command
-    lists no resource row, and reads unlisted at ``prompts://<namespace>/<place>``,
+    lists no resource row, and reads unlisted at ``prompt://<namespace>/<place>``,
     its raw text, where ``<place>`` is its path below the entry that read it (P6)."""
     command = "---\ndescription: Say it.\n---\nSay it.\n"
     skill = "---\nname: {0}\ndescription: Skill {0}.\n---\n{0}\n"
@@ -172,14 +172,14 @@ async def test_kubed_mcp_serves_the_prompts(tmp_path):
         rows = [str(r.uri) for r in await client.list_resources()]
         read = {
             uri: await _text(client, uri)
-            for uri in ("prompts://lib/a/hello.md", "prompts://lib/b/prompts/x.md")
+            for uri in ("prompt://lib/a/hello.md", "prompt://lib/b/prompts/x.md")
         }
         with pytest.raises(MCPError):
-            await client.read_resource("prompts://lib/a/commands/hello.md")
+            await client.read_resource("prompt://lib/a/commands/hello.md")
         assert await _text(client, "skill://lib/a/sa/SKILL.md")
     assert names == [p.name for p in knowledge_base.snapshot.prompts]
     assert sorted(names) == ["lib_hello", "lib_x"]
-    assert not [uri for uri in rows if uri.startswith("prompts://")]
+    assert not [uri for uri in rows if uri.startswith("prompt://")]
     assert set(read.values()) == {command}
 
 

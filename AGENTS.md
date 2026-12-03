@@ -206,7 +206,7 @@ Resources are the interface. The tools mirror them and nothing else:
 `read_resource(uri)` takes the URI `resources/read` takes. The pair is
 kubed-mcp's (DLV-6), over every resource the server has, so kb defines neither
 tool and may not (DLV-7), and the server has no other. A prompt's file is a
-resource too: a tools-only client reads it at `prompts://` once
+resource too: a tools-only client reads it at `prompt://` once
 `Kb-Listed: prompts` lists it. An agent that can drive MCP resources can drive
 this server without learning anything.
 
@@ -293,11 +293,11 @@ one set of bytes:
   one view's build alone (N15): that one is still named in kb's indexes under
   that view.
 
-A served prompt's file reads, unlisted, at `prompts://<namespace>/<place>`, the place being its path
+A served prompt's file reads, unlisted, at `prompt://<namespace>/<place>`, the place being its path
 below the commands folder it was read from, or the path its manifest lists it by (PRM-63), and an
-agent's at `agents://<namespace>/<path>`. Every folder holding one has `_index.md` and
-`_index.json`. All of it is kubed-mcp's, and kb serves neither scheme. `prompts://<library>` (and
-`agents://<library>`) is a folder only when the library's main plugin serves that kind, which is why
+agent's at `agent://<namespace>/<path>`. Every folder holding one has `_index.md` and
+`_index.json`. All of it is kubed-mcp's, and kb serves neither scheme. `prompt://<library>` (and
+`agent://<library>`) is a folder only when the library's main plugin serves that kind, which is why
 INS-19 can point at plugin folders. Two files of one plugin at one place: the first in kb's path
 order serves, and the other is a `skipped` row on `/health` (kubed-mcp's limit, reported to
 quick-mcp).
@@ -317,7 +317,7 @@ skill still gets, reads and is indexed; `_files.md` is never cut. kb sets no
 The **Agents extension** is kubed-mcp's too: `agents/list` and `agents/get` serve
 the subagents Claude-format plugins ship, from the same plugin set, and add no
 listing row and no tool; an agent's file reads, unlisted, at
-`agents://<namespace>/<path>`, and the instructions name the folder index
+`agent://<namespace>/<path>`, and the instructions name the folder index
 (INS-19). kb's rewriter renders an agent's body (AGT-17, PRM-48), and
 `SkillServing.agent_meta` adds kb's
 `io.kubed.mcp-kb/agent` key beside kubed-mcp's `io.kubed/agent`, its
@@ -330,7 +330,7 @@ set skips that agent. `ServedTrees` hands the layer a directory, and cannot leav
 one file of it out.
 An agent's name is its library's, claimed in the order kb adds plugins — a later
 plugin's clash is `<name>@<plugin>` — and no owner is stored anywhere, so a
-plugin appended to a library renames nothing. That `agents://` address is
+plugin appended to a library renames nothing. That `agent://` address is
 AGT-18's, and an agent never reads through the plugin-root fallback: one reads
 at a `skill://` address only when an operator's `files:` glob names it. No
 method takes a scope param; the connection's scope is the only filter, and out
