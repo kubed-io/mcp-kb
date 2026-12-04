@@ -1,9 +1,10 @@
 """The OpenAPI description of the HTTP surface.
 
 The surface kb owns is one plain route outside the MCP protocol,
-`POST /reindex`. `/health`, `/started` and `/ready` are kubed-mcp's, and its own
-document describes them; what kb adds to `/health` is its catalogue report, the
-`Health` schema here, which `/reindex` answers with too. There is no tool
+`POST /reindex`. `/health`, `/started` and `/ready` are kubed-mcp's, and only
+its own document describes them, with `server.openapi` on; what kb adds to
+`/health` is its catalogue report, the `Health` schema here, which `/reindex`
+answers with too. There is no tool
 schema to derive a request body from, the way the sibling `selenium-flow`
 derives its browser actions'. What is
 described here is entirely the response shape, kept level with `health.py`'s

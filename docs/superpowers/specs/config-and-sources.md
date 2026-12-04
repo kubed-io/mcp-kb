@@ -24,6 +24,7 @@ below it whole. A blank value is unset.
 | `server.port` | `PORT` | `--port` | `8000` |
 | `logging.level` | `LOG_LEVEL` | `--log-level` | `INFO` |
 | `server.graceful_timeout` | `GRACEFUL_TIMEOUT` | `--graceful-timeout` | `15` |
+| `server.openapi` | `OPENAPI` | `--openapi` | `false` |
 | `telemetry.profiles` | `TELEMETRY_PROFILES` | `--telemetry-profiles` | none |
 | `telemetry.profile_cpu` | `TELEMETRY_PROFILE_CPU` | `--telemetry-profile-cpu` | `true` |
 | `telemetry.profile_memory` | `TELEMETRY_PROFILE_MEMORY` | `--telemetry-profile-memory` | `true` |
@@ -87,8 +88,9 @@ and is unique within its own list.
 **CFG-7.** The whole config is validated before anything is fetched. A file that cannot be read,
 is not YAML or fails validation exits with code 2 and `mcp-kb: the config did not load:` on
 stderr, then one line per error, `<path> (<source>): <reason>`. A bad env var or flag, an unknown
-flag, and a positional argument other than `serve` or `schema` are config errors too. A `transport`
-kb does not serve (HTTP-6) is one of those errors: `transport (<source>): kb serves stdio or http`.
+flag, and a positional argument other than `serve` or `schema` are config errors too. `sse` or
+`streamable-http`, the transports kb does not serve (HTTP-6), is one of those errors:
+`transport (<source>): kb serves stdio or http`.
 
 **CFG-8.** No config error quotes a value it was given. One of kb's own messages that names an
 address has its `user:password@` masked as `***@`.

@@ -24,6 +24,7 @@ the file                      ``CONFIG_FILE``       ``--config-file``       none
 ``server.port``               ``PORT``              ``--port``              ``8000``
 ``logging.level``             ``LOG_LEVEL``         ``--log-level``         ``INFO``
 ``server.graceful_timeout``   ``GRACEFUL_TIMEOUT``  ``--graceful-timeout``  ``15``
+``server.openapi``            ``OPENAPI``           ``--openapi``           ``false``
 ``telemetry.*``               ``TELEMETRY_*``       ``--telemetry-*``       kubed-mcp's
 ``delivery.*``                ``DELIVERY_*``        ``--delivery-*``        none
 ============================  ====================  ======================  =====================
@@ -45,7 +46,8 @@ Three lists and two sections of kb's own, each answering one question:
 - a **library** is a saved query over plugins, and the first segment of every
   URI served: a marketplace, a list of plugin names, or a ``pluginSelector``.
 - the **server** section is kubed-mcp's ``ServerSettings``, binding ``0.0.0.0``
-  by default. ``transport`` is kubed-mcp's own top-level item, default
+  by default, with its ``openapi`` item off by default, because kb serves its
+  own ``/openapi.yaml``. ``transport`` is kubed-mcp's own top-level item, default
   ``stdio``. The published schema lists its four values, and ``load`` refuses
   ``sse`` and ``streamable-http``.
 - the **telemetry** section is kubed-mcp's ``TelemetrySettings`` with one guard
@@ -72,7 +74,6 @@ from urllib.parse import urlsplit
 from kubed.mcp import Field as Item
 from kubed.mcp import (
     LoadedConfig,
-    OpenAPISettings,
     ServerSettings,
     TelemetrySettings,
     config,
@@ -603,15 +604,29 @@ def _groups(items: list[str]) -> frozenset[frozenset[str]]:
 @config("server")
 class Server(ServerSettings):
     """How kb serves: kubed-mcp's ``server`` section, binding every address by
-    default, as a container does. ``port`` and ``graceful_timeout`` are
-    kubed-mcp's as they are. The transport is kubed-mcp's top-level
-    ``transport``, which ``load`` narrows."""
+    default, as a container does, and with kubed-mcp's OpenAPI document off by
+    default. kb serves its own hand-built document at ``/openapi.yaml``
+    (``routes.py``), which describes ``/reindex``; kubed-mcp's would answer that
+    path first, and serve ``/openapi.json`` and ``/config.schema.json`` besides,
+    which kb has never served. ``port`` and ``graceful_timeout`` are kubed-mcp's
+    as they are. The transport is kubed-mcp's top-level ``transport``, which
+    ``load`` narrows."""
 
     host: str = Item(
         "0.0.0.0",
         doc="The address the http transport binds.",
         env="HOST",
         arg="--host",
+    )
+    openapi: bool = Item(
+        False,
+        doc=(
+            "Whether kubed-mcp serves its own OpenAPI document and config schema, at"
+            " /openapi.yaml, /openapi.json and /config.schema.json, in place of kb's"
+            " /openapi.yaml."
+        ),
+        env="OPENAPI",
+        arg="--openapi",
     )
 
 
@@ -644,25 +659,7 @@ class Telemetry(TelemetrySettings):
         return profiles
 
 
-@config("openapi")
-class OpenAPI(OpenAPISettings):
-    """kubed-mcp's ``openapi`` section, off by default.
-
-    kb serves its own hand-built document at ``/openapi.yaml`` (``routes.py``),
-    which describes ``/reindex``; kubed-mcp's built-in would answer that path
-    first, and serve ``/openapi.json`` and ``/config.schema.json`` besides, which
-    kb has never served. Set ``OPENAPI_ENABLED`` to take kubed-mcp's instead.
-    """
-
-    enabled: bool = Item(
-        False,
-        doc="Whether the server serves kubed-mcp's OpenAPI document and config schema.",
-        env="OPENAPI_ENABLED",
-        arg="--openapi-enabled",
-    )
-
-
-SECTIONS: tuple[type[BaseModel], ...] = (Config, Server, Telemetry, OpenAPI)
+SECTIONS: tuple[type[BaseModel], ...] = (Config, Server, Telemetry)
 """kb's sections, composed after kubed-mcp's built-ins: the root, then the
 built-ins kb changes. ``delivery`` is kubed-mcp's as it is."""
 

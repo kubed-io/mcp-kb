@@ -802,6 +802,28 @@ def test_a_leftover_store_or_tasks_variable_stops_the_load(name):
     assert "s3cret" not in str(raised.value)
 
 
+def test_kubed_mcps_openapi_document_is_off_unless_asked_for():  # HTTP-18
+    assert load([], environ={}).config.server.openapi is False
+    assert load([], environ={"OPENAPI": "true"}).config.server.openapi is True
+    assert load(["--openapi", "true"], environ={}).config.server.openapi is True
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "OPENAPI_ENABLED",
+        "OPENAPI_TITLE",
+        "OPENAPI_DESCRIPTION",
+        "OPENAPI_SERVERS",
+        "HEALTH_READY_TIMEOUT",
+        "HEALTH_READY_TTL",
+    ],
+)
+def test_a_leftover_openapi_or_health_variable_stops_the_load(name):
+    with pytest.raises(ConfigError, match=re.escape(f"(env {name})")):
+        load([], environ={name: "1"})
+
+
 def test_log_level_reads_case_insensitively_and_a_flag_beats_it():
     assert load([], environ={"LOG_LEVEL": "debug"}).config.logging.level == "DEBUG"
     flagged = load(["--log-level", "error"], environ={"LOG_LEVEL": "debug"})

@@ -105,7 +105,7 @@ def test_the_document_validates():
     validator.validate(build_spec())
 
 
-# kubed-mcp 0.9's probes: its own routes, described in its own document.
+# kubed-mcp's probes: its own routes, described only in its own document.
 PROBES = {"/health", "/started", "/ready"}
 
 

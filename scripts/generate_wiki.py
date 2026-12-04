@@ -79,10 +79,8 @@ MODELS = [
     "Server",
     "Telemetry",
     "DeliverySettings",
-    # kubed-mcp 0.10's built-in sections; kb restates `openapi` to default it off.
+    # kubed-mcp 0.10's built-in sections.
     "LoggingSettings",
-    "HealthSettings",
-    "OpenAPI",
     "StoreSettings",
     "RedisSettings",
 ]

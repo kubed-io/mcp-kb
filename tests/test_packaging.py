@@ -200,7 +200,7 @@ def test_the_webdav4_floor_is_the_one_the_suite_was_run_against():
 
 
 def _version(text: str) -> tuple[int, ...]:
-    """The release part alone: `0.10.0rc1` is (0, 10, 0)."""
+    """The release part alone: `0.10.0rc2` is (0, 10, 0)."""
     release = re.match(r"\d+(?:\.\d+)*", text)
     assert release, text
     return tuple(int(part) for part in release.group().split("."))
@@ -531,7 +531,7 @@ def test_telemetry_is_the_one_runtime_extra_and_the_image_asks_for_it():
     data = tomllib.loads(PYPROJECT.read_text())
     extras = data["project"]["optional-dependencies"]
     assert set(extras) == {"build", "test", "telemetry"}
-    assert extras["telemetry"] == ["kubed-mcp[telemetry]==0.10.0rc1"]
+    assert extras["telemetry"] == ["kubed-mcp[telemetry]==0.10.0rc2"]
     generate = next(
         ln for ln in dockerfile_stages()["builder"] if "requirements.py runtime" in ln
     )
@@ -544,7 +544,7 @@ def test_the_package_alone_does_not_require_the_profiler():
     assert not [d for d in plain if "[telemetry]" in d or "pyroscope" in d]
     assert requirements.runtime(data, ["telemetry"]) == [
         *plain,
-        "kubed-mcp[telemetry]==0.10.0rc1",
+        "kubed-mcp[telemetry]==0.10.0rc2",
     ]
 
 

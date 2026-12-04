@@ -112,32 +112,6 @@
       "title": "EnvRef",
       "type": "object"
     },
-    "HealthSettings": {
-      "additionalProperties": false,
-      "description": "How the readiness probe runs the components' ``ready()``.",
-      "properties": {
-        "ready_timeout": {
-          "arg": "--health-ready-timeout",
-          "default": 5,
-          "description": "Seconds each component's ready() gets before it counts as failed.",
-          "env": "HEALTH_READY_TIMEOUT",
-          "exclusiveMinimum": 0,
-          "title": "Ready Timeout",
-          "type": "number"
-        },
-        "ready_ttl": {
-          "arg": "--health-ready-ttl",
-          "default": 2,
-          "description": "Seconds an answer of the readiness probe is reused; 0 reuses none.",
-          "env": "HEALTH_READY_TTL",
-          "minimum": 0,
-          "title": "Ready Ttl",
-          "type": "number"
-        }
-      },
-      "title": "HealthSettings",
-      "type": "object"
-    },
     "LibraryConfig": {
       "additionalProperties": false,
       "description": "A library: a marketplace, plugins by name, or a query -- and their union.\n\nA library carries no tags. Tagging is what a plugin does, so ``?tag=``\nreaches a library only through what its plugins say, and the selector gets\nan unambiguous name of its own after Kubernetes' ``selector``. Its\n``categories`` label it for a category scope alone: they are not any\nplugin's category, so a ``pluginSelector`` never reads them.",
@@ -277,63 +251,6 @@
         }
       },
       "title": "LoggingSettings",
-      "type": "object"
-    },
-    "OpenAPI": {
-      "additionalProperties": false,
-      "description": "kubed-mcp's ``openapi`` section, off by default.\n\nkb serves its own hand-built document at ``/openapi.yaml`` (``routes.py``),\nwhich describes ``/reindex``; kubed-mcp's built-in would answer that path\nfirst, and serve ``/openapi.json`` and ``/config.schema.json`` besides, which\nkb has never served. Set ``OPENAPI_ENABLED`` to take kubed-mcp's instead.",
-      "properties": {
-        "enabled": {
-          "arg": "--openapi-enabled",
-          "default": false,
-          "description": "Whether the server serves kubed-mcp's OpenAPI document and config schema.",
-          "env": "OPENAPI_ENABLED",
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "title": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "arg": "--openapi-title",
-          "default": null,
-          "description": "The document's title; the server's name when unset.",
-          "env": "OPENAPI_TITLE",
-          "title": "Title"
-        },
-        "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "arg": "--openapi-description",
-          "default": null,
-          "description": "The document's description; the distribution's summary when unset.",
-          "env": "OPENAPI_DESCRIPTION",
-          "title": "Description"
-        },
-        "servers": {
-          "arg": "--openapi-servers",
-          "description": "The document's servers, as OpenAPI writes them.",
-          "env": "OPENAPI_SERVERS",
-          "items": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "title": "Servers",
-          "type": "array"
-        }
-      },
-      "title": "OpenAPI",
       "type": "object"
     },
     "PluginConfig": {
@@ -557,7 +474,7 @@
     },
     "Server": {
       "additionalProperties": false,
-      "description": "How kb serves: kubed-mcp's ``server`` section, binding every address by\ndefault, as a container does. ``port`` and ``graceful_timeout`` are\nkubed-mcp's as they are. The transport is kubed-mcp's top-level\n``transport``, which ``load`` narrows.",
+      "description": "How kb serves: kubed-mcp's ``server`` section, binding every address by\ndefault, as a container does, and with kubed-mcp's OpenAPI document off by\ndefault. kb serves its own hand-built document at ``/openapi.yaml``\n(``routes.py``), which describes ``/reindex``; kubed-mcp's would answer that\npath first, and serve ``/openapi.json`` and ``/config.schema.json`` besides,\nwhich kb has never served. ``port`` and ``graceful_timeout`` are kubed-mcp's\nas they are. The transport is kubed-mcp's top-level ``transport``, which\n``load`` narrows.",
       "properties": {
         "host": {
           "arg": "--host",
@@ -583,6 +500,14 @@
           "minimum": 0,
           "title": "Graceful Timeout",
           "type": "number"
+        },
+        "openapi": {
+          "arg": "--openapi",
+          "default": false,
+          "description": "Whether kubed-mcp serves its own OpenAPI document and config schema, at /openapi.yaml, /openapi.json and /config.schema.json, in place of kb's /openapi.yaml.",
+          "env": "OPENAPI",
+          "title": "Openapi",
+          "type": "boolean"
         }
       },
       "title": "Server",
@@ -803,12 +728,6 @@
     },
     "logging": {
       "$ref": "#/$defs/LoggingSettings"
-    },
-    "openapi": {
-      "$ref": "#/$defs/OpenAPI"
-    },
-    "health": {
-      "$ref": "#/$defs/HealthSettings"
     },
     "redis": {
       "$ref": "#/$defs/RedisSettings"

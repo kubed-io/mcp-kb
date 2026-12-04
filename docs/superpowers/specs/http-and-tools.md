@@ -43,7 +43,8 @@ narrowing of kubed-mcp's four transports: the published schema lists all four, a
 **HTTP-7.** `/health` always answers `200` with `status: "ok"` while the process serves. A fetch,
 plugin or library that failed is reported inside the body, never as a failed request.
 
-**HTTP-8.** The body has exactly these top-level fields:
+**HTTP-8.** kb's report, `components.catalogue` of kubed-mcp's `/health`, has exactly these
+top-level fields:
 
 | Field | Is |
 |---|---|
@@ -56,6 +57,9 @@ plugin or library that failed is reported inside the body, never as a failed req
 | `libraries` | one entry per configured library, keyed by name |
 | `plugins` | one entry per plugin, declared or from a marketplace, keyed by plugin id |
 | `fetches` | one entry per materialised tree, keyed by fetch key |
+
+Beside it kubed-mcp reports `components.store` (the store's `engine` and `prefix`) and
+`components.telemetry` (the signals on), which kb's document does not describe.
 
 **HTTP-9.** The shape of each `libraries`, `plugins` and `fetches` entry is the one the OpenAPI
 document publishes (`LibraryStatus`, `PluginStatus`, `FetchStatus`). A real response MUST validate
@@ -118,11 +122,16 @@ body.
 
 ## `GET /openapi.yaml`
 
-**HTTP-18.** `/openapi.yaml` serves an OpenAPI `3.1.0` document as `text/yaml`. It is built once,
-when the routes are registered, and the same text is served for the life of the process.
+**HTTP-18.** While `server.openapi` (`OPENAPI`, `--openapi`) is `false`, its default,
+`/openapi.yaml` serves kb's OpenAPI `3.1.0` document as `text/yaml`. It is built once, when the
+routes are registered, and the same text is served for the life of the process. When it is `true`,
+kubed-mcp's own document answers `/openapi.yaml` in its place, and kubed-mcp serves
+`/openapi.json` and `/config.schema.json` besides. That document leaves out `/reindex`.
 
-**HTTP-19.** The document describes `/health` and `/reindex`, and every plain route registered
-except `/openapi.yaml` itself MUST appear in its `paths`.
+**HTTP-19.** kb's document describes `/reindex`, and its `Health` schema is `components.catalogue`
+of `/health`. Every plain route kb registers except `/openapi.yaml` itself MUST appear in its
+`paths`. `/health`, `/started` and `/ready` are kubed-mcp's, and only kubed-mcp's own document
+describes them.
 
 **HTTP-20.** `info.title` is `mcp-kb`. `info.version` and `info.description` come from the installed
 `kubed-mcp-kb` distribution's metadata; without one they are `0.0.0` and a fixed description.
