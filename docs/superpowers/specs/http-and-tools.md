@@ -29,11 +29,13 @@ captured at startup.
 **HTTP-5.** Over the `stdio` transport there are no HTTP routes, no headers and no query
 parameters, so every request setting in this file takes its default.
 
-**HTTP-6.** How the server runs is the config's `serving` items, each set in the file, by its
-variable or with its flag (CFG-1). `transport` (`TRANSPORT`, `--transport`) is `http` (default) or
-`stdio`, kb's narrowing of kubed-mcp's four transports: `sse` or `streamable-http` is a config
-error (CFG-7). Over `http` the server binds `host` (`HOST`, `--host`, default `0.0.0.0`) and `port`
-(`PORT`, `--port`, default `8000`). `logging.level` is HTTP-39's. The rest of the config is in
+**HTTP-6.** How the server runs is set by the config's top-level `transport` and its `server`
+items. Each is set in the file, by its variable or with its flag (CFG-1). `transport`
+(`TRANSPORT`, `--transport`) is `stdio` (default) or `http`, the image's (HTTP-34). That is kb's
+narrowing of kubed-mcp's four transports: the published schema lists all four, and `sse` or
+`streamable-http` is a config error at load (CFG-7). Over `http` the server binds `server.host`
+(`HOST`, `--host`, default `0.0.0.0`) and `server.port` (`PORT`, `--port`, default `8000`).
+`logging.level` is HTTP-39's. The rest of the config is in
 [config-and-sources.md](config-and-sources.md).
 
 ## `GET /health`
@@ -188,8 +190,9 @@ HTTP request without `mcp-session-id` is never sent a list-changed notification.
 config JSON Schema and exits.
 
 **HTTP-34.** The image sets `CONFIG_FILE=/etc/mcp-kb/config.yaml`, which names the config it ships
-(HTTP-37), and `CACHE_DIR=/var/cache/mcp-kb`, `TRANSPORT=http`, `HOST=0.0.0.0` and `PORT=8000`, the
-same values as their defaults, and `EXPOSE`s `8000`.
+(HTTP-37), and `TRANSPORT=http`, its own choice over the `stdio` default. It also sets
+`CACHE_DIR=/var/cache/mcp-kb`, `HOST=0.0.0.0` and `PORT=8000`, the same values as their defaults,
+and `EXPOSE`s `8000`.
 
 **HTTP-35.** The image runs as `USER 65534`. The user MUST be numeric, because a pod with
 `runAsNonRoot: true` cannot verify a named user.
@@ -220,7 +223,7 @@ logger in the process. `LOG_LEVEL` is read case-insensitively, so `debug` is `DE
 written only when the level is `DEBUG`.
 
 **HTTP-48.** On a stop with clients connected, each open `subscriptions/listen` stream ends
-cleanly. HTTP calls in flight get `serving.graceful_timeout` seconds (`GRACEFUL_TIMEOUT`,
+cleanly. HTTP calls in flight get `server.graceful_timeout` seconds (`GRACEFUL_TIMEOUT`,
 `--graceful-timeout`, 15 by default) to finish. The pod's termination grace period must be longer.
 
 ## The resource tools

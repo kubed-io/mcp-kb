@@ -457,6 +457,82 @@
       "title": "PluginConfig",
       "type": "object"
     },
+    "RedisSettings": {
+      "additionalProperties": false,
+      "description": "The one standalone Redis server a server's store, bus and tasks share.\n\nThe connection URL is computed from these parts as ``url``; it is no item.",
+      "properties": {
+        "host": {
+          "arg": "--redis-host",
+          "default": "localhost",
+          "description": "The Redis server's host.",
+          "env": "REDIS_HOST",
+          "minLength": 1,
+          "title": "Host",
+          "type": "string"
+        },
+        "port": {
+          "arg": "--redis-port",
+          "default": 6379,
+          "description": "The Redis server's port.",
+          "env": "REDIS_PORT",
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "db": {
+          "arg": "--redis-db",
+          "default": 0,
+          "description": "The database number.",
+          "env": "REDIS_DB",
+          "minimum": 0,
+          "title": "Db",
+          "type": "integer"
+        },
+        "username": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "arg": "--redis-username",
+          "default": null,
+          "description": "The ACL user to sign in as; none signs in with the password alone.",
+          "env": "REDIS_USERNAME",
+          "title": "Username"
+        },
+        "password": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "arg": "--redis-password",
+          "description": "The password.",
+          "env": "REDIS_PASSWORD",
+          "sensitive": true,
+          "title": "Password"
+        },
+        "ssl": {
+          "arg": "--redis-ssl",
+          "default": false,
+          "description": "Whether to connect over TLS.",
+          "env": "REDIS_SSL",
+          "title": "Ssl",
+          "type": "boolean"
+        }
+      },
+      "title": "RedisSettings",
+      "type": "object"
+    },
     "Selector": {
       "additionalProperties": false,
       "description": "A query over plugins: categories narrow first, then tag groups.\n\nAcross the two fields it is AND, as in every faceted search. Within\n``categories`` it can only be OR -- a plugin has exactly one category --\nand within ``tags`` a comma means *all of* while separate items mean *any\nof*, which is the same comma rule a request's ``?tag=`` carries.",
@@ -479,22 +555,10 @@
       "title": "Selector",
       "type": "object"
     },
-    "Serving": {
+    "Server": {
       "additionalProperties": false,
-      "description": "How kb serves: kubed-mcp's ``serving`` section, with kb's defaults.\n\nkb serves ``http`` on every address by default, as a container does, and\nserves ``stdio`` or ``http`` alone: ``sse`` and ``streamable-http`` are a\nconfig error. ``port`` and ``graceful_timeout`` are kubed-mcp's as they are.",
+      "description": "How kb serves: kubed-mcp's ``server`` section, binding every address by\ndefault, as a container does. ``port`` and ``graceful_timeout`` are\nkubed-mcp's as they are. The transport is kubed-mcp's top-level\n``transport``, which ``load`` narrows.",
       "properties": {
-        "transport": {
-          "arg": "--transport",
-          "default": "http",
-          "description": "The transport kb serves on: http or stdio.",
-          "enum": [
-            "stdio",
-            "http"
-          ],
-          "env": "TRANSPORT",
-          "title": "Transport",
-          "type": "string"
-        },
         "host": {
           "arg": "--host",
           "default": "0.0.0.0",
@@ -521,7 +585,7 @@
           "type": "number"
         }
       },
-      "title": "Serving",
+      "title": "Server",
       "type": "object"
     },
     "SourceConfig": {
@@ -579,17 +643,15 @@
     },
     "StoreSettings": {
       "additionalProperties": false,
-      "description": "Where the server's ``Store`` keeps its values, and under what prefix.\n\n``memory://`` keeps them in the process; ``redis://`` and ``rediss://`` keep them on\na Redis server. Both need ``kubed-mcp[store]``. The store is opened when a tool asks\nfor it, and at start-up on Redis, so an unreachable server fails the boot.",
+      "description": "Which engine the server's ``Store`` keeps its values on, and under what prefix.\n\n``memory`` keeps them in the process; ``redis`` keeps them on the server the\n``redis`` section names. Both need ``kubed-mcp[store]``. The store is built when a\ntool asks for it, and at start-up on ``redis``, so an unreachable server fails the\nboot.",
       "properties": {
-        "url": {
-          "arg": "--store-url",
-          "description": "The store's engine: memory://, redis:// or rediss://, with credentials.",
-          "env": "STORE_URL",
-          "format": "password",
-          "sensitive": true,
-          "title": "Url",
-          "type": "string",
-          "writeOnly": true
+        "engine": {
+          "arg": "--store-engine",
+          "default": "memory",
+          "description": "The store's engine, by name: memory or redis.",
+          "env": "STORE_ENGINE",
+          "title": "Engine",
+          "type": "string"
         },
         "prefix": {
           "anyOf": [
@@ -677,6 +739,20 @@
       "type": "string",
       "description": "The URL of this schema, for an editor."
     },
+    "transport": {
+      "arg": "--transport",
+      "default": "stdio",
+      "description": "The transport FastMCP serves on.",
+      "enum": [
+        "stdio",
+        "http",
+        "sse",
+        "streamable-http"
+      ],
+      "env": "TRANSPORT",
+      "title": "Transport",
+      "type": "string"
+    },
     "sources": {
       "arg": "--sources",
       "description": "Backends, named once: where bytes come from and how to log in.",
@@ -716,8 +792,8 @@
       "title": "Cache Dir",
       "type": "string"
     },
-    "serving": {
-      "$ref": "#/$defs/Serving"
+    "server": {
+      "$ref": "#/$defs/Server"
     },
     "telemetry": {
       "$ref": "#/$defs/Telemetry"
@@ -733,6 +809,9 @@
     },
     "health": {
       "$ref": "#/$defs/HealthSettings"
+    },
+    "redis": {
+      "$ref": "#/$defs/RedisSettings"
     },
     "store": {
       "$ref": "#/$defs/StoreSettings"

@@ -1,8 +1,8 @@
 """The config: sources, plugins and libraries, validated before anything is read.
 
 One composed config, loaded once by kubed-mcp's ``load_config``. Its root is
-this module's ``Config``; its sections are kubed-mcp's ``serving``,
-``telemetry`` and ``delivery``, the first two as ``Serving`` and ``Telemetry``
+this module's ``Config``; its sections are kubed-mcp's ``server``,
+``telemetry`` and ``delivery``, the first two as ``Server`` and ``Telemetry``
 with kb's defaults and kb's guard. Every item is set from the YAML file named
 by ``CONFIG_FILE`` or ``--config-file``, from its environment variable or with
 its flag; a flag beats the variable, which beats the file, which beats the
@@ -19,11 +19,11 @@ the file                      ``CONFIG_FILE``       ``--config-file``       none
 ``plugins``                   ``KB_PLUGINS``        ``--plugins``           ``[]``
 ``libraries``                 ``KB_LIBRARIES``      ``--libraries``         ``[]``
 ``cache_dir``                 ``CACHE_DIR``         ``--cache-dir``         ``/var/cache/mcp-kb``
-``serving.transport``         ``TRANSPORT``         ``--transport``         ``http``
-``serving.host``              ``HOST``              ``--host``              ``0.0.0.0``
-``serving.port``              ``PORT``              ``--port``              ``8000``
+``transport``                  ``TRANSPORT``         ``--transport``         ``stdio``
+``server.host``               ``HOST``              ``--host``              ``0.0.0.0``
+``server.port``               ``PORT``              ``--port``              ``8000``
 ``logging.level``             ``LOG_LEVEL``         ``--log-level``         ``INFO``
-``serving.graceful_timeout``  ``GRACEFUL_TIMEOUT``  ``--graceful-timeout``  ``15``
+``server.graceful_timeout``   ``GRACEFUL_TIMEOUT``  ``--graceful-timeout``  ``15``
 ``telemetry.*``               ``TELEMETRY_*``       ``--telemetry-*``       kubed-mcp's
 ``delivery.*``                ``DELIVERY_*``        ``--delivery-*``        none
 ============================  ====================  ======================  =====================
@@ -44,8 +44,10 @@ Three lists and two sections of kb's own, each answering one question:
   the same kind of thing.
 - a **library** is a saved query over plugins, and the first segment of every
   URI served: a marketplace, a list of plugin names, or a ``pluginSelector``.
-- the **serving** section is kubed-mcp's ``ServingSettings`` with kb's
-  defaults: ``http`` on ``0.0.0.0``, and ``stdio`` or ``http`` alone.
+- the **server** section is kubed-mcp's ``ServerSettings``, binding ``0.0.0.0``
+  by default. ``transport`` is kubed-mcp's own top-level item, default
+  ``stdio``. The published schema lists its four values, and ``load`` refuses
+  ``sse`` and ``streamable-http``.
 - the **telemetry** section is kubed-mcp's ``TelemetrySettings`` with one guard
   of kb's: what the process reports, never what it serves. A setting for it is
   added upstream, never here.
@@ -71,7 +73,7 @@ from kubed.mcp import Field as Item
 from kubed.mcp import (
     LoadedConfig,
     OpenAPISettings,
-    ServingSettings,
+    ServerSettings,
     TelemetrySettings,
     config,
     config_schema,
@@ -598,21 +600,13 @@ def _groups(items: list[str]) -> frozenset[frozenset[str]]:
     return parse_groups(items)
 
 
-@config("serving")
-class Serving(ServingSettings):
-    """How kb serves: kubed-mcp's ``serving`` section, with kb's defaults.
+@config("server")
+class Server(ServerSettings):
+    """How kb serves: kubed-mcp's ``server`` section, binding every address by
+    default, as a container does. ``port`` and ``graceful_timeout`` are
+    kubed-mcp's as they are. The transport is kubed-mcp's top-level
+    ``transport``, which ``load`` narrows."""
 
-    kb serves ``http`` on every address by default, as a container does, and
-    serves ``stdio`` or ``http`` alone: ``sse`` and ``streamable-http`` are a
-    config error. ``port`` and ``graceful_timeout`` are kubed-mcp's as they are.
-    """
-
-    transport: Literal["stdio", "http"] = Item(
-        "http",
-        doc="The transport kb serves on: http or stdio.",
-        env="TRANSPORT",
-        arg="--transport",
-    )
     host: str = Item(
         "0.0.0.0",
         doc="The address the http transport binds.",
@@ -668,9 +662,15 @@ class OpenAPI(OpenAPISettings):
     )
 
 
-SECTIONS: tuple[type[BaseModel], ...] = (Config, Serving, Telemetry, OpenAPI)
+SECTIONS: tuple[type[BaseModel], ...] = (Config, Server, Telemetry, OpenAPI)
 """kb's sections, composed after kubed-mcp's built-ins: the root, then the
 built-ins kb changes. ``delivery`` is kubed-mcp's as it is."""
+
+
+KB_TRANSPORTS: tuple[str, ...] = ("stdio", "http")
+"""The transports kb serves, of kubed-mcp's four."""
+
+TRANSPORT_REFUSAL = "kb serves stdio or http"
 
 
 def load(argv: Sequence[str], environ: Mapping[str, str] | None = None) -> LoadedConfig:
@@ -684,15 +684,20 @@ def load(argv: Sequence[str], environ: Mapping[str, str] | None = None) -> Loade
         ConfigError: the config did not load.
     """
     try:
-        return load_config(
+        loaded = load_config(
             sections=SECTIONS,
             components=(CatalogueHealth(),),
             argv=list(argv),
             environ=environ,
         )
     except ValueError as exc:
-        message = scrub(str(exc))
-    raise ConfigError(message)
+        raise ConfigError(scrub(str(exc))) from None
+    if loaded.config.transport not in KB_TRANSPORTS:
+        source = loaded.sources.get("transport", "default")
+        raise ConfigError(
+            f"the config did not load:\n  transport ({source}): {TRANSPORT_REFUSAL}"
+        )
+    return loaded
 
 
 def schema() -> dict:

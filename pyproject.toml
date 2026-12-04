@@ -28,13 +28,17 @@ dependencies = [
   # The platform this server and selenium-flow share (kubed-io/quick-mcp), and
   # the one route to FastMCP: the sibling namespace package kubed.mcp builds the
   # server and re-exports every FastMCP and MCP SDK name kb uses, and it owns the
-  # FastMCP pin, so kb declares none of its own. Pre-1.0, so a minor is a break,
-  # and the range stops short of 0.9. The floor is 0.8.0, which labels profiles
-  # with the image's source and writes .pyroscope.yaml; 0.7.1 keeps a cold pod
-  # answering while it builds, and 0.7.0 lists one way per Via. Never lower it
-  # below 0.5.2, the first release that leaves a skill's hidden files (a `.env`)
-  # out, which kb no longer guards itself.
-  "kubed-mcp>=0.9.0,<0.10",
+  # FastMCP pin, so kb declares none of its own. It is 0.10 because kb's config
+  # is written against its `server` section and its top-level `transport`. The
+  # pin is exact while on rcs: a range would install the next rc the moment it
+  # is published, and an rc changes the config surface kb restates. Pre-1.0, so
+  # a minor is a break. 0.9.0 moved the probes, the schemes and the gateway
+  # form, 0.8.0 labels profiles with the image's source and writes
+  # .pyroscope.yaml, 0.7.1 keeps a cold pod answering while it builds, and
+  # 0.7.0 lists one way per Via. Never lower it below 0.5.2, the first release
+  # that leaves a skill's hidden files (a `.env`) out, which kb no longer
+  # guards itself.
+  "kubed-mcp==0.10.0rc1",
   "pyyaml>=6.0",
   "python-frontmatter>=1.1",
   # git sources. pygit2 bundles libgit2, so the image needs no git binary and
@@ -67,16 +71,18 @@ build = [
 # Profiles to Pyroscope, and traces and metrics over OpenTelemetry, switched on by
 # the config's `telemetry` section. The image installs it (the Dockerfile's
 # --extra telemetry) and nothing else does, so a pip install of kb carries no
-# profiler unless asked for. kubed-mcp owns the pins.
-telemetry = ["kubed-mcp[telemetry]"]
+# profiler unless asked for. kubed-mcp owns the pins, and this one is exact while
+# on rcs, as the dependency's is.
+telemetry = ["kubed-mcp[telemetry]==0.10.0rc1"]
 test = [
   "pytest",
   "pytest-asyncio",
   "ruff",
   "uvicorn",
   # tests/test_read_labels.py drives kubed-mcp's own read observer with an
-  # in-memory metric reader. kubed-mcp owns the pins.
-  "kubed-mcp[telemetry]",
+  # in-memory metric reader. kubed-mcp owns the pins; this one is exact while on
+  # rcs, as the dependency's is.
+  "kubed-mcp[telemetry]==0.10.0rc1",
   # tests/test_packaging.py builds a wheel out of a checkout with no .git and
   # imports from it — the one way to catch a package the metadata forgot.
   "build",
