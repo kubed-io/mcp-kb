@@ -36,11 +36,12 @@ def create_app(
 ) -> QuickMCP:
     """The ``mcp-kb`` server over ``knowledge_base``, ready to ``run()``.
 
-    ``loaded`` is the load ``main`` made, whose ``serving`` section ``run()``
-    reads; it must be the load of ``knowledge_base``'s own config, or the server
-    would serve one config while kb harvests another. Without it, the server is
-    built from a load of ``knowledge_base.config`` alone, every section at its
-    default. One load builds one server, so each app takes a load of its own.
+    ``loaded`` is the load ``main`` made, whose ``transport`` and ``server``
+    section ``run()`` reads; it must be the load of ``knowledge_base``'s own
+    config, or the server would serve one config while kb harvests another.
+    Without it, the server is built from a load of ``knowledge_base.config``
+    alone, every section at its default. One load builds one server,
+    so each app takes a load of its own.
 
     Raises:
         ValueError: ``loaded`` is a load of another config.

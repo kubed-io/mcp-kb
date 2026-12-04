@@ -43,7 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A client's instructions now say where each library's prompts and agents read, at their `prompts://` and `agents://` indexes.
 - Choose what `resources/list` lists with `Kb-Listed` (`?listed=`): `skills`, `prompts`, `agents` or `none`.
 - Set any config item from an env var or a flag: `KB_SOURCES`, `KB_PLUGINS`, `KB_LIBRARIES` (JSON), `CACHE_DIR`, `TRANSPORT`, `HOST`, `PORT`, `LOG_LEVEL`, `TELEMETRY_*` and `DELIVERY_*`.
-- The config file can set `cache_dir`, `serving` and `delivery` too.
+- The config file can set `cache_dir`, `transport`, `server` and `delivery` too.
 - Garbage-collection counts and pause times are exported with the other metrics.
 
 ### Changed
@@ -54,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING:** The log level is `logging.level` in a config file; `LOG_LEVEL` and `--log-level` are as they were.
 - **BREAKING:** A deployment serving more than 100 skills now lists only the first 100 (in config order) in `skills/list` and `resources/list` unless `Kb-Max` (`?max=`, `DELIVERY_MAX`) is set, `all` for every one; a cut skill still reads, and the instructions say when the list was cut.
 - **BREAKING:** `CONFIG_FILE` and `--config-file` name the config file, in place of `CONFIG` and `--config`; a leftover `CONFIG` stops the boot, and outside the image no file is read unless one is named.
+- **BREAKING:** Outside the image, `mcp-kb` serves stdio unless `TRANSPORT=http` (or `--transport http`) is set; the image still serves http.
 - `mcp-kb schema` prints the whole config's schema, with each item's env var and flag.
 - Under the default `Kb-Via`, a client pinned to one library is told its skills' names, a Skills-extension client included.
 - Per-request settings are now `Kb-Library`, `Kb-Category`, `Kb-Tag`, `Kb-Resource-Prefix` and `Kb-Resources`; the old `X-` names are still accepted.

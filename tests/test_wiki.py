@@ -157,3 +157,17 @@ def test_deployment_documents_every_environment_variable():
     declared = {"CONFIG_FILE", *(env for _, env, _ in named_items(schema()))}
     missing = [name for name in sorted(declared) if f"`{name}`" not in page]
     assert not missing, "no Deployment.md row for: " + ", ".join(missing)
+
+
+NATIVE_HTTP = re.compile(r"mcp-kb(?:\.exe)?\s.*--host\b")
+
+
+@needs_wiki
+def test_a_native_http_command_names_its_transport():
+    """Outside the image mcp-kb serves stdio (HTTP-6), so a documented native run
+    that binds a host and expects /health must ask for http itself."""
+    for path in (WIKI / "Quick-Start.md", REPO / "CONTRIBUTING.md"):
+        lines = [ln for ln in path.read_text().splitlines() if NATIVE_HTTP.search(ln)]
+        assert lines, f"{path.name}: no native http command found"
+        for line in lines:
+            assert "--transport http" in line, f"{path.name}: {line}"

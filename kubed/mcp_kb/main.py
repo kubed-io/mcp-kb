@@ -158,10 +158,10 @@ def main(argv: list[str] | None = None) -> None:
         # Exit rather than serve without it: see KnowledgeBase._cold_start.
         print(f"mcp-kb: {exc}", file=sys.stderr)
         raise SystemExit(3) from exc
-    # run() reads the loaded config's serving section: transport, host, port
-    # and the log level. uvicorn is given no log config of its own, so its
-    # lines go through the handler configure_logging installed and read like
-    # the rest.
+    # run() reads the loaded config's top-level transport and its server section
+    # (host, port, graceful_timeout), and the log level. uvicorn is given no log
+    # config of its own, so its lines go through the handler configure_logging
+    # installed and read like the rest.
     create_app(knowledge_base, loaded=loaded).run(uvicorn_config={"log_config": None})
 
 

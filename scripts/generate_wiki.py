@@ -65,7 +65,7 @@ FOOTER_LINKS = "[Home](Home) · [Installing](Installing) · [Deployment](Deploym
 
 # The config models, in the order a reader meets them: the root, then its three
 # lists, then the selector a library may carry, then the two small things a
-# source points at, then the sections, which are kubed-mcp's: serving and
+# source points at, then the sections, which are kubed-mcp's: server and
 # telemetry as kb changes them, and delivery as it is. `Config` is the schema's
 # root; the rest are its `$defs`.
 MODELS = [
@@ -76,14 +76,13 @@ MODELS = [
     "Selector",
     "BasicAuth",
     "EnvRef",
-    "Serving",
+    "Server",
     "Telemetry",
     "DeliverySettings",
-    # kubed-mcp 0.9's built-in sections; kb restates `openapi` to default it off.
+    # kubed-mcp 0.10's built-in sections.
     "LoggingSettings",
-    "HealthSettings",
-    "OpenAPI",
     "StoreSettings",
+    "RedisSettings",
 ]
 
 

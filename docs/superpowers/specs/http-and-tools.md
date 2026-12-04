@@ -29,11 +29,13 @@ captured at startup.
 **HTTP-5.** Over the `stdio` transport there are no HTTP routes, no headers and no query
 parameters, so every request setting in this file takes its default.
 
-**HTTP-6.** How the server runs is the config's `serving` items, each set in the file, by its
-variable or with its flag (CFG-1). `transport` (`TRANSPORT`, `--transport`) is `http` (default) or
-`stdio`, kb's narrowing of kubed-mcp's four transports: `sse` or `streamable-http` is a config
-error (CFG-7). Over `http` the server binds `host` (`HOST`, `--host`, default `0.0.0.0`) and `port`
-(`PORT`, `--port`, default `8000`). `logging.level` is HTTP-39's. The rest of the config is in
+**HTTP-6.** How the server runs is set by the config's top-level `transport` and its `server`
+items. Each is set in the file, by its variable or with its flag (CFG-1). `transport`
+(`TRANSPORT`, `--transport`) is `stdio` (default) or `http`, the image's (HTTP-34). That is kb's
+narrowing of kubed-mcp's four transports: the published schema lists all four, and `sse` or
+`streamable-http` is a config error at load (CFG-7). Over `http` the server binds `server.host`
+(`HOST`, `--host`, default `0.0.0.0`) and `server.port` (`PORT`, `--port`, default `8000`).
+`logging.level` is HTTP-39's. The rest of the config is in
 [config-and-sources.md](config-and-sources.md).
 
 ## `GET /health`
@@ -41,7 +43,8 @@ error (CFG-7). Over `http` the server binds `host` (`HOST`, `--host`, default `0
 **HTTP-7.** `/health` always answers `200` with `status: "ok"` while the process serves. A fetch,
 plugin or library that failed is reported inside the body, never as a failed request.
 
-**HTTP-8.** The body has exactly these top-level fields:
+**HTTP-8.** kb's report, `components.catalogue` of kubed-mcp's `/health`, has exactly these
+top-level fields:
 
 | Field | Is |
 |---|---|
@@ -54,6 +57,9 @@ plugin or library that failed is reported inside the body, never as a failed req
 | `libraries` | one entry per configured library, keyed by name |
 | `plugins` | one entry per plugin, declared or from a marketplace, keyed by plugin id |
 | `fetches` | one entry per materialised tree, keyed by fetch key |
+
+Beside it kubed-mcp reports `components.store` (the store's `engine` and `prefix`) and
+`components.telemetry` (the signals on), which kb's document does not describe.
 
 **HTTP-9.** The shape of each `libraries`, `plugins` and `fetches` entry is the one the OpenAPI
 document publishes (`LibraryStatus`, `PluginStatus`, `FetchStatus`). A real response MUST validate
@@ -116,11 +122,16 @@ body.
 
 ## `GET /openapi.yaml`
 
-**HTTP-18.** `/openapi.yaml` serves an OpenAPI `3.1.0` document as `text/yaml`. It is built once,
-when the routes are registered, and the same text is served for the life of the process.
+**HTTP-18.** While `server.openapi` (`OPENAPI`, `--openapi`) is `false`, its default,
+`/openapi.yaml` serves kb's OpenAPI `3.1.0` document as `text/yaml`. It is built once, when the
+routes are registered, and the same text is served for the life of the process. When it is `true`,
+kubed-mcp's own document answers `/openapi.yaml` in its place, and kubed-mcp serves
+`/openapi.json` and `/config.schema.json` besides. That document leaves out `/reindex`.
 
-**HTTP-19.** The document describes `/health` and `/reindex`, and every plain route registered
-except `/openapi.yaml` itself MUST appear in its `paths`.
+**HTTP-19.** kb's document describes `/reindex`, and its `Health` schema is `components.catalogue`
+of `/health`. Every plain route kb registers except `/openapi.yaml` itself MUST appear in its
+`paths`. `/health`, `/started` and `/ready` are kubed-mcp's, and only kubed-mcp's own document
+describes them.
 
 **HTTP-20.** `info.title` is `mcp-kb`. `info.version` and `info.description` come from the installed
 `kubed-mcp-kb` distribution's metadata; without one they are `0.0.0` and a fixed description.
@@ -188,8 +199,9 @@ HTTP request without `mcp-session-id` is never sent a list-changed notification.
 config JSON Schema and exits.
 
 **HTTP-34.** The image sets `CONFIG_FILE=/etc/mcp-kb/config.yaml`, which names the config it ships
-(HTTP-37), and `CACHE_DIR=/var/cache/mcp-kb`, `TRANSPORT=http`, `HOST=0.0.0.0` and `PORT=8000`, the
-same values as their defaults, and `EXPOSE`s `8000`.
+(HTTP-37), and `TRANSPORT=http`, its own choice over the `stdio` default. It also sets
+`CACHE_DIR=/var/cache/mcp-kb`, `HOST=0.0.0.0` and `PORT=8000`, the same values as their defaults,
+and `EXPOSE`s `8000`.
 
 **HTTP-35.** The image runs as `USER 65534`. The user MUST be numeric, because a pod with
 `runAsNonRoot: true` cannot verify a named user.
@@ -220,7 +232,7 @@ logger in the process. `LOG_LEVEL` is read case-insensitively, so `debug` is `DE
 written only when the level is `DEBUG`.
 
 **HTTP-48.** On a stop with clients connected, each open `subscriptions/listen` stream ends
-cleanly. HTTP calls in flight get `serving.graceful_timeout` seconds (`GRACEFUL_TIMEOUT`,
+cleanly. HTTP calls in flight get `server.graceful_timeout` seconds (`GRACEFUL_TIMEOUT`,
 `--graceful-timeout`, 15 by default) to finish. The pod's termination grace period must be longer.
 
 ## The resource tools

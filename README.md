@@ -170,7 +170,7 @@ There is one config. Every row below after the first is an item of it, and each 
 | `KB_PLUGINS` | `--plugins` | `[]` | The config's `plugins`, as JSON |
 | `KB_LIBRARIES` | `--libraries` | `[]` | The config's `libraries`, as JSON |
 | `CACHE_DIR` | `--cache-dir` | `/var/cache/mcp-kb` | Where a non-`file://` source materialises, and where `index.json` lives |
-| `TRANSPORT` | `--transport` | `http` | `http` or `stdio` |
+| `TRANSPORT` | `--transport` | `stdio` (the image: `http`) | `stdio` or `http` |
 | `HOST` | `--host` | `0.0.0.0` | Bind address, http only |
 | `PORT` | `--port` | `8000` | Port, http only |
 | `LOG_LEVEL` | `--log-level` | `INFO` | The level for every logger in the process |

@@ -52,9 +52,9 @@ installer's, against whatever image tag it chooses.
 | `kubed/mcp_kb/server.py` | `KnowledgeBase`: cold start, the refresh loop, which snapshot is current. No FastMCP, no tool bodies |
 | `kubed/mcp_kb/app.py` | `create_app` — the composition root: the `QuickMCP` (kubed-mcp) over a `KnowledgeBase`, its `ServedTrees` loader, its container's `KnowledgeBase` singleton and `Catalogue` transient, `SkillServing`, and every `register(...)` |
 | `kubed/mcp_kb/main.py` | the `mcp-kb` console script: the `serve`/`schema` word, `--help` read off the schema, the `CONFIG` guard, and the run. It parses no item itself |
-| `kubed/mcp_kb/routes.py` | the plain-HTTP surface kb owns: `/reindex` and its own `/openapi.yaml` (kubed-mcp 0.9 serves `/health`, `/started`, `/ready` and its own `/openapi.yaml` ahead of it) |
+| `kubed/mcp_kb/routes.py` | the plain-HTTP surface kb owns: `/reindex` and its own `/openapi.yaml` (kubed-mcp serves `/health`, `/started` and `/ready`, and answers `/openapi.yaml` with its own document only with `server.openapi` on) |
 | `kubed/mcp_kb/health.py` | `report()`, the catalogue report, and `CatalogueHealth`, the component that serves it under `components.catalogue` on `/health`. It has no `ready()`: the first snapshot is built before the server exists |
-| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `PluginConfig`, `LibraryConfig`, `Selector`, `BasicAuth` and `EnvRef`; `Serving` and `Telemetry`, kubed-mcp's `serving` and `telemetry` sections with kb's defaults and guard; `SECTIONS`, `load()`, which hands them to kubed-mcp's `load_config`, and `schema()` |
+| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `PluginConfig`, `LibraryConfig`, `Selector`, `BasicAuth` and `EnvRef`; `Server` and `Telemetry`, kubed-mcp's `server` and `telemetry` sections with kb's defaults and guard; `SECTIONS`, `load()`, which hands them to kubed-mcp's `load_config` and refuses a `transport` other than `stdio` or `http`, and `schema()` |
 | `kubed/mcp_kb/plugins/` | what the config declares and a marketplace publishes, resolved |
 | ⤷ `address.py` | `<source>://<path>[//<subdir>][?ref=]` — `Address`, and the fetch key that makes two plugins one clone |
 | ⤷ `__init__.py` | `Fetch`, `Globs`, `Plugin`, and the resolution of a declared plugin. Imports no FastMCP |
@@ -194,7 +194,7 @@ plugin set, its view and its rewriter's `Site`), `kubed.mcp.skills`,
 `kubed.mcp.agents` (its `parse_agent`, imported by `mcp/skills.py` alone),
 `kubed.mcp.gateway`, and `kubed.mcp.delivery` (its `Resolved`, for the `mcp.instructions` hook), never `fastmcp`, `mcp` or `mcp_types` directly.
 `config.py` takes `Field` (as `Item`), `config`, `config_schema`, `load_config`,
-`LoadedConfig`, `ServingSettings` and `TelemetrySettings` from `kubed.mcp`, never
+`LoadedConfig`, `ServerSettings` and `TelemetrySettings` from `kubed.mcp`, never
 `kubed.mcp._config` or `kubed.mcp._builtins`. `kubed-mcp` owns the FastMCP pin, so
 `pyproject.toml` declares none. A name the facade lacks is added there, in
 kubed-io/quick-mcp, not imported around it; `mcp.server` is the FastMCP instance,

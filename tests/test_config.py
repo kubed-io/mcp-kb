@@ -197,6 +197,16 @@ def test_an_unknown_source_scheme_names_the_schemes_that_exist(tmp_path):
         load_file(write(tmp_path, "sources:\n- name: a\n  url: ftp://a\n"))
 
 
+def test_a_refused_load_carries_no_unscrubbed_context(tmp_path):
+    path = write(
+        tmp_path, "sources:\n- name: a\n  url: https://user:token@example.com/x.git\n"
+    )
+    with pytest.raises(ConfigError) as caught:
+        load_file(path)
+    assert caught.value.__context__ is None
+    assert caught.value.__cause__ is None
+
+
 def test_a_relative_file_url_is_refused(tmp_path):
     with pytest.raises(ConfigError, match="absolute"):
         load_file(
@@ -688,19 +698,19 @@ def test_an_env_var_sets_each_kind_of_item(tmp_path):
     config = load([], environ=environ).config
     assert [s.name for s in config.sources] == ["local"]
     assert config.cache_dir == tmp_path / "c"
-    assert (config.serving.port, config.serving.transport) == (9001, "http")
-    assert config.serving.host == "0.0.0.0"
+    assert (config.server.port, config.transport) == (9001, "stdio")
+    assert config.server.host == "0.0.0.0"
     assert config.telemetry.profile_cpu is False
     assert config.delivery.via == "local"
 
 
 def test_a_flag_beats_its_env_var_and_the_file(tmp_path):
-    path = write(tmp_path, "serving:\n  port: 7000\n")
+    path = write(tmp_path, "server:\n  port: 7000\n")
     loaded = load(
         ["--config-file", str(path), "--port", "9002"], environ={"PORT": "9001"}
     )
-    assert loaded.config.serving.port == 9002
-    assert str(loaded.sources["serving.port"]) == "arg --port"
+    assert loaded.config.server.port == 9002
+    assert str(loaded.sources["server.port"]) == "arg --port"
 
 
 def test_kb_sources_replaces_the_files_list_whole(tmp_path):
@@ -755,8 +765,63 @@ def test_a_missing_named_file_is_refused_by_its_path():
 
 @pytest.mark.parametrize("transport", ["sse", "streamable-http"])
 def test_kb_serves_stdio_or_http_alone(transport):
-    with pytest.raises(ConfigError, match=re.escape("serving.transport")):
+    with pytest.raises(ConfigError) as by_flag:
         load(["--transport", transport], environ={})
+    assert str(by_flag.value) == (
+        "the config did not load:\n"
+        "  transport (arg --transport): kb serves stdio or http"
+    )
+    with pytest.raises(ConfigError) as by_env:
+        load([], environ={"TRANSPORT": transport})
+    assert "  transport (env TRANSPORT): kb serves stdio or http" in str(by_env.value)
+
+
+def test_a_files_transport_is_refused_by_its_file(tmp_path):
+    path = write(tmp_path, "transport: sse\n")
+    with pytest.raises(ConfigError, match=re.escape(f"transport (file {path}): kb serves")):
+        load(["--config-file", str(path)], environ={})
+
+
+def test_a_plain_load_serves_stdio_and_http_when_asked():
+    plain = load([], environ={})
+    assert plain.config.transport == "stdio"
+    assert load([], environ={"TRANSPORT": "http"}).config.transport == "http"
+
+
+def test_a_serving_section_is_refused(tmp_path):  # CFG-5
+    path = write(tmp_path, "serving:\n  port: 7000\n")
+    with pytest.raises(ConfigError, match=re.escape("  serving (")):
+        load(["--config-file", str(path)], environ={})
+
+
+@pytest.mark.parametrize("name", ["STORE_URL", "TASKS_URL", "TASKS_CONCURRENCY"])
+def test_a_leftover_store_or_tasks_variable_stops_the_load(name):
+    with pytest.raises(ConfigError) as raised:
+        load([], environ={name: "redis://me:s3cret@redis:6379"})
+    assert f"(env {name}): no item reads it any more" in str(raised.value)
+    assert "s3cret" not in str(raised.value)
+
+
+def test_kubed_mcps_openapi_document_is_off_unless_asked_for():  # HTTP-18
+    assert load([], environ={}).config.server.openapi is False
+    assert load([], environ={"OPENAPI": "true"}).config.server.openapi is True
+    assert load(["--openapi", "true"], environ={}).config.server.openapi is True
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "OPENAPI_ENABLED",
+        "OPENAPI_TITLE",
+        "OPENAPI_DESCRIPTION",
+        "OPENAPI_SERVERS",
+        "HEALTH_READY_TIMEOUT",
+        "HEALTH_READY_TTL",
+    ],
+)
+def test_a_leftover_openapi_or_health_variable_stops_the_load(name):
+    with pytest.raises(ConfigError, match=re.escape(f"(env {name})")):
+        load([], environ={name: "1"})
 
 
 def test_log_level_reads_case_insensitively_and_a_flag_beats_it():
@@ -767,11 +832,11 @@ def test_log_level_reads_case_insensitively_and_a_flag_beats_it():
 
 
 @pytest.mark.unit
-def test_graceful_timeout_is_a_serving_item():
-    assert load([], environ={}).config.serving.graceful_timeout == 15
-    assert load([], environ={"GRACEFUL_TIMEOUT": "30"}).config.serving.graceful_timeout == 30
+def test_graceful_timeout_is_a_server_item():
+    assert load([], environ={}).config.server.graceful_timeout == 15
+    assert load([], environ={"GRACEFUL_TIMEOUT": "30"}).config.server.graceful_timeout == 30
     flagged = load(["--graceful-timeout", "5"], environ={"GRACEFUL_TIMEOUT": "30"})
-    assert flagged.config.serving.graceful_timeout == 5
+    assert flagged.config.server.graceful_timeout == 5
 
 
 def test_the_schema_is_the_composed_one():
@@ -780,18 +845,23 @@ def test_the_schema_is_the_composed_one():
     props = published["properties"]
     assert {
         "sources", "plugins", "libraries", "cache_dir",
-        "serving", "telemetry", "delivery",
+        "transport", "server", "telemetry", "delivery",
     } <= set(props)
+    assert "serving" not in props
+    assert (
+        props["transport"]["default"],
+        props["transport"]["env"],
+        props["transport"]["arg"],
+    ) == ("stdio", "TRANSPORT", "--transport")
+    assert props["transport"]["enum"] == ["stdio", "http", "sse", "streamable-http"]
     assert (props["sources"]["env"], props["sources"]["arg"]) == (
         "KB_SOURCES", "--sources"
     )
     assert (props["cache_dir"]["env"], props["cache_dir"]["arg"]) == (
         "CACHE_DIR", "--cache-dir"
     )
-    serving = published["$defs"]["Serving"]["properties"]
-    assert serving["transport"]["enum"] == ["stdio", "http"]
-    assert (serving["transport"]["default"], serving["host"]["default"]) == (
-        "http", "0.0.0.0"
-    )
+    server = published["$defs"]["Server"]["properties"]
+    assert server["host"]["default"] == "0.0.0.0"
+    assert "transport" not in server
     profiles = published["$defs"]["Telemetry"]["properties"]["profiles"]
     assert profiles["sensitive"] is True and "default" not in profiles

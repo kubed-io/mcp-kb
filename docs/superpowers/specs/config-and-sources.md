@@ -19,11 +19,12 @@ below it whole. A blank value is unset.
 | `plugins` | `KB_PLUGINS` | `--plugins` | `[]` |
 | `libraries` | `KB_LIBRARIES` | `--libraries` | `[]` |
 | `cache_dir` | `CACHE_DIR` | `--cache-dir` | `/var/cache/mcp-kb` |
-| `serving.transport` | `TRANSPORT` | `--transport` | `http` (`stdio` or `http`) |
-| `serving.host` | `HOST` | `--host` | `0.0.0.0` |
-| `serving.port` | `PORT` | `--port` | `8000` |
+| `transport` | `TRANSPORT` | `--transport` | `stdio` (`stdio` or `http`; the image: `http`) |
+| `server.host` | `HOST` | `--host` | `0.0.0.0` |
+| `server.port` | `PORT` | `--port` | `8000` |
 | `logging.level` | `LOG_LEVEL` | `--log-level` | `INFO` |
-| `serving.graceful_timeout` | `GRACEFUL_TIMEOUT` | `--graceful-timeout` | `15` |
+| `server.graceful_timeout` | `GRACEFUL_TIMEOUT` | `--graceful-timeout` | `15` |
+| `server.openapi` | `OPENAPI` | `--openapi` | `false` |
 | `telemetry.profiles` | `TELEMETRY_PROFILES` | `--telemetry-profiles` | none |
 | `telemetry.profile_cpu` | `TELEMETRY_PROFILE_CPU` | `--telemetry-profile-cpu` | `true` |
 | `telemetry.profile_memory` | `TELEMETRY_PROFILE_MEMORY` | `--telemetry-profile-memory` | `true` |
@@ -37,7 +38,7 @@ below it whole. A blank value is unset.
 **CFG-2.** There is one config. What to serve, how to run, what the process reports and the
 delivery defaults are all items of it, and each one can be set in the file, an env var or a flag.
 The `OTEL_*`, `POD_NAME` and `POD_NAMESPACE` variables are read by kubed-mcp's telemetry and the
-OpenTelemetry SDK, never by kb, and are no kb setting. What the `serving` items do is in
+OpenTelemetry SDK, never by kb, and are no kb setting. What `transport` and the `server` items do is in
 [http-and-tools.md](http-and-tools.md).
 
 **CFG-3.** `mcp-kb schema` prints the config's JSON Schema and exits 0 without reading a config.
@@ -63,8 +64,8 @@ the config file with CONFIG_FILE`. `--config` is an unknown flag (CFG-7).
 ## The config file
 
 **CFG-4.** The file is YAML with three optional top-level lists `sources`, `plugins` and
-`libraries`, a `cache_dir`, and the mappings `serving`, `telemetry` (CFG-15) and `delivery`
-(CFG-19). An empty file, or none, is a valid config with all three lists empty, kb's run defaults,
+`libraries`, a `cache_dir`, a `transport`, and the mappings `server`, `telemetry` (CFG-15) and
+`delivery` (CFG-19). An empty file, or none, is a valid config with all three lists empty, kb's run defaults,
 and every telemetry signal off.
 
 ```yaml
@@ -87,7 +88,9 @@ and is unique within its own list.
 **CFG-7.** The whole config is validated before anything is fetched. A file that cannot be read,
 is not YAML or fails validation exits with code 2 and `mcp-kb: the config did not load:` on
 stderr, then one line per error, `<path> (<source>): <reason>`. A bad env var or flag, an unknown
-flag, and a positional argument other than `serve` or `schema` are config errors too.
+flag, and a positional argument other than `serve` or `schema` are config errors too. `sse` or
+`streamable-http`, the transports kb does not serve (HTTP-6), is one of those errors:
+`transport (<source>): kb serves stdio or http`.
 
 **CFG-8.** No config error quotes a value it was given. One of kb's own messages that names an
 address has its `user:password@` masked as `***@`.
@@ -364,7 +367,7 @@ fingerprints like a plain tree.
 
 **SRC-36.** Boot reuses `index.json` only when the server reads its format version and its config
 hash equals that of the parsed config, so formatting and comments do not count. The hash covers
-`sources`, `plugins` and `libraries` alone, so editing `serving`, `cache_dir`, `telemetry` or
+`sources`, `plugins` and `libraries` alone, so editing `transport`, `server`, `cache_dir`, `telemetry` or
 `delivery` costs no refetch. The server writes version 12. It also
 reads version 11, for its `fetches` alone, ignoring its `plugins`, until every deployment has
 written 12.

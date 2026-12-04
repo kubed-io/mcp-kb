@@ -112,32 +112,6 @@
       "title": "EnvRef",
       "type": "object"
     },
-    "HealthSettings": {
-      "additionalProperties": false,
-      "description": "How the readiness probe runs the components' ``ready()``.",
-      "properties": {
-        "ready_timeout": {
-          "arg": "--health-ready-timeout",
-          "default": 5,
-          "description": "Seconds each component's ready() gets before it counts as failed.",
-          "env": "HEALTH_READY_TIMEOUT",
-          "exclusiveMinimum": 0,
-          "title": "Ready Timeout",
-          "type": "number"
-        },
-        "ready_ttl": {
-          "arg": "--health-ready-ttl",
-          "default": 2,
-          "description": "Seconds an answer of the readiness probe is reused; 0 reuses none.",
-          "env": "HEALTH_READY_TTL",
-          "minimum": 0,
-          "title": "Ready Ttl",
-          "type": "number"
-        }
-      },
-      "title": "HealthSettings",
-      "type": "object"
-    },
     "LibraryConfig": {
       "additionalProperties": false,
       "description": "A library: a marketplace, plugins by name, or a query -- and their union.\n\nA library carries no tags. Tagging is what a plugin does, so ``?tag=``\nreaches a library only through what its plugins say, and the selector gets\nan unambiguous name of its own after Kubernetes' ``selector``. Its\n``categories`` label it for a category scope alone: they are not any\nplugin's category, so a ``pluginSelector`` never reads them.",
@@ -279,63 +253,6 @@
       "title": "LoggingSettings",
       "type": "object"
     },
-    "OpenAPI": {
-      "additionalProperties": false,
-      "description": "kubed-mcp's ``openapi`` section, off by default.\n\nkb serves its own hand-built document at ``/openapi.yaml`` (``routes.py``),\nwhich describes ``/reindex``; kubed-mcp's built-in would answer that path\nfirst, and serve ``/openapi.json`` and ``/config.schema.json`` besides, which\nkb has never served. Set ``OPENAPI_ENABLED`` to take kubed-mcp's instead.",
-      "properties": {
-        "enabled": {
-          "arg": "--openapi-enabled",
-          "default": false,
-          "description": "Whether the server serves kubed-mcp's OpenAPI document and config schema.",
-          "env": "OPENAPI_ENABLED",
-          "title": "Enabled",
-          "type": "boolean"
-        },
-        "title": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "arg": "--openapi-title",
-          "default": null,
-          "description": "The document's title; the server's name when unset.",
-          "env": "OPENAPI_TITLE",
-          "title": "Title"
-        },
-        "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "arg": "--openapi-description",
-          "default": null,
-          "description": "The document's description; the distribution's summary when unset.",
-          "env": "OPENAPI_DESCRIPTION",
-          "title": "Description"
-        },
-        "servers": {
-          "arg": "--openapi-servers",
-          "description": "The document's servers, as OpenAPI writes them.",
-          "env": "OPENAPI_SERVERS",
-          "items": {
-            "additionalProperties": true,
-            "type": "object"
-          },
-          "title": "Servers",
-          "type": "array"
-        }
-      },
-      "title": "OpenAPI",
-      "type": "object"
-    },
     "PluginConfig": {
       "additionalProperties": false,
       "description": "A folder of skills and prompts: a path under a source, plus its metadata.\n\nThe metadata fields are Claude's marketplace-entry fields, so a plugin\ndeclared here and one read out of a ``marketplace.json`` carry the same\nshape and a selector cannot tell them apart. ``prompts`` and ``files``\nare this server's own glob lists: omitted, a kind is the conventions and\nthe plugin's own ``plugin.json`` and entry, merged per kind as Claude Code\nmerges them. ``skills`` lists folders, added to ``skills/`` as Claude\nCode adds a manifest's.",
@@ -457,6 +374,82 @@
       "title": "PluginConfig",
       "type": "object"
     },
+    "RedisSettings": {
+      "additionalProperties": false,
+      "description": "The one standalone Redis server a server's store, bus and tasks share.\n\nThe connection URL is computed from these parts as ``url``; it is no item.",
+      "properties": {
+        "host": {
+          "arg": "--redis-host",
+          "default": "localhost",
+          "description": "The Redis server's host.",
+          "env": "REDIS_HOST",
+          "minLength": 1,
+          "title": "Host",
+          "type": "string"
+        },
+        "port": {
+          "arg": "--redis-port",
+          "default": 6379,
+          "description": "The Redis server's port.",
+          "env": "REDIS_PORT",
+          "maximum": 65535,
+          "minimum": 1,
+          "title": "Port",
+          "type": "integer"
+        },
+        "db": {
+          "arg": "--redis-db",
+          "default": 0,
+          "description": "The database number.",
+          "env": "REDIS_DB",
+          "minimum": 0,
+          "title": "Db",
+          "type": "integer"
+        },
+        "username": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "arg": "--redis-username",
+          "default": null,
+          "description": "The ACL user to sign in as; none signs in with the password alone.",
+          "env": "REDIS_USERNAME",
+          "title": "Username"
+        },
+        "password": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "arg": "--redis-password",
+          "description": "The password.",
+          "env": "REDIS_PASSWORD",
+          "sensitive": true,
+          "title": "Password"
+        },
+        "ssl": {
+          "arg": "--redis-ssl",
+          "default": false,
+          "description": "Whether to connect over TLS.",
+          "env": "REDIS_SSL",
+          "title": "Ssl",
+          "type": "boolean"
+        }
+      },
+      "title": "RedisSettings",
+      "type": "object"
+    },
     "Selector": {
       "additionalProperties": false,
       "description": "A query over plugins: categories narrow first, then tag groups.\n\nAcross the two fields it is AND, as in every faceted search. Within\n``categories`` it can only be OR -- a plugin has exactly one category --\nand within ``tags`` a comma means *all of* while separate items mean *any\nof*, which is the same comma rule a request's ``?tag=`` carries.",
@@ -479,22 +472,10 @@
       "title": "Selector",
       "type": "object"
     },
-    "Serving": {
+    "Server": {
       "additionalProperties": false,
-      "description": "How kb serves: kubed-mcp's ``serving`` section, with kb's defaults.\n\nkb serves ``http`` on every address by default, as a container does, and\nserves ``stdio`` or ``http`` alone: ``sse`` and ``streamable-http`` are a\nconfig error. ``port`` and ``graceful_timeout`` are kubed-mcp's as they are.",
+      "description": "How kb serves: kubed-mcp's ``server`` section, binding every address by\ndefault, as a container does, and with kubed-mcp's OpenAPI document off by\ndefault. kb serves its own hand-built document at ``/openapi.yaml``\n(``routes.py``), which describes ``/reindex``; kubed-mcp's would answer that\npath first, and serve ``/openapi.json`` and ``/config.schema.json`` besides,\nwhich kb has never served. ``port`` and ``graceful_timeout`` are kubed-mcp's\nas they are. The transport is kubed-mcp's top-level ``transport``, which\n``load`` narrows.",
       "properties": {
-        "transport": {
-          "arg": "--transport",
-          "default": "http",
-          "description": "The transport kb serves on: http or stdio.",
-          "enum": [
-            "stdio",
-            "http"
-          ],
-          "env": "TRANSPORT",
-          "title": "Transport",
-          "type": "string"
-        },
         "host": {
           "arg": "--host",
           "default": "0.0.0.0",
@@ -519,9 +500,17 @@
           "minimum": 0,
           "title": "Graceful Timeout",
           "type": "number"
+        },
+        "openapi": {
+          "arg": "--openapi",
+          "default": false,
+          "description": "Whether kubed-mcp serves its own OpenAPI document and config schema, at /openapi.yaml, /openapi.json and /config.schema.json, in place of kb's /openapi.yaml.",
+          "env": "OPENAPI",
+          "title": "Openapi",
+          "type": "boolean"
         }
       },
-      "title": "Serving",
+      "title": "Server",
       "type": "object"
     },
     "SourceConfig": {
@@ -579,17 +568,15 @@
     },
     "StoreSettings": {
       "additionalProperties": false,
-      "description": "Where the server's ``Store`` keeps its values, and under what prefix.\n\n``memory://`` keeps them in the process; ``redis://`` and ``rediss://`` keep them on\na Redis server. Both need ``kubed-mcp[store]``. The store is opened when a tool asks\nfor it, and at start-up on Redis, so an unreachable server fails the boot.",
+      "description": "Which engine the server's ``Store`` keeps its values on, and under what prefix.\n\n``memory`` keeps them in the process; ``redis`` keeps them on the server the\n``redis`` section names. Both need ``kubed-mcp[store]``. The store is built when a\ntool asks for it, and at start-up on ``redis``, so an unreachable server fails the\nboot.",
       "properties": {
-        "url": {
-          "arg": "--store-url",
-          "description": "The store's engine: memory://, redis:// or rediss://, with credentials.",
-          "env": "STORE_URL",
-          "format": "password",
-          "sensitive": true,
-          "title": "Url",
-          "type": "string",
-          "writeOnly": true
+        "engine": {
+          "arg": "--store-engine",
+          "default": "memory",
+          "description": "The store's engine, by name: memory or redis.",
+          "env": "STORE_ENGINE",
+          "title": "Engine",
+          "type": "string"
         },
         "prefix": {
           "anyOf": [
@@ -677,6 +664,20 @@
       "type": "string",
       "description": "The URL of this schema, for an editor."
     },
+    "transport": {
+      "arg": "--transport",
+      "default": "stdio",
+      "description": "The transport FastMCP serves on.",
+      "enum": [
+        "stdio",
+        "http",
+        "sse",
+        "streamable-http"
+      ],
+      "env": "TRANSPORT",
+      "title": "Transport",
+      "type": "string"
+    },
     "sources": {
       "arg": "--sources",
       "description": "Backends, named once: where bytes come from and how to log in.",
@@ -716,8 +717,8 @@
       "title": "Cache Dir",
       "type": "string"
     },
-    "serving": {
-      "$ref": "#/$defs/Serving"
+    "server": {
+      "$ref": "#/$defs/Server"
     },
     "telemetry": {
       "$ref": "#/$defs/Telemetry"
@@ -728,11 +729,8 @@
     "logging": {
       "$ref": "#/$defs/LoggingSettings"
     },
-    "openapi": {
-      "$ref": "#/$defs/OpenAPI"
-    },
-    "health": {
-      "$ref": "#/$defs/HealthSettings"
+    "redis": {
+      "$ref": "#/$defs/RedisSettings"
     },
     "store": {
       "$ref": "#/$defs/StoreSettings"
