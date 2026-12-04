@@ -163,25 +163,25 @@ def test_the_pygit2_floor_has_the_api_the_git_source_calls():
     assert _version(data["project"]["requires-python"].lstrip(">=")) >= (3, 11)
 
 
-def test_the_kubed_mcp_pin_keeps_the_fixes_kb_relies_on():
-    """0.10 is the `server` section and the top-level `transport` kb's config is
-    written against, pinned exactly while on rcs so the next rc never installs
-    unasked. 0.9.0 moves the probes, the schemes and the gateway form, 0.8.0
-    labels profiles with the image's source and writes .pyroscope.yaml, 0.7.1
-    keeps a cold pod answering while it builds, and 0.7.0 lists one way per
-    Via. 0.5.2 is the first release that leaves a skill's hidden files (a
-    `.env`) out, which kb no longer guards itself.
+def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
+    """The floor is the oldest kubed-mcp with what kb counts on, the ceiling a break.
+
+    0.10.0 is the `server` section, its `openapi` item and the top-level
+    `transport` kb's config is written against. 0.9.0 moves the probes, the
+    schemes and the gateway form, 0.8.0 labels profiles with the image's source
+    and writes .pyroscope.yaml, 0.7.1 keeps a cold pod answering while it
+    builds, and 0.7.0 lists one way per Via. 0.5.2 is the first release that
+    leaves a skill's hidden files (a `.env`) out, which kb no longer guards
+    itself. Pre-1.0, a minor is a break: 0.11 waits for its owner.
     """
     data = tomllib.loads(PYPROJECT.read_text())
     pin = next(
-        d for d in data["project"]["dependencies"] if d.startswith("kubed-mcp==")
+        d for d in data["project"]["dependencies"] if d.startswith("kubed-mcp>=")
     )
-    version = pin.removeprefix("kubed-mcp==")
-    assert _version(version) >= (0, 10, 0)
-    assert _version(version) >= (0, 5, 2)
-    extras = data["project"]["optional-dependencies"]
-    for extra in ("telemetry", "test"):
-        assert f"kubed-mcp[telemetry]=={version}" in extras[extra]
+    floor, ceiling = pin.removeprefix("kubed-mcp>=").split(",")
+    assert _version(floor) >= (0, 10, 0)
+    assert _version(floor) >= (0, 5, 2)
+    assert _version(ceiling.removeprefix("<")) == (0, 11)
 
 
 def test_the_webdav4_floor_is_the_one_the_suite_was_run_against():
@@ -200,7 +200,7 @@ def test_the_webdav4_floor_is_the_one_the_suite_was_run_against():
 
 
 def _version(text: str) -> tuple[int, ...]:
-    """The release part alone: `0.10.0rc2` is (0, 10, 0)."""
+    """The release part alone: `0.10.0rc1` is (0, 10, 0)."""
     release = re.match(r"\d+(?:\.\d+)*", text)
     assert release, text
     return tuple(int(part) for part in release.group().split("."))
@@ -531,7 +531,7 @@ def test_telemetry_is_the_one_runtime_extra_and_the_image_asks_for_it():
     data = tomllib.loads(PYPROJECT.read_text())
     extras = data["project"]["optional-dependencies"]
     assert set(extras) == {"build", "test", "telemetry"}
-    assert extras["telemetry"] == ["kubed-mcp[telemetry]==0.10.0rc2"]
+    assert extras["telemetry"] == ["kubed-mcp[telemetry]"]
     generate = next(
         ln for ln in dockerfile_stages()["builder"] if "requirements.py runtime" in ln
     )
@@ -544,7 +544,7 @@ def test_the_package_alone_does_not_require_the_profiler():
     assert not [d for d in plain if "[telemetry]" in d or "pyroscope" in d]
     assert requirements.runtime(data, ["telemetry"]) == [
         *plain,
-        "kubed-mcp[telemetry]==0.10.0rc2",
+        "kubed-mcp[telemetry]",
     ]
 
 
