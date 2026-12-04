@@ -197,6 +197,16 @@ def test_an_unknown_source_scheme_names_the_schemes_that_exist(tmp_path):
         load_file(write(tmp_path, "sources:\n- name: a\n  url: ftp://a\n"))
 
 
+def test_a_refused_load_carries_no_unscrubbed_context(tmp_path):
+    path = write(
+        tmp_path, "sources:\n- name: a\n  url: https://user:token@example.com/x.git\n"
+    )
+    with pytest.raises(ConfigError) as caught:
+        load_file(path)
+    assert caught.value.__context__ is None
+    assert caught.value.__cause__ is None
+
+
 def test_a_relative_file_url_is_refused(tmp_path):
     with pytest.raises(ConfigError, match="absolute"):
         load_file(

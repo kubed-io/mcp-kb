@@ -19,7 +19,7 @@ the file                      ``CONFIG_FILE``       ``--config-file``       none
 ``plugins``                   ``KB_PLUGINS``        ``--plugins``           ``[]``
 ``libraries``                 ``KB_LIBRARIES``      ``--libraries``         ``[]``
 ``cache_dir``                 ``CACHE_DIR``         ``--cache-dir``         ``/var/cache/mcp-kb``
-``transport``                  ``TRANSPORT``         ``--transport``         ``stdio``
+``transport``                 ``TRANSPORT``         ``--transport``         ``stdio``
 ``server.host``               ``HOST``              ``--host``              ``0.0.0.0``
 ``server.port``               ``PORT``              ``--port``              ``8000``
 ``logging.level``             ``LOG_LEVEL``         ``--log-level``         ``INFO``
@@ -691,13 +691,15 @@ def load(argv: Sequence[str], environ: Mapping[str, str] | None = None) -> Loade
             environ=environ,
         )
     except ValueError as exc:
-        raise ConfigError(scrub(str(exc))) from None
-    if loaded.config.transport not in KB_TRANSPORTS:
+        message = scrub(str(exc))
+    else:
+        if loaded.config.transport in KB_TRANSPORTS:
+            return loaded
         source = loaded.sources.get("transport", "default")
-        raise ConfigError(
+        message = (
             f"the config did not load:\n  transport ({source}): {TRANSPORT_REFUSAL}"
         )
-    return loaded
+    raise ConfigError(message)
 
 
 def schema() -> dict:
