@@ -11,6 +11,7 @@ from fastmcp import Client
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
+from kubed.mcp_kb.mcp.request import AGENTS_EXTENSION_ID, EXTENSION_ID
 from kubed.mcp_kb.mcp.scope import Scope
 from tests.conftest import ext_request, http_client, serve_http, server_of
 from tests.test_instructions import _skill
@@ -136,7 +137,7 @@ async def test_the_max_never_cuts_a_rule(tmp_path):
     assert len([uri for uri in rows if uri.endswith("/SKILL.md")]) == 1, rows
 
 
-@pytest.mark.integration
+@pytest.mark.unit
 async def test_a_skills_empty_plugin_serves_no_rule_and_says_so(tmp_path, caplog):
     caplog.set_level(logging.WARNING)
     root = tmp_path / "src"
@@ -155,3 +156,29 @@ async def test_a_skills_empty_plugin_serves_no_rule_and_says_so(tmp_path, caplog
     ending = "(skills: []), so its rules are not served either"
     lines = [r.getMessage() for r in caplog.records if r.getMessage().endswith(ending)]
     assert len(lines) == 1, [r.getMessage() for r in caplog.records]
+
+
+@pytest.mark.integration
+async def test_a_plugin_with_only_a_rule_brings_the_agents_extension(tmp_path):
+    """AGT-1, TOOL-1: a plugin with a rule file and nothing else is added to the
+    plugin layer, so the Agents extension is declared, with no agent to list,
+    and the resource pair is registered; the Skills extension still waits for a
+    skill."""
+    kb = KnowledgeBase(
+        market(
+            tmp_path,
+            [{"name": "lib", "source": "./"}],
+            {"rules/r.md": RULE.format(d="R.")},
+        ),
+        tmp_path / "cache",
+    )
+    async with Client(server_of(kb)) as client:
+        caps = client.session.server_capabilities
+        assert caps.extensions[AGENTS_EXTENSION_ID] == {"listChanged": False}
+        assert EXTENSION_ID not in caps.extensions
+        assert (await ext_request(client, "agents/list"))["agents"] == []
+        assert not (await client.call_tool("list_resources", {})).is_error
+    with serve_http(kb) as url:
+        async with http_client(url + "?resources=off") as client:
+            names = {tool.name for tool in await client.list_tools()}
+            assert {"list_resources", "read_resource"} <= names

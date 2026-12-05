@@ -1,12 +1,12 @@
-"""kb's skills, agents and prompts, served by kubed-mcp's plugin layer (K3, K4).
+"""kb's skills, agents, prompts and rules, served by kubed-mcp's plugin layer (K3, K4).
 
 Each generation kb publishes a plugin set: every plugin of every library, in
 config order and each library's plugin order, added as itself under its
 library's namespace (``snapshot.namespace_for``) from kb's own address, through
 the served-tree loader. kubed-mcp then serves each skill's files, its
 ``_manifest``, the Skills extension's entries and the folders inside a skill,
-the plugins' agents through its agents extension, and their commands as MCP
-prompts. kb keeps its indexes, ``_files.md``, library files and fallbacks.
+the plugins' agents through its agents extension, their rules, and their commands
+as MCP prompts. kb keeps its indexes, ``_files.md``, library files and fallbacks.
 
 Four hooks make what kubed-mcp serves kb's:
 
@@ -45,13 +45,14 @@ the reader read as the set was staged, kept to the names kubed-mcp serves (D5).
 
 ``/health`` reads what the layer serves (K6). Each ``ok`` plugin's skills,
 prompts and agents are counted from the first library that adds it, and are 0
-when none does: refused, failed in every library, or ``skills: []``. Its
-``skipped`` is kb's own rows, then the layer's for each skill folder, selected
-prompt file and agent file kb found and the layer did not serve, one row per
-path with the first reason. ``log_changes`` logs each row once, so the parity
-guard does not say a skill whose folder has one, and ``QuietSelection`` keeps
-the layer's own line for it out of the log; a skill folder or agent file the
-layer skips that kb never found is said once in its place (``_unlisted``).
+when none does: refused, failed in every library, or ``skills: []``. Rules are
+not counted (D8). Its ``skipped`` is kb's own rows, then the layer's for each
+skill folder, selected prompt file and agent file kb found and the layer did not
+serve, one row per path with the first reason. ``log_changes`` logs each row once,
+so the parity guard does not say a skill whose folder has one, and
+``QuietSelection`` keeps the layer's own line for it out of the log; a skill folder
+or agent file the layer skips that kb never found is said once in its place
+(``_unlisted``).
 
 The rewriter and the reader read the published state its request's view
 pinned, so a build of one set never reads the next one's, whether a re-read, a

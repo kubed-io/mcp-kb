@@ -35,13 +35,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Skill links work behind a multiplexing gateway: set `Kb-Resource-Prefix` (or `?prefix=`), e.g. `kb+`, and kb writes it in front of every address in text.
 - A library can list `categories`, and `Kb-Category` (`?category=`) selects every library listing one.
 - Commands in subfolders of a plugin's `commands` are served as `<library>_<folder>_<name>`.
-- **Discover the agents your plugins ship** through the experimental `agents/list` and `agents/get`, scoped like everything else, with kubed-mcp's `io.kubed/agent` and kb's `io.kubed.mcp-kb/agent` in `_meta` and each agent's file at `agents://<library>/…`.
+- **Discover the agents your plugins ship** through the experimental `agents/list` and `agents/get`, scoped like everything else, with kubed-mcp's `io.kubed/agent` and kb's `io.kubed.mcp-kb/agent` in `_meta` and each agent's file at `agent://<library>/…`.
 - A client can tell kb serves `skill://` addresses from `resources/templates/list`.
 - A `<plugin>:<skill>` name in a skill, prompt or agent reads as the skill's `skill://` address.
 - Browse a library, a folder or a skill's own folders with `resources/directory/read`, or read the `_index.json` beside each.
 - **Send profiles to Pyroscope, and traces and metrics over OpenTelemetry**, from a `telemetry` section in the config; the image ships the packages.
-- A client's instructions now say where each library's prompts and agents read, at their `prompts://` and `agents://` indexes.
-- Choose what `resources/list` lists with `Kb-Listed` (`?listed=`): `skills`, `prompts`, `agents` or `none`.
+- A client's instructions now say where each library's prompts and agents read, at their `prompt://` and `agent://` indexes.
+- Choose what `resources/list` lists with `Kb-Listed` (`?listed=`): `skills`, `prompts`, `agents`, `rules` or `none`.
+- Rules your plugins ship in `rules/` read at `rule://`, list with `Kb-Listed: rules` and through `rules/list`, and the instructions point at them.
 - Set any config item from an env var or a flag: `KB_SOURCES`, `KB_PLUGINS`, `KB_LIBRARIES` (JSON), `CACHE_DIR`, `TRANSPORT`, `HOST`, `PORT`, `LOG_LEVEL`, `TELEMETRY_*` and `DELIVERY_*`.
 - The config file can set `cache_dir`, `transport`, `server` and `delivery` too.
 - Garbage-collection counts and pause times are exported with the other metrics.
@@ -49,7 +50,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **BREAKING:** `GET /health` is kubed-mcp's: kb's report moves to `components.catalogue`, and `GET /ready` and `GET /started` join it; point probes at them.
-- **BREAKING:** Prompts and agents read at `prompt://` and `agent://`, not `prompts://` and `agents://`.
 - **BREAKING:** Behind a prefix (`Kb-Resource-Prefix: kb+`), a skill address is written `skill://kb/x`, as the gateway lists it; `kb+skill://x` still reads.
 - **BREAKING:** The log level is `logging.level` in a config file; `LOG_LEVEL` and `--log-level` are as they were.
 - **BREAKING:** A deployment serving more than 100 skills now lists only the first 100 (in config order) in `skills/list` and `resources/list` unless `Kb-Max` (`?max=`, `DELIVERY_MAX`) is set, `all` for every one; a cut skill still reads, and the instructions say when the list was cut.

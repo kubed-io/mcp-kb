@@ -62,10 +62,11 @@ installer's, against whatever image tag it chooses.
 | ⤷ `manifest.py` | a plugin's own `plugin.json`: the components it says it ships |
 | ⤷ `select.py` | `pluginSelector` and `?tag=` — the comma rule, in one place |
 | `kubed/mcp_kb/catalogue/` | what is served, and how it is found, addressed and persisted |
-| ⤷ `harvest.py` | what counts as a skill (`skill_dirs`, the folders Claude Code and kubed-mcp read), a prompt or a library file, and a plugin's globs for the last two |
+| ⤷ `harvest.py` | what counts as a skill (`skill_dirs`, the folders Claude Code and kubed-mcp read), a prompt or a library file, a plugin's rule files (`rule_files`), and a plugin's globs for the prompts and library files |
 | ⤷ `skills.py` | the domain — `Skill`, `SkillIndex`, and the scoping rules. Imports no FastMCP |
 | ⤷ `uris.py` | the `skill://` address space — `Catalogue`, the grammar |
 | ⤷ `agents.py` | `ServedAgent`, what the plugin layer serves of one agent file. Imports no FastMCP |
+| ⤷ `rules.py` | `ServedRule`, what kb records of a rule the plugin layer serves. Imports no FastMCP |
 | ⤷ `prompts/` | `FilePrompt`, `parse_prompt` (from text, never from disk), `dialect_of`, the dialect seam, rendering — no FastMCP |
 | ⤷⤷ `detect.py` | which dialect a file is, strongest signal first |
 | ⤷⤷ `mcpkb.py`, `claude.py`, `copilot.py` | one module per dialect: `parse` into `Parsed`, `substitute` back out |
@@ -76,7 +77,7 @@ installer's, against whatever image tag it chooses.
 | ⤷ `refresh.py` | when a fetch is due to be looked at again, bounded to the shortest configured interval, and what a failure does to the last good one |
 | `kubed/mcp_kb/sources/` | where bytes come from, one `Fetch` at a time — a loader per source in `__init__.py`, over `file.py`, `git.py`, `webdav.py`, the shared per-version `export.py`, `errors.py`, and `live.py`, because revalidation is a source concern; and `ServedTrees`, the one loader kubed-mcp is handed, which answers a plugin's address with the tree kb is serving for it and never fetches |
 | `kubed/mcp_kb/mcp/` | what an agent sees |
-| ⤷ `skills.py` | `SkillServing` — the skills, agents and prompts, served by kubed-mcp's plugin layer: `publish` adds every plugin to a plugin set each generation, its `commands` exactly kb's prompt files (`entry_for`), `view` is kb's scope, `rewrite` its one rewriter (a command's body included), `read_command` kb's dialect reader, `agent_meta` adds kb's `_meta` key, the parity guard narrows the catalogue to what is served, and the live re-read; `QuietSelection`, the log filter that drops the layer's own line for each skip kb reports, and for a file kb left out |
+| ⤷ `skills.py` | `SkillServing` — the skills, agents, prompts and rules, served by kubed-mcp's plugin layer: `publish` adds every plugin with a skill, an agent, a prompt or a rule file to a plugin set each generation, its `commands` exactly kb's prompt files (`entry_for`), `view` is kb's scope, `rewrite` its one rewriter (a command's body included), `read_command` kb's dialect reader, `agent_meta` adds kb's `_meta` key, the parity guard narrows the catalogue to what is served, and the live re-read; `QuietSelection`, the log filter that drops the layer's own line for each skip kb reports, and for a file kb left out |
 | ⤷ `resources.py` | the resources, which are the interface, and the middleware — `NameTheFileToRead`, `LabelKbReads` |
 | ⤷ `tools.py`, `prompts.py` | `prompts.py` `MCPFilePrompt` and `adapt`, the `Prompt` kb's reader hands the plugin layer; `tools.py` names kubed-mcp's resource pair (DLV-6) and the delivery inputs for the wiki, and defines no tool |
 | ⤷ `request.py`, `scope.py` | what the current request says about itself, and the `Scope` it becomes |
@@ -296,12 +297,16 @@ one set of bytes:
 
 A served prompt's file reads, unlisted, at `prompt://<namespace>/<place>`, the place being its path
 below the commands folder it was read from, or the path its manifest lists it by (PRM-63), and an
-agent's at `agent://<namespace>/<path>`. Every folder holding one has `_index.md` and
-`_index.json`. All of it is kubed-mcp's, and kb serves neither scheme. `prompt://<library>` (and
-`agent://<library>`) is a folder only when the library's main plugin serves that kind, which is why
-INS-19 can point at plugin folders. Two files of one plugin at one place: the first in kb's path
-order serves, and the other is a `skipped` row on `/health` (kubed-mcp's limit, reported to
-quick-mcp).
+agent's at `agent://<namespace>/<path>`, and a rule's at `rule://<namespace>/<path below rules/>`
+(SKL-65). Every folder holding one has `_index.md` and
+`_index.json`. All of it is kubed-mcp's, and kb serves none of the three schemes. `prompt://<library>`
+(and `agent://<library>`, `rule://<library>`) is a folder only when the library's main plugin serves
+that kind, which is why INS-19 can point at plugin folders, and the instructions' `Prompts:`,
+`Agents:` and `Rules:` lines name them. kb parses and rewrites no rule. Two prompt or agent files of one plugin at
+one place: the first in kb's path order serves, and the other is a `skipped` row on `/health`
+(kubed-mcp's limit, reported to quick-mcp). A rule kubed-mcp skips is in its log alone. A scope reaching only rules is served, not refused
+(SCP-31), and a library is selected only by a skill in scope (INS-6), so one whose only in-scope
+content is rules gets no section.
 
 kubed-mcp's own types and naming apply to a skill's files: a file that is not
 UTF-8 text, or has no or an unknown extension, is a blob (SKL-22), its media type is the plugin layer's (SKL-23), and
