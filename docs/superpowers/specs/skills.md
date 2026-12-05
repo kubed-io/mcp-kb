@@ -57,9 +57,25 @@ one library are a conflict, as in [plugins-and-libraries.md](plugins-and-librari
 | `skill://<library>/_files.md` | the library's files outside every skill |
 | `skill://<library>/<path>` | one of those files |
 
-**SKL-61.** `prompt://` and `agent://` are the plugin layer's address spaces beside `skill://`,
-by the same namespaces (SKL-59): PRM-63 and AGT-18 to AGT-19. kb's `Catalogue` answers neither. The
-prefix is accepted and written on them as on `skill://` (GW-4, SKL-41).
+**SKL-61.** `prompt://`, `agent://` and `rule://` are the plugin layer's address spaces beside
+`skill://`, by the same namespaces (SKL-59): PRM-63, AGT-18 to AGT-19, and SKL-65. kb's `Catalogue`
+answers none of them. The prefix is accepted and written on them as on `skill://` (GW-4, SKL-41).
+
+**SKL-65.** A plugin's rules are kubed-mcp's (quick-mcp's RUL-1 to RUL-18): every
+`rules/**/*.md` below the root of a plugin kb adds to the plugin layer. A plugin with a rule file
+and nothing else is added like any other, unless it is declared `skills: []` (LIB-33).
+- Each rule reads at `rule://<namespace>/<path below rules/>`, frontmatter kept, and each folder
+  holding one has `_index.md` and `_index.json`. `rule://<library>` is a folder only when the
+  library's main plugin serves a rule.
+- `resources/list` lists a rule only when `Listed` names `rules` (SKL-14), and the max never
+  counts or cuts one. `rules/list` and `rules/get` (`io.kubed/rules`) serve them under every Via.
+- A rule is held to the request's scope by its plugin, as a prompt is (SCP-27). One out of scope
+  reads, lists and gets as an absent one does.
+- A scope reaching only rules is served, not refused (SCP-31).
+- kb neither parses nor rewrites a rule: a `<plugin>:<skill>` name and `${CLAUDE_PLUGIN_ROOT}` are
+  served as written, and the prefix is the plugin layer's to write (SKL-41).
+- On a `cache: live` source, an edited rule file is served from the first request after the
+  background revalidation that finds it.
 
 **SKL-9.** `<library>` is the library's name, so a plugin served by two libraries has its skills at
 two addresses. A skill's **address** is `<library>/<folder>/<name>`, without an empty folder.
@@ -114,7 +130,8 @@ level Via was read from, or an earlier one (the `Kb-` header, then `X-MCP-`, the
 replaces the default under every Via; one from a later level is ignored (DLV-9). Under every Via
 and `Listed` setting, the skill rows are at most the request's max (SCP-3): 100 unless the request
 or the config sets another. SKL-64 says which are kept. `skills` lists the
-skills, `prompts` the prompt files and `agents` the agent files, and `none` lists none. Then, under
+skills, `prompts` the prompt files, `agents` the agent files and `rules` the rule files (SKL-65),
+and `none` lists none. Then, under
 every setting, one row per
 library with a library file in scope, in library name order: `skill://<library>/_files.md`, with the
 description `Files the <library> library ships outside any skill, which its skills reference.` A

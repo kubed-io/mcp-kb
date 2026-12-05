@@ -148,7 +148,7 @@ that fails.
 | 6 | a requested category is unknown (SCP-32) | refused: `The scope names category '<x>', which no library lists and no plugin declares. The categories are: <sorted>.` |
 | 7 | a requested tag is unknown (SCP-33) | refused: `The scope names tag '<x>', which nothing carries. The tags are: <sorted>.` |
 | 8 | no library is set and the server serves nothing at all | served, not refused |
-| 9 | categories or tags are set and the scope would be shown no served skill, no library file, no prompt and no agent | refused: `The scope names things that exist, but nothing in library '<x>' carries the combination: <what was asked>.` (`any library` when none is set) |
+| 9 | categories or tags are set and the scope would be shown no served skill, no library file, no prompt, no agent and no rule | refused: `The scope names things that exist, but nothing in library '<x>' carries the combination: <what was asked>.` (`any library` when none is set) |
 
 Rows 6 and 7 use the plural (`categories`, `tags`) when several are unknown. An empty list is
 written `none`. Rows 8 and 9 count only skills that are served (SKL-45).

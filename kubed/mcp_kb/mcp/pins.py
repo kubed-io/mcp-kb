@@ -151,10 +151,11 @@ def _up(snapshot: Snapshot, library: str) -> bool:
 def _serving(snapshot: Snapshot, scope: Scope) -> bool:
     """Whether ``scope`` would be shown anything at all.
 
-    A served skill, a library file, a prompt or an agent is something to be
-    shown; a skill that is not served is not. An agent counts (SCP-31 row 9): a
-    plugin that ships only agents is a thing a scope can name, and refusing it
-    would leave agents/list unreachable.
+    A served skill, a library file, a prompt, an agent or a rule is something
+    to be shown; a skill that is not served is not. An agent counts (SCP-31 row
+    9): a plugin that ships only agents is a thing a scope can name, and
+    refusing it would leave agents/list unreachable. A rule counts as an agent
+    does, or a plugin of rules alone would leave rules/list unreachable.
     """
     served = snapshot.catalogue
     return bool(
@@ -162,6 +163,7 @@ def _serving(snapshot: Snapshot, scope: Scope) -> bool:
         or served.entries(scope)
         or snapshot.visible_prompts(scope)
         or snapshot.visible_agents(scope)
+        or snapshot.visible_rules(scope)
     )
 
 

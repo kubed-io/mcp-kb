@@ -109,6 +109,7 @@ from ..catalogue.prompts import (
     parse_prompt,
     prompt_name,
 )
+from ..catalogue.rules import ServedRule
 from ..catalogue.skills import Skill
 from ..catalogue.snapshot import (
     Library,
@@ -200,8 +201,8 @@ Table = Mapping[Key, _Row]
 
 @dataclass(frozen=True)
 class _Watch:
-    """A live plugin's skills, agent files and prompt files, and what they held
-    on disk when it entered the set (D9)."""
+    """A live plugin's skills, agent files, prompt files and rule files, and what
+    they held on disk when it entered the set (D9)."""
 
     skills: tuple[Skill, ...]
     agents: tuple[Path, ...]
@@ -211,6 +212,8 @@ class _Watch:
     root: Path | None = None
     # Its selected prompt files, as paths under ``root`` (D7).
     commands: tuple[Path, ...] = ()
+    # Its rule files, as paths under ``root`` (SKL-65).
+    rules: tuple[Path, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -422,17 +425,24 @@ class SkillServing:
                     commands = snapshot.commands.get(pid)
                     has_agents = bool(snapshot.agent_files.get(pid))
                     has_prompts = commands is not None and bool(commands.selected)
-                    if own not in skills and not has_agents and not has_prompts:
+                    has_rules = bool(snapshot.rule_files.get(pid))
+                    if (
+                        own not in skills
+                        and not has_agents
+                        and not has_prompts
+                        and not has_rules
+                    ):
                         continue
                     if plugin.globs.skills == ():
                         # kubed-mcp reads skills/ whatever an entry says, so a
                         # plugin serving none is not added, and nor are its
-                        # agents and prompts (LIB-33).
+                        # agents, prompts and rules (LIB-33).
                         lost = " and ".join(
                             kind
                             for kind, has in (
                                 ("agents", has_agents),
                                 ("prompts", has_prompts),
+                                ("rules", has_rules),
                             )
                             if has
                         )
@@ -664,12 +674,15 @@ class SkillServing:
         skills: Sequence[Skill],
         commands: PluginCommands | None = None,
     ) -> _Watch:
-        """A live ``plugin``'s root, skills, agent files and prompt files, stamped now.
+        """A live ``plugin``'s root, skills, agent, prompt and rule files, stamped now.
 
         The agent files are the ones ``snapshot`` harvested for it
         (``agent_files``): what its ``plugin.json`` or entry lists decides them,
         and a fresh glob of the config's ``agents:`` would miss a listed file and
-        watch an ignored one."""
+        watch an ignored one. The rule files are its ``rule_files``, whatever
+        its format: the plugin layer reads ``rules/`` of every plugin (SKL-65).
+        The files are stamped in the order the re-read stamps them, or every
+        request would find the plugin moved."""
         root = self._root_of(plugin)
         agents = (
             tuple(root / rel for rel in snapshot.agent_files.get(plugin.id, ()))
@@ -681,8 +694,15 @@ class SkillServing:
             if root is None or commands is None
             else tuple(root / path for path in commands.selected)
         )
-        stamp = _stamp(snapshot, tuple(skills), (*agents, *prompts))
-        return _Watch(tuple(skills), agents, stamp, root, commands=prompts)
+        rules = (
+            ()
+            if root is None
+            else tuple(root / rel for rel in snapshot.rule_files.get(plugin.id, ()))
+        )
+        stamp = _stamp(snapshot, tuple(skills), (*agents, *prompts, *rules))
+        return _Watch(
+            tuple(skills), agents, stamp, root, commands=prompts, rules=rules
+        )
 
     def _clean(self, text: str, plugin: Plugin, read_from: Path | None = None) -> str:
         """A kubed-mcp message with no cache path and no credential in it.
@@ -784,6 +804,9 @@ class SkillServing:
                 gone += addresses
 
         served_agents: list[ServedAgent] = []
+        # Every rule the layer serves, recorded so a scope reaching only rules
+        # is served (SCP-31); no count of them reaches ``/health``.
+        served_rules: list[ServedRule] = []
         # Every served agent name across the set, to its kb plugin id.
         owners: dict[str, str] = {}
         renamed: dict[str, dict[str, str]] = {}
@@ -836,6 +859,17 @@ class SkillServing:
                         library=lib.name,
                         plugin=plugin.id,
                         path=file.path,
+                        category=plugin.category,
+                        tags=plugin.labels,
+                        library_categories=frozenset(lib.categories),
+                    )
+                )
+            for uri in served.rules:
+                served_rules.append(
+                    ServedRule(
+                        uri=uri,
+                        library=lib.name,
+                        plugin=plugin.id,
                         category=plugin.category,
                         tags=plugin.labels,
                         library_categories=frozenset(lib.categories),
@@ -896,6 +930,7 @@ class SkillServing:
             catalogue=narrowed,
             prompts=tuple(prompts),
             agents=tuple(sorted(served_agents, key=lambda a: a.name)),
+            rules=tuple(sorted(served_rules, key=lambda r: r.uri)),
             status={
                 **snapshot.status,
                 "libraries": status_libraries,
@@ -1135,7 +1170,11 @@ class SkillServing:
                 row = published.table.get(key)
                 if row is None or not row.admitted(scope):
                     continue
-                stamp = _stamp(source, watch.skills, (*watch.agents, *watch.commands))
+                stamp = _stamp(
+                    source,
+                    watch.skills,
+                    (*watch.agents, *watch.commands, *watch.rules),
+                )
                 if stamp != watch.stamp:
                     moved[key] = replace(watch, stamp=stamp)
             if not moved:

@@ -60,7 +60,7 @@ config refuses an empty item of any of the three, an absolute one, and one with 
 |---|---|---|
 | absent | the conventions, the manifest and the entry, merged per kind (PLG-17) | `skills/`, then the manifest's and the entry's folders (PLG-17) |
 | a list | exactly these patterns, replacing the conventions | these folders as well, after the manifest's and the entry's (LIB-33) |
-| `[]` | serve nothing of this kind | serve no skill, and no agent or prompt either (LIB-33) |
+| `[]` | serve nothing of this kind | serve no skill, and no agent, prompt or rule either (LIB-33) |
 
 **PLG-10.** `files` has no convention. A plugin serves library files only when a `files` list
 names them.
@@ -392,6 +392,6 @@ never connects to, starts or forwards a server.
 
 **LIB-33.** A declared plugin's own `skills:` folders **add** to `skills/` and to its manifest's
 folders, after them, as an entry's do. `skills: []` serves no skill: the plugin is never added to
-the plugin layer, so none of its agents and none of its prompts is served either, and kb logs that
+the plugin layer, so none of its agents, prompts or rules is served either, and kb logs that
 once. `/health` counts it `0` skills, prompts and agents. Its own `prompts:` overrides its manifest
 and the conventions completely.

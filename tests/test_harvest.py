@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from kubed.mcp_kb.catalogue import harvest
 from kubed.mcp_kb.catalogue.harvest import (
     library_files,
     patterns,
@@ -368,3 +369,12 @@ def test_only_a_whole_trailing_component_is_a_globstar():
     assert patterns("files", Globs(files=["a/logs**"])) == ("a/logs**",)
     assert patterns("files", Globs(files=["**"])) == ("**/*",)
     assert patterns("files", Globs(files=["a/**"])) == ("a/**/*",)
+
+
+@pytest.mark.unit
+def test_rule_files_are_every_md_below_rules(tmp_path):
+    for rel in ("rules/a.md", "rules/sub/b.md", "rules/c.txt", "rules/.drafts/d.md", "x.md"):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text("---\ntrigger: always_on\n---\n# R\n")
+    root = tmp_path.resolve()
+    assert harvest.rule_files(tmp_path) == [root / "rules/a.md", root / "rules/sub/b.md"]
