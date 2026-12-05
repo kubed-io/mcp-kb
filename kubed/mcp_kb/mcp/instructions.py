@@ -7,7 +7,7 @@ request's resolution, so the footer follows its resolved ``resources`` setting.
 The prefix is kubed-mcp's to write over the text returned.
 
 The text is built from one snapshot, read once per answer: its catalogue for
-the skills, and its ``folders`` for where the prompts and agents are served
+the skills, and its ``folders`` for where the prompts, agents and rules are served
 (INS-19). That snapshot is ``SkillServing.served_snapshot``, not
 ``KnowledgeBase.snapshot``. The handshake pins nothing (no view is asked for on
 connect), so the instructions read the generation the plugin layer is serving,

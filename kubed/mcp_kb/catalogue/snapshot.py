@@ -154,13 +154,14 @@ class PluginCommands:
 
 @dataclass(frozen=True)
 class Folders:
-    """The namespaces of one library serving a scope a prompt, and an agent.
+    """The namespaces of one library serving a scope a prompt, an agent and a rule.
 
     Each in the library's plugin order: what the instructions point at (INS-19).
     """
 
     prompts: tuple[str, ...] = ()
     agents: tuple[str, ...] = ()
+    rules: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -234,13 +235,14 @@ class Snapshot:
         ]
 
     def folders(self, scope: Scope = EVERYTHING) -> dict[str, Folders]:
-        """Each library's namespaces serving ``scope`` a prompt, and an agent.
+        """Each library's namespaces serving ``scope`` a prompt, an agent and a rule.
 
         By library name, in each library's plugin order, and only the libraries
         with one: what the plugin layer serves counts, and nothing else.
         """
         prompts = {(p.library, p.plugin) for p in self.visible_prompts(scope)}
         agents = {(a.library, a.plugin) for a in self.visible_agents(scope)}
+        rules = {(r.library, r.plugin) for r in self.visible_rules(scope)}
         plugins = {plugin.id: plugin for plugin in self.plugins}
         found: dict[str, Folders] = {}
         for library in self.libraries:
@@ -256,8 +258,13 @@ class Snapshot:
                     for p in mine
                     if (library.name, p.id) in agents
                 ),
+                rules=tuple(
+                    namespace_for(library, p)
+                    for p in mine
+                    if (library.name, p.id) in rules
+                ),
             )
-            if folders.prompts or folders.agents:
+            if folders.prompts or folders.agents or folders.rules:
                 found[library.name] = folders
         return found
 
