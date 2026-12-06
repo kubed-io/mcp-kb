@@ -244,11 +244,13 @@ class CatalogueProvider(Provider):
     ) -> ResourceTemplate | None:
         """None for a miss; the read's pattern only after kb served it (CFG-21).
 
-        FastMCP's ``read_resource`` falls back to this when ``_get_resource``
-        misses, and the default would match any listed template, turning every
-        miss into a template read and breaking ``NameTheFileToRead`` and the
-        rule that out-of-scope reads exactly as absent. A miss leaves the holder
-        ``LabelKbReads`` set empty, so a template is never read through. Once kb
+        FastMCP asks for it twice in a read: once in its canonical lookup, before
+        its middleware chain, when no provider has the URI, and once more when
+        ``_get_resource`` misses in the chain. The default would match any listed
+        template, turning every miss into a template read and breaking
+        ``NameTheFileToRead`` and the rule that out-of-scope reads exactly as
+        absent. The holder ``LabelKbReads`` sets is not there yet at the first
+        ask, and stays empty on a miss, so a template is never read through. Once kb
         has served the read the holder names its pattern, and kubed-mcp's read
         observer labels the call metric with it instead of the address.
         """
@@ -271,11 +273,15 @@ class NameTheFileToRead(Middleware):
     directory the caller could not have listed: out of scope, the error is the
     same bare one a missing URI gets. The code is unchanged, -32602.
 
-    It runs outside every other middleware, kubed-mcp's included, so it sees the
-    URI the client sent and the error after kubed-mcp has named that URI in it,
-    and writes the prefix into its hint once (SKL-41). Taking the request's own
-    prefix off the sent URI, to find the address to hint, is the one strip kb
-    keeps, because it runs outside GW-4 and the gateway's own strip is private.
+    It is the first of FastMCP's middleware, so it sees the error after
+    kubed-mcp's ``_TakeThePrefix`` has named the sent URI in it. On
+    ``resources/read``, kubed-mcp's read seam, outside all of them, takes the
+    prefix off before this runs, and renames a miss to the sent address after.
+    On the ``read_resource`` tool, the nested read arrives as sent. Either way
+    the hint is written through ``prefixed`` once (SKL-41), in the gateway form
+    that the seam's rename never matches. Taking the prefix off a URI that
+    arrived with it, to find the address to hint, is the one strip kb keeps,
+    because the gateway's own is private.
     """
 
     def __init__(self, catalogue: Callable[[], Catalogue]):
@@ -287,29 +293,36 @@ class NameTheFileToRead(Middleware):
         except (NotFoundError, FolderNotFound) as miss:
             uri = str(context.message.uri)
             p = prefix()
-            # This sees the URI as sent, outside GW-4, whose own strip is private.
-            sent = uri.removeprefix(p) if p and uri.startswith(f"{p}{SCHEME}") else uri
-            address = resolved(sent)
+            # The read_resource tool's nested read arrives as sent, and
+            # _TakeThePrefix, inside this, takes the prefix off later; a
+            # resources/read arrives plain, the read seam having taken it off already.
+            received = (
+                uri.removeprefix(p) if p and uri.startswith(f"{p}{SCHEME}") else uri
+            )
+            address = resolved(received)
             hint = None
             # Named only where GW-4 would read the address as kb does: not one
             # with an escaped slash, which it sends nowhere, and not one whose
             # ".." climbs past the library, which it resolves to another address.
             if (
                 address is not None
-                and "%2f" not in sent.lower()
-                and not climbs(sent)
+                and "%2f" not in received.lower()
+                and not climbs(received)
             ):
                 hint = self._catalogue().hint(address, requested_scope())
             if hint is not None:
-                # Naming the address as sent, dot segments and all, as kubed-mcp
-                # names a miss; the prefix is written below.
-                hint = hint.replace(address, sent.rstrip("/"))
+                # On the read_resource tool this is the address as sent, dot
+                # segments and all, as kubed-mcp names a miss; on resources/read
+                # it is the resolved address the seam passed. The prefix is
+                # written below.
+                hint = hint.replace(address, received.rstrip("/"))
             elif isinstance(miss, FolderNotFound):
                 # A folder inside a skill, which kubed-mcp named: its index.
                 hint = miss.hint
             if hint is None:
                 raise
-            # Idempotent, so a hint naming the prefixed URI as sent stays as it is.
+            # In the gateway form, which never contains the plain address, so the
+            # seam's renaming of a miss leaves it as written: once, on both paths.
             hint = prefixed(hint, p)
             raise MCPError(
                 code=INVALID_PARAMS,
@@ -326,7 +339,8 @@ class LabelKbReads(Middleware):
     mutable holder set here, in the request's own task, is shared by reference
     and survives. One per read, so a read inside the ``read_resource`` tool's
     ``tools/call`` gets its own. It must enclose kubed-mcp's read observer, which
-    sits after ``_TakeThePrefix``, so it goes in outside kubed-mcp's middleware.
+    sits after ``_TakeThePrefix``, so it goes in outside kubed-mcp's FastMCP
+    middleware, inside its read seam.
     """
 
     async def on_read_resource(self, context, call_next):
@@ -341,9 +355,10 @@ def register(mcp: QuickMCP, catalogue: Callable[[], Catalogue]) -> None:
     """Publish the catalogue as ``skill://`` resources, read per request.
 
     After the plugin layer's skills provider, so a skill's file is always its.
-    The hints run outside everything, kubed-mcp's prefix middleware included,
-    so an error names the URI the client sent and its hint carries the prefix
-    once: kb's own first, then kubed-mcp's for a folder inside a skill.
+    The hints run outside the rest of FastMCP's middleware, kubed-mcp's
+    ``_TakeThePrefix`` included, and inside kubed-mcp's read seam, which names a
+    miss by the URI the client sent; the hint carries the prefix once: kb's own
+    first, then kubed-mcp's for a folder inside a skill.
     QuickMCP has no way to add a middleware outside its own, so it goes first in
     the FastMCP server's list, and ``LabelKbReads`` right after it, so it too
     encloses kubed-mcp's read observer. kubed-mcp hands every provider the plain

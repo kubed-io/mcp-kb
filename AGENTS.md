@@ -235,9 +235,11 @@ keep it when changing this code.
 `resources/templates/list` holds one fixed row, `skill://{library}/{+path}`, so a
 client with several servers can tell which one serves `skill://` addresses; it
 is for discovery and reads nothing. `CatalogueProvider._get_resource_template`
-returns None on purpose for a miss: FastMCP falls back to a matching template on
-every read miss, and a template that matched would turn a miss, and its hint,
-into a template read. It returns the read's pattern (CFG-21) only once kb has
+returns None on purpose for a miss: FastMCP asks for a
+matching template on every read miss, in the chain and in its own lookup before its
+middleware chain, and a template that matched would turn a miss, and its hint, into a
+template read. That early lookup also builds every body kb answers a second time, a cost accepted
+for now. It returns the read's pattern (CFG-21) only once kb has
 served that read, from the holder `LabelKbReads` sets per read, because FastMCP
 runs every provider in a child task, where a ContextVar set inside the provider
 is lost; so kubed-mcp's read observer labels kb's reads by kind, never by
@@ -489,16 +491,19 @@ which generation is being served, and has a refresh picked up an edit yet.
   supported interpreter and everything on the newest, with no error either way.
   `harvest._globstar` normalises one in a config; in this repo's own code, write
   it out.
-- **`NameTheFileToRead` runs outside kubed-mcp's middleware.** kubed-mcp's
-  `_TakeThePrefix` takes the prefix off a sent address before kb sees it, and on
-  a miss renames the plain address to the sent one throughout the error message.
-  A hint kb had already prefixed inside it came out `kb+kb+skill://…`. So the
-  hint middleware is inserted first in `mcp.server.middleware`, sees the URI as
-  sent and the error as renamed, and prefixes its hint once (`prefixed`
-  is idempotent). `tests/test_addressing_http.py` holds it, prefixed and plain,
-  for resources and the `read_resource` tool. `LabelKbReads` goes in right after
-  it (index 1), still outside kubed-mcp's, so it encloses the read observer and
-  FastMCP's provider gather.
+- **`NameTheFileToRead` writes its hint in the gateway form, and nothing renames it.** On
+  `resources/read`, kubed-mcp's read seam (outside every FastMCP middleware) takes the prefix
+  off before kb's middleware sees the address. On a miss it renames the plain address to the
+  sent one throughout the error. On the `read_resource` tool, the nested read arrives as sent,
+  and `_TakeThePrefix` takes it off further in. Either way the hint goes through `prefixed`,
+  which writes `skill://kb/x`, and the rename never matches that, because it does not contain
+  `skill://x`. Writing the hint plain "for the seam to fix" leaves it plain when a client sends
+  a plain address under a prefix, and leaves `kb+skill://` (the pre-1.8 form) when a client
+  sends that. The old `kb+kb+skill://` came from `prefixed` writing the `kb+skill://` form
+  inside a rename. `tests/test_addressing_http.py` holds every path and every sent form.
+  `LabelKbReads` goes in right after `NameTheFileToRead` (index 1), still outside
+  kubed-mcp's FastMCP middleware, so it encloses the read observer and FastMCP's
+  provider gather.
 
 ## House rules that apply here
 
