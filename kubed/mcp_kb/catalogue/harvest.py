@@ -34,6 +34,9 @@ MAIN_FILE = "SKILL.md"
 
 AGENTS_DIR = "agents"
 
+# The folder a plugin's rules sit below, at any depth (SKL-65).
+RULES_DIR = "rules"
+
 PLUGIN_ROOT = PurePosixPath(".")
 
 # The folder whose direct children are a plugin's skills by convention.
@@ -239,6 +242,16 @@ def agent_paths(root: Path, globs: Globs) -> tuple[Path, ...]:
     if globs.agents is not None:
         found += listed(root, globs.agents)
     return tuple(found)
+
+
+def rule_files(root: Path) -> list[Path]:
+    """Every rule file: each ``*.md`` at any depth below ``rules/``, sorted.
+
+    What the plugin layer reads as the plugin's rules (SKL-65). kb parses none
+    of them; it records them, so a plugin of rules alone is added and a live
+    one's watch stamps them.
+    """
+    return sorted(matching(root, (f"{RULES_DIR}/**/*.md",)))
 
 
 def skill_dirs(root: Path, declared: Sequence[str] = ()) -> list[Path]:

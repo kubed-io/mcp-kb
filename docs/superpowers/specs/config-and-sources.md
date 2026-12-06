@@ -151,9 +151,10 @@ kind's pattern, never by its address: `skill://{library}/_index.md`,
 `skill://{library}/{folder}/_index.json`, `skill://{library}/_files.md`, and
 `skill://{library}/{+path}`. `{folder}` is the address's second segment, and
 `skill://{library}/{+path}` is any other address kb answers: a library file, a library-level
-fallback (SKL-31), or a deeper folder's `_index.json`. A read below a skill's own directory, the
-plugin-root fallback (SKL-30) included, is labelled by kubed-mcp, as
-`skill://{library}/{path}`. The pattern is read from the
+fallback (SKL-31), or a deeper folder's `_index.json`. A read below a skill's own directory is
+labelled by kubed-mcp, as `skill://{library}/{path}`. The plugin-root fallback (SKL-30) is too up
+to FastMCP 4.2.6. From 4.2.7, FastMCP looks a read's address up before kubed-mcp pins the request,
+so kubed-mcp cannot claim the fallback, and it is labelled `skill://{library}/{+path}`. The pattern is read from the
 address with its dot segments resolved. A read through the `read_resource` tool is labelled the
 same. A read kb misses carries no label, as before, and an out-of-scope read is labelled as an
 absent one is. These patterns are labels only: `resources/templates/list` still lists the one row

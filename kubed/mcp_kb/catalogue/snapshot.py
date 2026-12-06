@@ -53,6 +53,7 @@ from . import harvest
 from .agents import ServedAgent
 from .index import FetchRecord, now
 from .prompts import FilePrompt
+from .rules import ServedRule
 from .skills import LibraryFiles, Skill, SkillIndex, load_skills, naming_problem
 from .uris import RESERVED_NAMES, SCHEME, Catalogue, LibraryText, _count, uri_for
 
@@ -103,8 +104,8 @@ class Harvest:
     ``skills`` carry no library and no folder: those are the library's, and
     each library takes its copy of a skill with ``dataclasses.replace``, so a
     plugin in two libraries is one harvest served twice. ``prompts``,
-    ``claude_prompts``, ``command_dirs``, ``files``, ``agents`` and
-    ``agent_paths`` are root-relative; ``root``, ``skill_dirs`` and each
+    ``claude_prompts``, ``command_dirs``, ``files``, ``agents``,
+    ``agent_paths`` and ``rules`` are root-relative; ``root``, ``skill_dirs`` and each
     skill's paths are absolute. All are in the order the harvest found them.
     """
 
@@ -129,6 +130,9 @@ class Harvest:
     # a fallback must refuse (AGT-3).
     agents: tuple[str, ...] = ()
     agent_paths: tuple[str, ...] = ()
+    # The rule files the harvest found, read by nothing here: the plugin layer
+    # is the one reader of a rule (SKL-65).
+    rules: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -150,13 +154,14 @@ class PluginCommands:
 
 @dataclass(frozen=True)
 class Folders:
-    """The namespaces of one library serving a scope a prompt, and an agent.
+    """The namespaces of one library serving a scope a prompt, an agent and a rule.
 
     Each in the library's plugin order: what the instructions point at (INS-19).
     """
 
     prompts: tuple[str, ...] = ()
     agents: tuple[str, ...] = ()
+    rules: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -180,6 +185,11 @@ class Snapshot:
     kb found, which a live plugin's watch stamps and the parity guard holds
     the layer to (D4). ``skill_dirs`` is each harvested plugin's skill
     folders by plugin id, root-relative.
+
+    ``rules`` is what the plugin layer serves of each plugin's rule files, by
+    URI, filled in when the set is published, and ``rule_files`` each harvested
+    plugin's rule files by plugin id: what kb found, which a live plugin's watch
+    stamps (SKL-65).
     """
 
     generation: int
@@ -202,11 +212,17 @@ class Snapshot:
     commands: Mapping[str, PluginCommands] = field(default_factory=dict)
     agent_files: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     agents: tuple[ServedAgent, ...] = ()
+    rules: tuple[ServedRule, ...] = ()
+    rule_files: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     skill_dirs: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     def visible_agents(self, scope: Scope = EVERYTHING) -> list[ServedAgent]:
         """The agents served that ``scope`` admits, in name order (AGT-15)."""
         return [a for a in self.agents if a.admitted(scope)]
+
+    def visible_rules(self, scope: Scope = EVERYTHING) -> list[ServedRule]:
+        """The rules served that ``scope`` admits, by URI (SKL-65)."""
+        return [r for r in self.rules if r.admitted(scope)]
 
     def visible_prompts(self, scope: Scope = EVERYTHING) -> list[FilePrompt]:
         """The prompts served that ``scope`` admits, by their plugin's terms."""
@@ -219,13 +235,14 @@ class Snapshot:
         ]
 
     def folders(self, scope: Scope = EVERYTHING) -> dict[str, Folders]:
-        """Each library's namespaces serving ``scope`` a prompt, and an agent.
+        """Each library's namespaces serving ``scope`` a prompt, an agent and a rule.
 
         By library name, in each library's plugin order, and only the libraries
         with one: what the plugin layer serves counts, and nothing else.
         """
         prompts = {(p.library, p.plugin) for p in self.visible_prompts(scope)}
         agents = {(a.library, a.plugin) for a in self.visible_agents(scope)}
+        rules = {(r.library, r.plugin) for r in self.visible_rules(scope)}
         plugins = {plugin.id: plugin for plugin in self.plugins}
         found: dict[str, Folders] = {}
         for library in self.libraries:
@@ -241,8 +258,13 @@ class Snapshot:
                     for p in mine
                     if (library.name, p.id) in agents
                 ),
+                rules=tuple(
+                    namespace_for(library, p)
+                    for p in mine
+                    if (library.name, p.id) in rules
+                ),
             )
-            if folders.prompts or folders.agents:
+            if folders.prompts or folders.agents or folders.rules:
                 found[library.name] = folders
         return found
 
@@ -478,9 +500,9 @@ def build_plugin(plugin: Plugin, root: Path, *, globs: Globs) -> Harvest:
     Prompt files are recorded by path and never parsed here: the plugin layer
     reads them through kb's command reader as the plugin is added (PRM-18).
     Agent files are recorded by path too, and the plugin layer is the one
-    reader of them (AGT-6).
+    reader of them (AGT-6), and so are rule files (SKL-65).
 
-    Everything from ``skill_dirs`` through the agent files runs in one try: a
+    Everything from ``skill_dirs`` through the rule files runs in one try: a
     file can vanish or turn unreadable between the fingerprint walk and the
     read that follows it (a plain TOCTOU, and the whole point of this module
     is serving trees that change underneath it), and that must fail *this
@@ -503,6 +525,7 @@ def build_plugin(plugin: Plugin, root: Path, *, globs: Globs) -> Harvest:
         agent_paths = tuple(
             _relative(path, root) for path in harvest.agent_paths(root, globs)
         )
+        rules = tuple(_relative(path, root) for path in harvest.rule_files(root))
     except OSError as exc:
         return failed_plugin(plugin, unrooted(str(exc), root))
 
@@ -520,6 +543,7 @@ def build_plugin(plugin: Plugin, root: Path, *, globs: Globs) -> Harvest:
         skill_dirs=tuple(dirs),
         agents=agents,
         agent_paths=agent_paths,
+        rules=rules,
     )
 
 
@@ -754,6 +778,7 @@ def build_snapshot(
         plugins=tuple(plugins),
         commands=commands,
         agent_files={pid: harvests[pid].agents for pid in admitted},
+        rule_files={pid: harvests[pid].rules for pid in admitted},
         skill_dirs={pid: _skill_folders(harvests[pid]) for pid in admitted},
     )
 

@@ -161,7 +161,7 @@ the request's Via gives (INS-20).
 
 **HTTP-27.** Both handshakes alike advertise the `io.modelcontextprotocol/skills` and
 `io.modelcontextprotocol/agents` extensions: the first once a plugin with a skill is served
-(SKL-44), the second once one with a skill, an agent or a prompt file is (AGT-1). Their methods are in [skills.md](skills.md) and [agents.md](agents.md).
+(SKL-44), the second once one with a skill, an agent, a prompt file or a rule file is (AGT-1). Their methods are in [skills.md](skills.md) and [agents.md](agents.md).
 
 **HTTP-28.** Asking for a missing prompt argument by elicitation happens only on a modern
 connection whose client declared form elicitation, as in [prompts.md](prompts.md).
@@ -238,8 +238,8 @@ cleanly. HTTP calls in flight get `server.graceful_timeout` seconds (`GRACEFUL_T
 ## The resource tools
 
 **TOOL-1.** The server has two tools, kubed-mcp's resource pair (DLV-6). It is registered once kb
-adds its first plugin to the plugin set, which needs a plugin with a skill, an agent or a prompt
-file, and listed by the request's resources setting (DLV-2).
+adds its first plugin to the plugin set, which needs a plugin with a skill, an agent, a prompt
+file or a rule file, and listed by the request's resources setting (DLV-2).
 
 | Tool | Mirrors | Listed when the request says |
 |---|---|---|

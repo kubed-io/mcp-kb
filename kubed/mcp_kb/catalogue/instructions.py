@@ -2,8 +2,8 @@
 
 Pure: a catalogue, a scope, two inputs (whether the client reads resources,
 and its Via), kubed-mcp's count of
-skills listed and cut as two plain ints, and where the prompts and
-agents are served in, a string out. No FastMCP, so the wording is tested
+skills listed and cut as two plain ints, and where the prompts,
+agents and rules are served in, a string out. No FastMCP, so the wording is tested
 without a server and the middleware only decides when to call it.
 The text is unprefixed; ``mcp/instructions.py`` writes the gateway prefix over it.
 """
@@ -76,6 +76,7 @@ def _section(
     for label, scheme, namespaces in (
         ("Prompts", "prompt", folders.prompts),
         ("Agents", "agent", folders.agents),
+        ("Rules", "rule", folders.rules),
     ):
         line = kind_pointer(label, scheme, text.name, namespaces)
         if line is not None:
@@ -98,7 +99,7 @@ def build_instructions(
     selected and it asks for them. Under ``local`` a section is the description
     and notes alone, and one with neither is left out, heading too (INS-20, INS-22).
     ``folders`` is ``Snapshot.folders`` for the scope: where each library's
-    prompts and agents are served, pointed at after its skills (INS-19).
+    prompts, agents and rules are served, pointed at after its skills (INS-19).
     ``skills`` is ``(listed, cut)``, kubed-mcp's count for the request: when
     ``cut`` is above 0, ``mcp`` and ``extension`` say how many of how many are
     listed, between the sections and the footer (INS-24).

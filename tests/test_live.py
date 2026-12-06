@@ -1334,6 +1334,56 @@ def test_a_live_agent_edit_reads_after_trust(webdav, tmp_path, clock, caplog):
     assert listed[name]["description"] == "Helps again."
 
 
+RULE = "---\ntrigger: always_on\ndescription: {d}\n---\n# R\n\nBody.\n"
+RULE_URI = "rule://notes/house.md"
+
+
+def test_a_live_rule_edit_reads_after_the_pass(webdav, tmp_path, clock):
+    """SKL-65: an edited rule file is served from the first request after the
+    background revalidation that finds it."""
+    webdav.write("rules/house.md", RULE.format(d="House."))
+    knowledge_base = _knowledge_base(webdav, tmp_path)
+    assert "House." in run_client(knowledge_base, _rule_text)
+    # The first read's pass, which must not be the one that sees the edit.
+    assert knowledge_base.snapshot.live.wait(5)
+
+    webdav.write("rules/house.md", RULE.format(d="House, edited upstream."))
+    clock(2.5)
+    landed(knowledge_base)
+
+    assert "House, edited upstream." in run_client(knowledge_base, _rule_text), (
+        "the first request after the pass"
+    )
+    assert knowledge_base.generation == 0, "no refresh did it"
+
+
+async def _rule_text(client) -> str:
+    return (await client.read_resource(RULE_URI))[0].text
+
+
+def test_an_unedited_plugin_with_prompts_and_rules_is_not_reread(webdav, tmp_path):
+    """A live plugin's watch stamps its prompt and rule files in one order, at the
+    publish and at every request's look, so a plugin nothing moved in is kept."""
+    webdav.write("prompts/p.md", PROMPT.format(body="Say hello."))
+    webdav.write("rules/house.md", RULE.format(d="House."))
+    knowledge_base = _knowledge_base(webdav, tmp_path)
+    serving = serving_of(knowledge_base)
+    (watch,) = serving._published.live.values()
+    assert [p.name for p in watch.commands] == ["p.md"]
+    assert [p.name for p in watch.rules] == ["house.md"]
+    mcp = serving._mcp
+    landed(knowledge_base)
+    before = {p.namespace: p for p in mcp.plugins}
+    generation = mcp.generation
+
+    assert "first" in read_served(knowledge_base, URI)
+    assert "House." in run_client(knowledge_base, _rule_text)
+
+    after = {p.namespace: p for p in mcp.plugins}
+    assert after["notes"] is before["notes"], "nothing moved: not re-read"
+    assert mcp.generation == generation
+
+
 def test_a_live_agent_saved_with_an_unusable_name_keeps_its_name(
     webdav, tmp_path, clock, caplog
 ):

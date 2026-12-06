@@ -49,6 +49,13 @@ PATH = "skill://{library}/{+path}"
 LAYER_PATH = "skill://{library}/{path}"
 PATTERNS = {LIBRARY_INDEX, FOLDER_INDEX, LIBRARY_JSON, FOLDER_JSON, FILES, PATH}
 
+# Up to FastMCP 4.2.6, kubed-mcp's observer labels the fallback as a read below a skill
+# (LAYER_PATH). From 4.2.7, FastMCP resolves a read's canonical URI before any
+# middleware runs, which loads the skills there, outside kubed-mcp's pin, so the
+# observer cannot claim the read and it takes kb's own pattern (PATH). Either way it is
+# one pattern for the kind, never an address (CFG-21).
+FALLBACK = {LAYER_PATH, PATH}
+
 # Two addresses of each kind, in the synthetic tree: one series per kind, however
 # many of its addresses are read.
 KINDS = [
@@ -69,7 +76,7 @@ KINDS = [
     (FILES, ["skill://deepsource/_files.md", "skill://deepsource/_files.md"]),
     (PATH, ["skill://deepsource/README.md", "skill://deepsource/shared/guide.md"]),
     # The plugin-root fallback (SKL-30): a citation inside a skill that misses
-    # there. kubed-mcp labels a read below a skill as its own, the fallback included.
+    # there. Which pattern labels it is FastMCP's to decide (see FALLBACK).
     (
         LAYER_PATH,
         [
@@ -157,7 +164,11 @@ async def test_a_kind_is_one_series_however_many_addresses_are_read(
             for uri in uris:
                 assert (await client.read_resource(uri))[0].text
 
-    assert await _labels(reader, reads) == {pattern: 2}
+    labels = await _labels(reader, reads)
+    if pattern == LAYER_PATH:
+        assert len(labels) == 1 and set(labels) <= FALLBACK and sum(labels.values()) == 2
+    else:
+        assert labels == {pattern: 2}
 
 
 async def test_no_concrete_address_is_ever_a_label(knowledge_base, reader):

@@ -148,7 +148,7 @@ that fails.
 | 6 | a requested category is unknown (SCP-32) | refused: `The scope names category '<x>', which no library lists and no plugin declares. The categories are: <sorted>.` |
 | 7 | a requested tag is unknown (SCP-33) | refused: `The scope names tag '<x>', which nothing carries. The tags are: <sorted>.` |
 | 8 | no library is set and the server serves nothing at all | served, not refused |
-| 9 | categories or tags are set and the scope would be shown no served skill, no library file, no prompt and no agent | refused: `The scope names things that exist, but nothing in library '<x>' carries the combination: <what was asked>.` (`any library` when none is set) |
+| 9 | categories or tags are set and the scope would be shown no served skill, no library file, no prompt, no agent and no rule | refused: `The scope names things that exist, but nothing in library '<x>' carries the combination: <what was asked>.` (`any library` when none is set) |
 
 Rows 6 and 7 use the plural (`categories`, `tags`) when several are unknown. An empty list is
 written `none`. Rows 8 and 9 count only skills that are served (SKL-45).
@@ -207,7 +207,7 @@ is no pointer line (INS-20). What the resolved description is:
 neither can open a new section.
 
 **INS-10.** Under Via `mcp` and `extension`, the pointer names the library's index:
-`Skills: skill://<library>/_index.md`. INS-19 adds the prompt and agent pointers after it.
+`Skills: skill://<library>/_index.md`. INS-19 adds the prompt, agent and rule pointers after it.
 
 **INS-11.** The pointer also lists skill names when all of these hold: the request's Via is `mcp`
 (INS-20), exactly one library is selected, and that library's `listSkills` is true. A client that
@@ -221,8 +221,9 @@ declared the Skills extension gets them too. It then reads
 starts with a `[<library>]` line and no names are listed.
 
 **INS-19.** After the pointer, a section has a `Prompts:` line when a prompt of the library is in
-the request's scope, then an `Agents:` line when an agent is. A prompt is in scope by SCP-27 and an
-agent by AGT-15, and only what the plugin layer serves counts (SKL-58, LIB-29). The lines are built
+the request's scope, then an `Agents:` line when an agent is, then a `Rules:` line when a rule is. A
+prompt is in scope by SCP-27, an agent by AGT-15 and a rule by SKL-65, and only what the plugin
+layer serves counts (SKL-58, LIB-29). The lines are built
 from what the plugin layer serves as the answer is written: the generation the request pinned, or
 else the one it serves now.
 
@@ -239,15 +240,16 @@ Grafana, Loki and the rest of the LGTM stack.
 Skills: skill://grafana/_index.md
 Prompts: prompt://grafana/_index.md
 Agents: agent://grafana/k6/_index.md
+Rules: rule://grafana/grafana-rules/_index.md
 ```
 
-INS-17 and INS-18 stay as they are: their libraries are shown without prompts or agents.
+INS-17 and INS-18 stay as they are: their libraries are shown without prompts, agents or rules.
 
 ### Via
 
 **INS-20.** The text takes one of three shapes, by the request's Via:
 
-| Via | Description and notes | `Skills:` pointer, `Prompts:` and `Agents:` lines | Skill names (INS-11) | Cut line (INS-24) | Footer |
+| Via | Description and notes | `Skills:` pointer, `Prompts:`, `Agents:` and `Rules:` lines | Skill names (INS-11) | Cut line (INS-24) | Footer |
 |---|---|---|---|---|---|
 | `mcp` | yes | yes | per INS-11 | yes | INS-15 |
 | `extension` | yes | yes | never | yes | INS-21 |
@@ -292,8 +294,8 @@ is the footer alone under `mcp` and `extension`, and empty under `local` (INS-22
 INS-21 gives the footer under `extension`, and `local` has none.
 
 **INS-16.** With a resource prefix, every address in the description, the notes, the pointer, the
-`Prompts:` and `Agents:` lines and the footer is written in the gateway's form (GW-13): `skill://kb/…` for a skill, and the prefix in
-front (`kb+prompt://…`) for a prompt or an agent:
+`Prompts:`, `Agents:` and `Rules:` lines and the footer is written in the gateway's form (GW-13): `skill://kb/…` for a skill, and the prefix in
+front (`kb+prompt://…`) for a prompt, an agent or a rule:
 the resources footer (INS-15) and the extension footer (INS-21) each carry one. kubed-mcp writes the
 prefix over the whole text kb's instructions hook returns (DLV-11), by SKL-40 and SKL-41
 ([skills.md](skills.md)).

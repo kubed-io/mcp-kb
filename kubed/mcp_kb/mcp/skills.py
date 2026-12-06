@@ -1,12 +1,12 @@
-"""kb's skills, agents and prompts, served by kubed-mcp's plugin layer (K3, K4).
+"""kb's skills, agents, prompts and rules, served by kubed-mcp's plugin layer (K3, K4).
 
 Each generation kb publishes a plugin set: every plugin of every library, in
 config order and each library's plugin order, added as itself under its
 library's namespace (``snapshot.namespace_for``) from kb's own address, through
 the served-tree loader. kubed-mcp then serves each skill's files, its
 ``_manifest``, the Skills extension's entries and the folders inside a skill,
-the plugins' agents through its agents extension, and their commands as MCP
-prompts. kb keeps its indexes, ``_files.md``, library files and fallbacks.
+the plugins' agents through its agents extension, their rules, and their commands
+as MCP prompts. kb keeps its indexes, ``_files.md``, library files and fallbacks.
 
 Four hooks make what kubed-mcp serves kb's:
 
@@ -45,13 +45,14 @@ the reader read as the set was staged, kept to the names kubed-mcp serves (D5).
 
 ``/health`` reads what the layer serves (K6). Each ``ok`` plugin's skills,
 prompts and agents are counted from the first library that adds it, and are 0
-when none does: refused, failed in every library, or ``skills: []``. Its
-``skipped`` is kb's own rows, then the layer's for each skill folder, selected
-prompt file and agent file kb found and the layer did not serve, one row per
-path with the first reason. ``log_changes`` logs each row once, so the parity
-guard does not say a skill whose folder has one, and ``QuietSelection`` keeps
-the layer's own line for it out of the log; a skill folder or agent file the
-layer skips that kb never found is said once in its place (``_unlisted``).
+when none does: refused, failed in every library, or ``skills: []``. Rules are
+not counted (D8). Its ``skipped`` is kb's own rows, then the layer's for each
+skill folder, selected prompt file and agent file kb found and the layer did not
+serve, one row per path with the first reason. ``log_changes`` logs each row once,
+so the parity guard does not say a skill whose folder has one, and
+``QuietSelection`` keeps the layer's own line for it out of the log; a skill folder
+or agent file the layer skips that kb never found is said once in its place
+(``_unlisted``).
 
 The rewriter and the reader read the published state its request's view
 pinned, so a build of one set never reads the next one's, whether a re-read, a
@@ -109,6 +110,7 @@ from ..catalogue.prompts import (
     parse_prompt,
     prompt_name,
 )
+from ..catalogue.rules import ServedRule
 from ..catalogue.skills import Skill
 from ..catalogue.snapshot import (
     Library,
@@ -200,8 +202,8 @@ Table = Mapping[Key, _Row]
 
 @dataclass(frozen=True)
 class _Watch:
-    """A live plugin's skills, agent files and prompt files, and what they held
-    on disk when it entered the set (D9)."""
+    """A live plugin's skills, agent files, prompt files and rule files, and what
+    they held on disk when it entered the set (D9)."""
 
     skills: tuple[Skill, ...]
     agents: tuple[Path, ...]
@@ -211,6 +213,8 @@ class _Watch:
     root: Path | None = None
     # Its selected prompt files, as paths under ``root`` (D7).
     commands: tuple[Path, ...] = ()
+    # Its rule files, as paths under ``root`` (SKL-65).
+    rules: tuple[Path, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -422,17 +426,24 @@ class SkillServing:
                     commands = snapshot.commands.get(pid)
                     has_agents = bool(snapshot.agent_files.get(pid))
                     has_prompts = commands is not None and bool(commands.selected)
-                    if own not in skills and not has_agents and not has_prompts:
+                    has_rules = bool(snapshot.rule_files.get(pid))
+                    if (
+                        own not in skills
+                        and not has_agents
+                        and not has_prompts
+                        and not has_rules
+                    ):
                         continue
                     if plugin.globs.skills == ():
                         # kubed-mcp reads skills/ whatever an entry says, so a
                         # plugin serving none is not added, and nor are its
-                        # agents and prompts (LIB-33).
+                        # agents, prompts and rules (LIB-33).
                         lost = " and ".join(
                             kind
                             for kind, has in (
                                 ("agents", has_agents),
                                 ("prompts", has_prompts),
+                                ("rules", has_rules),
                             )
                             if has
                         )
@@ -664,12 +675,15 @@ class SkillServing:
         skills: Sequence[Skill],
         commands: PluginCommands | None = None,
     ) -> _Watch:
-        """A live ``plugin``'s root, skills, agent files and prompt files, stamped now.
+        """A live ``plugin``'s root, skills, agent, prompt and rule files, stamped now.
 
         The agent files are the ones ``snapshot`` harvested for it
         (``agent_files``): what its ``plugin.json`` or entry lists decides them,
         and a fresh glob of the config's ``agents:`` would miss a listed file and
-        watch an ignored one."""
+        watch an ignored one. The rule files are its ``rule_files``, whatever
+        its format: the plugin layer reads ``rules/`` of every plugin (SKL-65).
+        The files are stamped in the order the re-read stamps them, or every
+        request would find the plugin moved."""
         root = self._root_of(plugin)
         agents = (
             tuple(root / rel for rel in snapshot.agent_files.get(plugin.id, ()))
@@ -681,8 +695,15 @@ class SkillServing:
             if root is None or commands is None
             else tuple(root / path for path in commands.selected)
         )
-        stamp = _stamp(snapshot, tuple(skills), (*agents, *prompts))
-        return _Watch(tuple(skills), agents, stamp, root, commands=prompts)
+        rules = (
+            ()
+            if root is None
+            else tuple(root / rel for rel in snapshot.rule_files.get(plugin.id, ()))
+        )
+        stamp = _stamp(snapshot, tuple(skills), (*agents, *prompts, *rules))
+        return _Watch(
+            tuple(skills), agents, stamp, root, commands=prompts, rules=rules
+        )
 
     def _clean(self, text: str, plugin: Plugin, read_from: Path | None = None) -> str:
         """A kubed-mcp message with no cache path and no credential in it.
@@ -784,6 +805,9 @@ class SkillServing:
                 gone += addresses
 
         served_agents: list[ServedAgent] = []
+        # Every rule the layer serves, recorded so a scope reaching only rules
+        # is served (SCP-31); no count of them reaches ``/health``.
+        served_rules: list[ServedRule] = []
         # Every served agent name across the set, to its kb plugin id.
         owners: dict[str, str] = {}
         renamed: dict[str, dict[str, str]] = {}
@@ -836,6 +860,17 @@ class SkillServing:
                         library=lib.name,
                         plugin=plugin.id,
                         path=file.path,
+                        category=plugin.category,
+                        tags=plugin.labels,
+                        library_categories=frozenset(lib.categories),
+                    )
+                )
+            for uri in served.rules:
+                served_rules.append(
+                    ServedRule(
+                        uri=uri,
+                        library=lib.name,
+                        plugin=plugin.id,
                         category=plugin.category,
                         tags=plugin.labels,
                         library_categories=frozenset(lib.categories),
@@ -896,6 +931,7 @@ class SkillServing:
             catalogue=narrowed,
             prompts=tuple(prompts),
             agents=tuple(sorted(served_agents, key=lambda a: a.name)),
+            rules=tuple(sorted(served_rules, key=lambda r: r.uri)),
             status={
                 **snapshot.status,
                 "libraries": status_libraries,
@@ -1135,7 +1171,11 @@ class SkillServing:
                 row = published.table.get(key)
                 if row is None or not row.admitted(scope):
                     continue
-                stamp = _stamp(source, watch.skills, (*watch.agents, *watch.commands))
+                stamp = _stamp(
+                    source,
+                    watch.skills,
+                    (*watch.agents, *watch.commands, *watch.rules),
+                )
                 if stamp != watch.stamp:
                     moved[key] = replace(watch, stamp=stamp)
             if not moved:

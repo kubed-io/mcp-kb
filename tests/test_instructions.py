@@ -774,6 +774,170 @@ async def test_a_library_without_a_main_plugin_points_at_its_folders(tmp_path):
 
 
 @pytest.mark.unit
+def test_the_rules_line_follows_agents(tmp_path):
+    text = LibraryText("lib", "L.", list_skills=False)
+    cat = _catalogue(tmp_path, {text: ["x"]})
+    folders = {"lib": Folders(agents=("lib",), rules=("lib/a", "lib/b"))}
+    assert _build(cat, folders=folders) == (
+        "L.\nSkills: skill://lib/_index.md\nAgents: agent://lib/_index.md\n"
+        "Rules: rule://lib/a/_index.md, rule://lib/b/_index.md\n\n" + RES_FOOTER
+    )
+    one = {"lib": Folders(rules=("lib", "lib/a"))}
+    assert "Rules: rule://lib/_index.md" in _build(cat, folders=one).splitlines()
+
+
+@pytest.mark.unit
+def test_local_has_no_rules_line(tmp_path):
+    cat = _catalogue(tmp_path, {LibraryText("lib", "L.", list_skills=False): ["x"]})
+    folders = {"lib": Folders(rules=("lib",))}
+    assert "Rules:" not in _build(cat, folders=folders, via="local")
+    assert "Rules: rule://lib/_index.md" in _build(cat, folders=folders, via="extension")
+
+
+@pytest.mark.unit
+def test_the_rules_line_is_prefixed_once(tmp_path):
+    cat = _catalogue(tmp_path, {LibraryText("lib", list_skills=False): ["x"]})
+    out = prefixed(_build(cat, folders={"lib": Folders(rules=("lib",))}), "kb+")
+    assert "Rules: kb+rule://lib/_index.md" in out.splitlines()
+
+
+@pytest.mark.unit
+def test_folders_name_the_namespaces_serving_a_rule(tmp_path):
+    from tests.test_rules import _ruled
+
+    kb = KnowledgeBase(_ruled(tmp_path), tmp_path / "cache")
+    server_of(kb)
+    assert kb.snapshot.folders() == {"lib": Folders(rules=("lib", "lib/a"))}
+    assert kb.snapshot.folders(Scope.parse(tags="t")) == {"lib": Folders(rules=("lib/a",))}
+    assert kb.snapshot.folders(Scope.parse(library="else")) == {}
+
+
+def _rule_lines(text):
+    return [line for line in text.splitlines() if line.startswith("Rules:")]
+
+
+def _ruled_with_a_skill(tmp_path):
+    """``_ruled``, but ``a`` (tag t) also ships a skill, so it selects ``lib``."""
+    from tests.test_rules import RULE
+
+    return market(
+        tmp_path,
+        [
+            {"name": "lib", "source": "./main"},
+            {"name": "a", "source": "./a", "tags": ["t"]},
+            {"name": "b", "source": "./b"},
+        ],
+        {
+            "main/skills/m/SKILL.md": _skill("m"),
+            "main/rules/house.md": RULE.format(d="House."),
+            "a/skills/sa/SKILL.md": _skill("sa"),
+            "a/rules/style.md": RULE.format(d="Style."),
+            "b/skills/sb/SKILL.md": _skill("sb"),
+        },
+    )
+
+
+@pytest.mark.integration
+@ERAS
+async def test_every_pointed_rule_index_reads(tmp_path, mode):
+    from tests.test_rules import _ruled
+
+    kb = KnowledgeBase(_ruled(tmp_path), tmp_path / "cache")
+    expected = {
+        "": ["Rules: rule://lib/_index.md"],
+        "?library=lib": ["Rules: rule://lib/_index.md"],
+        # No skill of lib is in scope, so lib has no section (INS-6).
+        "?tag=t": [],
+    }
+    with served(kb) as url:
+        for query, lines in expected.items():
+            pointers = _rule_lines(await told(url + query, mode))
+            assert pointers == lines, query
+            for uri in _addresses(pointers):
+                assert (await _read(url + query, mode, uri))[0].text, (query, uri)
+        scoped = url + "?tag=t"
+        assert (await _read(scoped, mode, "rule://lib/a/_index.md"))[0].text
+        assert await _miss(scoped, mode, "rule://lib/_index.md") == (
+            await _miss(scoped, mode, "rule://nope/_index.md")
+        )
+
+
+@pytest.mark.integration
+@ERAS
+async def test_a_scoped_library_with_a_skill_points_at_its_rules(tmp_path, mode):
+    kb = KnowledgeBase(_ruled_with_a_skill(tmp_path), tmp_path / "cache")
+    with served(kb) as url:
+        scoped = url + "?tag=t"
+        pointers = _rule_lines(await told(scoped, mode))
+        assert pointers == ["Rules: rule://lib/a/_index.md"]
+        for uri in _addresses(pointers):
+            assert (await _read(scoped, mode, uri))[0].text, uri
+        assert await _miss(scoped, mode, "rule://lib/_index.md") == (
+            await _miss(scoped, mode, "rule://nope/_index.md")
+        )
+
+
+@pytest.mark.integration
+@ERAS
+async def test_a_refresh_drops_the_rules_line(tmp_path, mode):
+    from tests.test_rules import _ruled
+
+    kb = KnowledgeBase(_ruled(tmp_path), tmp_path / "cache")
+    with served(kb) as url:
+        assert "Rules: rule://lib/_index.md" in await told(url, mode)
+        (tmp_path / "lib" / "main" / "rules" / "house.md").unlink()
+        (tmp_path / "lib" / "a" / "rules" / "style.md").unlink()
+        kb.refresh(force=True)
+        text = await told(url, mode)
+    assert not _rule_lines(text)
+
+
+@pytest.mark.integration
+@ERAS
+async def test_a_plugin_in_two_libraries_points_at_each_namespace(tmp_path, mode):
+    from tests.test_rules import RULE
+
+    kit = tmp_path / "kit"
+    (kit / "skills" / "k").mkdir(parents=True)
+    (kit / "skills" / "k" / "SKILL.md").write_text(_skill("k"))
+    (kit / "rules").mkdir()
+    (kit / "rules" / "r.md").write_text(RULE.format(d="R."))
+    plain = tmp_path / "plain"
+    (plain / "skills" / "p").mkdir(parents=True)
+    (plain / "skills" / "p" / "SKILL.md").write_text(_skill("p"))
+    config = Config.model_validate(
+        {
+            "plugins": [
+                {"name": "kit", "source": f"file://{kit}"},
+                {"name": "plain", "source": f"file://{plain}"},
+            ],
+            "libraries": [
+                {"name": "one", "plugins": ["kit"]},
+                {"name": "two", "plugins": ["kit"]},
+                {"name": "three", "plugins": ["plain"]},
+            ],
+        }
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+    with served(kb) as url:
+        text = await told(url, mode)
+        sections = {}
+        current = None
+        for line in text.splitlines():
+            if line.startswith("["):
+                current = line
+                sections[current] = []
+            elif current:
+                sections[current].append(line)
+        assert "Rules: rule://one/kit/_index.md" in sections["[one]"]
+        assert "Rules: rule://two/kit/_index.md" in sections["[two]"]
+        # A library serving no rule has no line, whatever another one serves.
+        assert not _rule_lines("\n".join(sections["[three]"]))
+        for uri in ("rule://one/kit/_index.md", "rule://two/kit/_index.md"):
+            assert (await _read(url, mode, uri))[0].text
+
+
+@pytest.mark.unit
 def test_a_refused_plugin_adds_no_folder(tmp_path):
     config = market(
         tmp_path,
