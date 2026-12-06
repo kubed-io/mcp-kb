@@ -49,12 +49,9 @@ PATH = "skill://{library}/{+path}"
 LAYER_PATH = "skill://{library}/{path}"
 PATTERNS = {LIBRARY_INDEX, FOLDER_INDEX, LIBRARY_JSON, FOLDER_JSON, FILES, PATH}
 
-# Up to FastMCP 4.2.6, kubed-mcp's observer labels the fallback as a read below a skill
-# (LAYER_PATH). From 4.2.7, FastMCP resolves a read's canonical URI before any
-# middleware runs, which loads the skills there, outside kubed-mcp's pin, so the
-# observer cannot claim the read and it takes kb's own pattern (PATH). Either way it is
-# one pattern for the kind, never an address (CFG-21).
-FALLBACK = {LAYER_PATH, PATH}
+# The plugin-root fallback is labelled by kubed-mcp, as a read below a skill is: its
+# read seam pins the plugins before FastMCP's own lookup.
+FALLBACK_LABEL = LAYER_PATH
 
 # Two addresses of each kind, in the synthetic tree: one series per kind, however
 # many of its addresses are read.
@@ -75,8 +72,7 @@ KINDS = [
     # Only deepsource lists files; the same address twice still adds one series.
     (FILES, ["skill://deepsource/_files.md", "skill://deepsource/_files.md"]),
     (PATH, ["skill://deepsource/README.md", "skill://deepsource/shared/guide.md"]),
-    # The plugin-root fallback (SKL-30): a citation inside a skill that misses
-    # there. Which pattern labels it is FastMCP's to decide (see FALLBACK).
+    # The plugin-root fallback (SKL-30): a citation inside a skill that misses there.
     (
         LAYER_PATH,
         [
@@ -166,7 +162,7 @@ async def test_a_kind_is_one_series_however_many_addresses_are_read(
 
     labels = await _labels(reader, reads)
     if pattern == LAYER_PATH:
-        assert len(labels) == 1 and set(labels) <= FALLBACK and sum(labels.values()) == 2
+        assert labels == {FALLBACK_LABEL: 2}
     else:
         assert labels == {pattern: 2}
 

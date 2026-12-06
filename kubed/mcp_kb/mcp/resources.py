@@ -244,11 +244,13 @@ class CatalogueProvider(Provider):
     ) -> ResourceTemplate | None:
         """None for a miss; the read's pattern only after kb served it (CFG-21).
 
-        FastMCP's ``read_resource`` falls back to this when ``_get_resource``
-        misses, and the default would match any listed template, turning every
-        miss into a template read and breaking ``NameTheFileToRead`` and the
-        rule that out-of-scope reads exactly as absent. A miss leaves the holder
-        ``LabelKbReads`` set empty, so a template is never read through. Once kb
+        FastMCP asks for it twice in a read: once in its canonical lookup, before
+        its middleware chain, when no provider has the URI, and once more when
+        ``_get_resource`` misses in the chain. The default would match any listed
+        template, turning every miss into a template read and breaking
+        ``NameTheFileToRead`` and the rule that out-of-scope reads exactly as
+        absent. The holder ``LabelKbReads`` sets is not there yet at the first
+        ask, and stays empty on a miss, so a template is never read through. Once kb
         has served the read the holder names its pattern, and kubed-mcp's read
         observer labels the call metric with it instead of the address.
         """
@@ -309,8 +311,10 @@ class NameTheFileToRead(Middleware):
             ):
                 hint = self._catalogue().hint(address, requested_scope())
             if hint is not None:
-                # Naming the address as sent, dot segments and all, as kubed-mcp
-                # names a miss; the prefix is written below.
+                # On the read_resource tool this is the address as sent, dot
+                # segments and all, as kubed-mcp names a miss; on resources/read
+                # it is the resolved address the seam passed. The prefix is
+                # written below.
                 hint = hint.replace(address, received.rstrip("/"))
             elif isinstance(miss, FolderNotFound):
                 # A folder inside a skill, which kubed-mcp named: its index.
@@ -335,7 +339,8 @@ class LabelKbReads(Middleware):
     mutable holder set here, in the request's own task, is shared by reference
     and survives. One per read, so a read inside the ``read_resource`` tool's
     ``tools/call`` gets its own. It must enclose kubed-mcp's read observer, which
-    sits after ``_TakeThePrefix``, so it goes in outside kubed-mcp's middleware.
+    sits after ``_TakeThePrefix``, so it goes in outside kubed-mcp's FastMCP
+    middleware, inside its read seam.
     """
 
     async def on_read_resource(self, context, call_next):

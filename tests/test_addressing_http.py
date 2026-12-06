@@ -226,17 +226,27 @@ async def test_a_miss_quotes_the_address_as_sent_and_hints_it_once(
     assert message.count("skill://kb/flatsource/alpha/SKILL.md") == 1, message
     assert message.count("skill://kb/flatsource/alpha/_manifest") == 1, message
     assert "kb+skill://flatsource/alpha/" not in message, message
+    assert all(a.startswith("skill://kb/") for a in _HINTED.findall(message)), message
     assert "kb+kb+" not in message
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("sent", ["prefixed", "plain"])
 async def test_a_dotted_directory_on_resources_read_is_hinted_once(server_url, sent):
-    # D3: the seam resolves the dots before kb sees the address.
+    # Sent raw: Client.read_resource would resolve the dots in the client. The
+    # seam resolves them before kb sees the address (D3), so the hint names the
+    # resolved skill, and the miss quotes the address as sent.
     uri = f"{'kb+' if sent == 'prefixed' else ''}skill://flatsource/alpha/x/.."
-    message = await _missed(server_url, uri, BOTH, tools=False)
+    async with _client(server_url, BOTH) as client:
+        with pytest.raises(Exception) as missed:
+            await client.session.read_resource(uri)
+    message = str(missed.value)
+    assert f"Resource not found: {uri!r}" in message, message
     hinted = _HINTED.findall(message)
-    assert hinted, message
+    assert hinted == [
+        "skill://kb/flatsource/alpha/SKILL.md",
+        "skill://kb/flatsource/alpha/_manifest",
+    ], message
     assert "kb+kb+" not in message
     for address in hinted:
         assert address.startswith("skill://kb/flatsource/alpha/"), message
