@@ -9,7 +9,9 @@ base's current snapshot when they are called, not one captured at
 registration, so what they report is what the server is serving right now.
 ``/health``, ``/started`` and ``/ready`` are kubed-mcp's; ``health.CatalogueHealth``
 is how the report reaches ``/health``. ``/openapi.yaml`` describes ``/reindex``
-and is the one built once, at registration -- see ``spec/builder.py``.
+and is the one built once, at registration, and only while ``server.openapi`` is
+off; on, kubed-mcp's own document has the path and refuses to start beside a
+second route there -- see ``spec/builder.py``.
 """
 
 from __future__ import annotations
@@ -40,19 +42,23 @@ REINDEX_FAILURE_MESSAGE = "reindex failed; see the server log"
 
 def register(mcp: QuickMCP, knowledge_base: KnowledgeBase) -> None:
     """Register the HTTP routes on ``mcp``'s server, beside the MCP transport."""
-    # Built once, here, rather than per request or lazily on first hit: the
-    # document describes the routes this function registers, not the
-    # catalogue, so nothing about it can change while the process runs.
-    spec_yaml = yaml.safe_dump(build_spec(), sort_keys=False, width=100)
+    # While `server.openapi` is on, kubed-mcp's built-in owns `/openapi.yaml`
+    # and refuses to start beside a second route there, so kb registers none.
+    if not mcp.config.server.openapi:
+        # Built once, here, rather than per request or lazily on first hit: the
+        # document describes the routes this function registers, not the
+        # catalogue, so nothing about it can change while the process runs.
+        spec_yaml = yaml.safe_dump(build_spec(), sort_keys=False, width=100)
 
-    @mcp.custom_route("/openapi.yaml", methods=["GET"])
-    async def openapi_yaml(_request: Request) -> Response:
-        """This HTTP surface as OpenAPI 3.1.
+        @mcp.custom_route("/openapi.yaml", methods=["GET"])
+        async def openapi_yaml(_request: Request) -> Response:
+            """This HTTP surface as OpenAPI 3.1.
 
-        Unauthenticated, like the probes: there is no auth on this server at
-        all, so there is no credential to gate a description of it behind.
-        """
-        return Response(spec_yaml, media_type="text/yaml")
+            Unauthenticated, like the probes: there is no auth on this server
+            at all, so there is no credential to gate a description of it
+            behind.
+            """
+            return Response(spec_yaml, media_type="text/yaml")
 
     @mcp.custom_route("/reindex", methods=["POST"])
     async def reindex(_request: Request) -> JSONResponse:

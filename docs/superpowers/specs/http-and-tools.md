@@ -7,14 +7,14 @@ areas, and this file points at them.
 
 ## The HTTP surface
 
-**HTTP-1.** Over the `http` transport the server answers MCP Streamable HTTP at `/mcp`, and three
-plain HTTP routes beside it:
+**HTTP-1.** Over the `http` transport the server answers MCP Streamable HTTP at `/mcp`, and plain
+HTTP routes beside it, among them:
 
 | Route | Answers |
 |---|---|
 | `GET /health` | what this process is serving |
 | `POST /reindex` | a forced rebuild of every fetch, then what is served |
-| `GET /openapi.yaml` | the OpenAPI document for `/health` and `/reindex` |
+| `GET /openapi.yaml` | kb's OpenAPI document, for `/reindex`, or kubed-mcp's (HTTP-18) |
 
 **HTTP-2.** The plain routes are outside the MCP protocol: they need no MCP client, no session
 and no handshake.
@@ -124,9 +124,11 @@ body.
 
 **HTTP-18.** While `server.openapi` (`OPENAPI`, `--openapi`) is `false`, its default,
 `/openapi.yaml` serves kb's OpenAPI `3.1.0` document as `text/yaml`. It is built once, when the
-routes are registered, and the same text is served for the life of the process. When it is `true`,
-kubed-mcp's own document answers `/openapi.yaml` in its place, and kubed-mcp serves
-`/openapi.json` and `/config.schema.json` besides. That document leaves out `/reindex`.
+routes are registered, and the same text is served for the life of the process. When it is
+`true`, kb registers no `/openapi.yaml` route of its own, because kubed-mcp refuses to start
+beside a second route on its document's paths. kubed-mcp's own document answers
+`/openapi.yaml`, and kubed-mcp serves `/openapi.json` and `/config.schema.json` besides. That
+document leaves out `/reindex`.
 
 **HTTP-19.** kb's document describes `/reindex`, and its `Health` schema is `components.catalogue`
 of `/health`. Every plain route kb registers except `/openapi.yaml` itself MUST appear in its

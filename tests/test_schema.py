@@ -153,3 +153,28 @@ def test_a_leftover_config_variable_exits_2(tmp_path, monkeypatch, capsys):
         main(["serve", "--config-file", str(path)])
     assert raised.value.code == 2
     assert "CONFIG is no longer read" in capsys.readouterr().err
+
+
+def test_serve_reaches_the_servers_run_without_kubed_mcp_refusing_it(
+    tmp_path, monkeypatch
+):
+    """QuickMCP.run refuses a uvicorn_config; main must call it bare."""
+    import kubed.mcp_kb.main as main_module
+
+    path = tmp_path / "c.yaml"
+    path.write_text("sources: []\n")
+    monkeypatch.setenv("TRANSPORT", "stdio")
+    monkeypatch.setenv("CACHE_DIR", str(tmp_path / "cache"))
+    ran = []
+    real = main_module.create_app
+
+    def create_app(*args, **kwargs):
+        app = real(*args, **kwargs)
+        monkeypatch.setattr(
+            app.server, "run", lambda *a, **k: ran.append((a, k)), raising=False
+        )
+        return app
+
+    monkeypatch.setattr(main_module, "create_app", create_app)
+    main(["serve", "--config-file", str(path)])
+    assert len(ran) == 1
