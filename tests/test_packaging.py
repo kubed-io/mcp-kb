@@ -166,23 +166,25 @@ def test_the_pygit2_floor_has_the_api_the_git_source_calls():
 def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
     """The floor is the oldest kubed-mcp with what kb counts on, the ceiling a break.
 
-    0.10.1 refuses to start beside a second route on its OpenAPI document's
+    0.10.2 takes a read's prefix off before FastMCP's own lookup and kb's
+    middleware, and names a miss by the address as sent, which kb's hint is written
+    against. 0.10.1 refuses to start beside a second route on its OpenAPI document's
     paths while `server.openapi` is on, which kb steps aside for, and floors the
-    telemetry extra at OpenTelemetry 1.46.1, without which telemetry silently
-    does not start. 0.10.0 is the `server` section, its `openapi` item and the
-    top-level `transport` kb's config is written against. 0.9.0 moves the probes, the
-    schemes and the gateway form, 0.8.0 labels profiles with the image's source
-    and writes .pyroscope.yaml, 0.7.1 keeps a cold pod answering while it
-    builds, and 0.7.0 lists one way per Via. 0.5.2 is the first release that
-    leaves a skill's hidden files (a `.env`) out, which kb no longer guards
-    itself. Pre-1.0, a minor is a break: 0.11 waits for its owner.
+    telemetry extra at OpenTelemetry 1.46.1, without which telemetry silently does
+    not start. 0.10.0 is the `server` section, its `openapi` item and the top-level
+    `transport` kb's config is written against. 0.9.0 moves the probes, the schemes
+    and the gateway form, 0.8.0 labels profiles with the image's source and writes
+    .pyroscope.yaml, 0.7.1 keeps a cold pod answering while it builds, and 0.7.0
+    lists one way per Via. 0.5.2 is the first release that leaves a skill's hidden
+    files (a `.env`) out, which kb no longer guards itself. Pre-1.0, a minor is a
+    break: 0.11 waits for its owner.
     """
     data = tomllib.loads(PYPROJECT.read_text())
     pin = next(
         d for d in data["project"]["dependencies"] if d.startswith("kubed-mcp>=")
     )
     floor, ceiling = pin.removeprefix("kubed-mcp>=").split(",")
-    assert _version(floor) >= (0, 10, 1)
+    assert _version(floor) >= (0, 10, 2)
     assert _version(floor) >= (0, 5, 2)
     assert _version(ceiling.removeprefix("<")) == (0, 11)
 
