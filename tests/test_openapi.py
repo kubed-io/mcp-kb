@@ -11,9 +11,12 @@ import httpx
 import jsonschema
 import pytest
 import yaml
+from kubed.mcp import load_config
+from starlette.testclient import TestClient
 
 from kubed.mcp_kb import KnowledgeBase
-from kubed.mcp_kb.config import Config
+from kubed.mcp_kb.app import create_app
+from kubed.mcp_kb.config import SECTIONS, Config, Server
 from kubed.mcp_kb.sources import SourceError, SourceLoader
 from kubed.mcp_kb.spec import build_spec
 from tests.conftest import key_of, make_config, server_of
@@ -129,6 +132,36 @@ async def test_the_served_document_equals_the_built_one(knowledge_base):
     assert response.status_code == 200
     assert "yaml" in response.headers["content-type"]
     assert yaml.safe_load(response.text) == build_spec()
+
+
+def test_with_openapi_on_kubed_mcps_document_answers(skills_dir, cache):  # HTTP-18
+    loaded = load_config(
+        sections=SECTIONS, config=[make_config(skills_dir), Server(openapi=True)]
+    )
+    app = create_app(KnowledgeBase(loaded.config, cache), loaded=loaded)
+    kbs = [
+        route
+        for route in app.server._additional_http_routes
+        if route.path == "/openapi.yaml"
+        and getattr(route.endpoint, "__module__", "") == "kubed.mcp_kb.routes"
+    ]
+    assert kbs == []
+    with TestClient(app.server.http_app()) as http:  # the lifespan: start hooks run
+        served = http.get("/openapi.yaml")
+        assert http.get("/openapi.json").status_code == 200
+        assert http.get("/config.schema.json").status_code == 200
+        assert http.post("/reindex").status_code == 200
+    assert served.status_code == 200
+    document = yaml.safe_load(served.text)
+    assert "/health" in document["paths"]
+    assert "/reindex" not in document["paths"]
+
+
+def test_with_openapi_off_kbs_document_answers_after_start(knowledge_base):
+    with TestClient(server_of(knowledge_base).http_app()) as http:
+        served = http.get("/openapi.yaml")
+        assert http.get("/openapi.json").status_code == 404
+    assert yaml.safe_load(served.text) == build_spec()
 
 
 def test_each_status_documents_every_field_report_can_produce():

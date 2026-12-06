@@ -474,7 +474,7 @@
     },
     "Server": {
       "additionalProperties": false,
-      "description": "How kb serves: kubed-mcp's ``server`` section, binding every address by\ndefault, as a container does, and with kubed-mcp's OpenAPI document off by\ndefault. kb serves its own hand-built document at ``/openapi.yaml``\n(``routes.py``), which describes ``/reindex``; kubed-mcp's would answer that\npath first, and serve ``/openapi.json`` and ``/config.schema.json`` besides,\nwhich kb has never served. ``port`` and ``graceful_timeout`` are kubed-mcp's\nas they are. The transport is kubed-mcp's top-level ``transport``, which\n``load`` narrows.",
+      "description": "How kb serves: kubed-mcp's ``server`` section, binding every address by\ndefault, as a container does, and with kubed-mcp's OpenAPI document off by\ndefault. kb serves its own hand-built document at ``/openapi.yaml``\n(``routes.py``), which describes ``/reindex``; with ``openapi`` on, kb\nregisters none of its own, because kubed-mcp refuses to start beside a\nsecond route on its document's paths, and kubed-mcp's serves\n``/openapi.yaml``, ``/openapi.json`` and ``/config.schema.json``. ``port``\nand ``graceful_timeout`` are kubed-mcp's as they are. The transport is\nkubed-mcp's top-level ``transport``, which ``load`` narrows.",
       "properties": {
         "host": {
           "arg": "--host",
