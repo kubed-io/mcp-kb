@@ -208,6 +208,42 @@ async def test_a_directory_hint_is_prefixed_once(server_url, directory, sent, to
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("tools", [False, True], ids=["resources", "tools"])
+@pytest.mark.parametrize("sent", ["prefixed", "plain"])
+async def test_a_miss_quotes_the_address_as_sent_and_hints_it_once(
+    server_url, sent, tools
+):
+    # D2: the seam renames only the plain address, which the gateway form never
+    # contains, so the hint keeps the one prefix kb wrote.
+    uri = (
+        "kb+skill://flatsource/alpha"
+        if sent == "prefixed"
+        else "skill://flatsource/alpha"
+    )
+    headers = {**BOTH, **({"Kb-Resources": "off"} if tools else {})}
+    message = await _missed(server_url, uri, headers, tools)
+    assert f"Resource not found: {uri!r}" in message, message
+    assert message.count("skill://kb/flatsource/alpha/SKILL.md") == 1, message
+    assert message.count("skill://kb/flatsource/alpha/_manifest") == 1, message
+    assert "kb+skill://flatsource/alpha/" not in message, message
+    assert "kb+kb+" not in message
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("sent", ["prefixed", "plain"])
+async def test_a_dotted_directory_on_resources_read_is_hinted_once(server_url, sent):
+    # D3: the seam resolves the dots before kb sees the address.
+    uri = f"{'kb+' if sent == 'prefixed' else ''}skill://flatsource/alpha/x/.."
+    message = await _missed(server_url, uri, BOTH, tools=False)
+    hinted = _HINTED.findall(message)
+    assert hinted, message
+    assert "kb+kb+" not in message
+    for address in hinted:
+        assert address.startswith("skill://kb/flatsource/alpha/"), message
+        assert await read(server_url, address, BOTH)
+
+
+@pytest.mark.integration
 async def test_read_returns_the_uri_the_client_sent(server_url):
     async with _client(server_url, BOTH) as client:
         for sent in (

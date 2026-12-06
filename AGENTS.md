@@ -489,16 +489,18 @@ which generation is being served, and has a refresh picked up an edit yet.
   supported interpreter and everything on the newest, with no error either way.
   `harvest._globstar` normalises one in a config; in this repo's own code, write
   it out.
-- **`NameTheFileToRead` runs outside kubed-mcp's middleware.** kubed-mcp's
-  `_TakeThePrefix` takes the prefix off a sent address before kb sees it, and on
-  a miss renames the plain address to the sent one throughout the error message.
-  A hint kb had already prefixed inside it came out `kb+kb+skill://…`. So the
-  hint middleware is inserted first in `mcp.server.middleware`, sees the URI as
-  sent and the error as renamed, and prefixes its hint once (`prefixed`
-  is idempotent). `tests/test_addressing_http.py` holds it, prefixed and plain,
-  for resources and the `read_resource` tool. `LabelKbReads` goes in right after
-  it (index 1), still outside kubed-mcp's, so it encloses the read observer and
-  FastMCP's provider gather.
+- **`NameTheFileToRead` writes its hint in the gateway form, and nothing renames it.** On
+  `resources/read`, kubed-mcp's read seam (outside every FastMCP middleware) takes the prefix
+  off before kb's middleware sees the address. On a miss it renames the plain address to the
+  sent one throughout the error. On the `read_resource` tool, the nested read arrives as sent,
+  and `_TakeThePrefix` takes it off further in. Either way the hint goes through `prefixed`,
+  which writes `skill://kb/x`, and the rename never matches that, because it does not contain
+  `skill://x`. Writing the hint plain "for the seam to fix" leaves it plain when a client sends
+  a plain address under a prefix, and leaves `kb+skill://` (the pre-1.8 form) when a client
+  sends that. The old `kb+kb+skill://` came from `prefixed` writing the `kb+skill://` form
+  inside a rename. `tests/test_addressing_http.py` holds every path and every sent form.
+  `LabelKbReads` goes in right after it (index 1), still outside kubed-mcp's FastMCP
+  middleware, so it encloses the read observer and FastMCP's provider gather.
 
 ## House rules that apply here
 
