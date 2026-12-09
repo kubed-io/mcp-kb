@@ -98,6 +98,7 @@ view (PLUG-53). It takes no params but an optional `cursor`, and returns a card 
 | `name` | The plugin layer's name, which is kb's (PLUG-28, PLUG-63). Found by the default scan: `<library>_<subfolder>_…_<frontmatter name>`, one `_` segment for each folder between `agents/` and the file. Listed in a manifest or an entry: `<library>_<frontmatter name>`. Renamed by AGT-8 when it clashes (PLUG-64) |
 | `description` | The frontmatter `description`, whitespace collapsed |
 | `capabilities` | The frontmatter `capabilities` when it is a list of strings, else `[]` |
+| `_meta` | `{"io.kubed/agent": {"uri": …}}`, the agent's `agent://` address (AGT-18), never prefixed |
 
 It does not paginate: one page holds every card, and any `cursor` fails with `-32602`
 `Invalid agents cursor` (PLUG-30), as SKL-48 does.
@@ -141,7 +142,7 @@ exists elsewhere in the library.
 | `modelRoutingHint` | From `model`, by family: `opus` → `{"role": "large", "vision": false}`, `sonnet` → `medium`, `haiku` → `small`, whether `model` is an alias or a full id (`claude-opus-5-5`). The value is lowercased and split into words, a word being a run of letters and digits, and the family is the first word by position that is one of the three (`opus-then-sonnet` is `large`, and `opus4` names none). Omitted for `inherit`, a missing or non-string `model`, or a value naming none of the three |
 | `tools` | `[]` |
 | `_meta["io.kubed.mcp-kb/agent"]` | kb's key: `plugin` (its id), `library`, `path` (the file, relative to its plugin root), `frontmatter` (verbatim, as JSON, as the plugin layer parses it), `servers`: the names of the MCP servers the plugin declares (PLG-27), and `skills` (AGT-17) |
-| `_meta["io.kubed/agent"]` | The plugin layer's key: `frontmatter`, and `skills`, the `SKILL.md` URI of each of the agent's own plugin's skills its frontmatter `skills` names |
+| `_meta["io.kubed/agent"]` | The plugin layer's key: `frontmatter`, `skills`, the `SKILL.md` URI of each of the agent's own plugin's skills its frontmatter `skills` names, and `uri`, its `agent://` address (AGT-18), the same as its card's |
 
 The plugin layer's agent-meta hook (PLUG-73) adds kb's key as the agent enters the plugin set. kb
 reads only a regular file inside the plugin root that its harvest found as an agent file; any other

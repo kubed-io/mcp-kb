@@ -382,7 +382,7 @@ reads, and one found in a served file is written `skill://kb/x`. kb writes its o
 |---|---|
 | resource bodies, listing descriptions, read hints, an extension entry's `frontmatter`, an agent's card and its `io.kubed/agent` `frontmatter` (AGT-9), the template's description | yes |
 | tool results ([http-and-tools.md](http-and-tools.md)), instructions (INS-16), rendered prompts | yes |
-| a listing row's `uri` and `name`, an extension entry's `uri` and each file `uri`, the template's `uriTemplate`, an agent definition's `_meta…skills` values | never |
+| a listing row's `uri` and `name`, an extension entry's `uri` and each file `uri`, the template's `uriTemplate`, an agent definition's `_meta…skills` values, a `prompts/list` row's, an agent card's and `agents/get`'s `_meta` `uri` and `uriTemplate` (PRM-65, AGT-7) | never |
 
 | Written by | Where |
 |---|---|

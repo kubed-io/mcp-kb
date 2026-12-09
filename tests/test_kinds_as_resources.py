@@ -3,11 +3,14 @@
 The resources are kubed-mcp's (PRM-63, AGT-19); these pin them to kb's view.
 """
 
+import json
+
 import pytest
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
-from tests.conftest import http_client, serve_http, server_of
+from tests.conftest import ext_request, http_client, serve_http, server_of
+from tests.test_agents import agents_tree
 from tests.test_instructions import CMD, _skill, _three
 from tests.test_plugin_serving import market
 
@@ -148,3 +151,63 @@ async def test_two_files_at_one_prompts_place_serve_one(tmp_path):
                 0
             ].text
             assert index.count("prompt://lib/prompts/x.md") == 1
+
+
+CARD_URIS = {
+    "drawio_db_migrator": "agent://drawio/extra/db/migrate.md",
+    "drawio_diagrammer": "agent://drawio/diagrammer.md",
+    "drawio_diagrammer@extra": "agent://drawio/extra/drawio_diagrammer@extra.md",
+    "drawio_twin": "agent://drawio/extra/twin-a.md",
+    "lone_solo": "agent://lone/solo.md",
+}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("headers", [{}, PREFIX], ids=["plain", "prefixed"])
+async def test_a_card_and_its_definition_carry_the_agents_address(tmp_path, headers):
+    # AGT-7, AGT-9: the address, bare under a prefix too (SKL-41); kb's key unchanged.
+    kb = agents_tree(tmp_path).knowledge_base(tmp_path / "cache")
+    with serve_http(kb) as url:
+        async with http_client(url, headers) as client:
+            cards = (await ext_request(client, "agents/list"))["agents"]
+            got = await ext_request(client, "agents/get", name="drawio_diagrammer@extra")
+    assert {c["name"]: c["_meta"] for c in cards} == {
+        name: {"io.kubed/agent": {"uri": uri}} for name, uri in CARD_URIS.items()
+    }
+    assert got["_meta"]["io.kubed/agent"]["uri"] == CARD_URIS["drawio_diagrammer@extra"]
+    assert "uri" not in got["_meta"]["io.kubed.mcp-kb/agent"]
+
+
+TOP = {
+    "name": "lib_top",
+    "arguments": [
+        {
+            "name": "arguments",
+            "description": "Everything typed after the command.",
+            "required": False,
+        }
+    ],
+    "uri": "prompt://lib/top.md",
+    "uriTemplate": "prompt://lib/top.md{?arguments}",
+}
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("headers", [{}, PREFIX], ids=["plain", "prefixed"])
+async def test_a_prompt_row_carries_its_address(tmp_path, headers):
+    # PRM-65: bare in prompts/list, the gateway form in _index.json.
+    p = headers.get("Kb-Resource-Prefix", "")
+    kb = KnowledgeBase(_three(tmp_path), tmp_path / "cache")
+    with serve_http(kb) as url:
+        async with http_client(url, headers) as client:
+            listed = {x.name: x.meta for x in await client.list_prompts()}
+            rows = json.loads(
+                (await client.read_resource(f"{p}prompt://lib/_index.json"))[0].text
+            )
+    assert listed["lib_top"]["io.kubed/prompt"] == TOP
+    row = next(r for r in rows if r["name"] == "lib_top")
+    assert row["_meta"]["io.kubed/prompt"] == {
+        **TOP,
+        "uri": f"{p}prompt://lib/top.md",
+        "uriTemplate": f"{p}prompt://lib/top.md{{?arguments}}",
+    }

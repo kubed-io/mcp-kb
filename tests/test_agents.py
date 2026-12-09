@@ -797,6 +797,7 @@ def test_cards_and_definition_under_scope(tmp_path):
             "name": "drawio_diagrammer",
             "description": "Draws diagrams.",
             "capabilities": [],
+            "_meta": {"io.kubed/agent": {"uri": "agent://drawio/diagrammer.md"}},
         }
     ]
     assert [c["name"] for c in other] == [

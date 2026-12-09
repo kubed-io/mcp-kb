@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Set any config item from an env var or a flag: `KB_SOURCES`, `KB_PLUGINS`, `KB_LIBRARIES` (JSON), `CACHE_DIR`, `TRANSPORT`, `HOST`, `PORT`, `LOG_LEVEL`, `TELEMETRY_*` and `DELIVERY_*`.
 - The config file can set `cache_dir`, `transport`, `server` and `delivery` too.
 - Garbage-collection counts and pause times are exported with the other metrics.
+- `prompts/list` rows and agent cards carry each prompt's and agent's `prompt://` or `agent://` address in `_meta`.
 
 ### Changed
 

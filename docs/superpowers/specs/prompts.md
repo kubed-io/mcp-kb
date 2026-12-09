@@ -230,6 +230,14 @@ one is skipped whole, its prompt included, with its reason in `/health`'s `skipp
 `prompt://lib/prompts/x.md is already served by commands/prompts/x.md`. This is kubed-mcp's limit,
 reported to quick-mcp. The instructions point at the index (INS-19).
 
+**PRM-65.** Each `prompts/list` row of a served prompt carries the plugin layer's
+`_meta["io.kubed/prompt"]`. It holds the prompt's `name` and its `arguments` as listed, each of
+`disable-model-invocation`, `user-invocable` and `argument-hint` that its frontmatter sets, its
+`uri` (PRM-63) and its `uriTemplate`, the `uri` followed by `{?arguments}` (PRM-66). The same
+object is the `_meta` of its row in its folder's `_index.json` and in `resources/directory/read`.
+`uri` and `uriTemplate` are never prefixed in `prompts/list` or `resources/directory/read`, and
+are written in the gateway form in `_index.json` (SKL-41).
+
 ## Rendering
 
 **PRM-45.** An argument whose value is missing, `null` or the empty string counts as not given. A
