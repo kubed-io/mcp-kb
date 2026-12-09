@@ -28,21 +28,25 @@ dependencies = [
   # The platform this server and selenium-flow share (kubed-io/quick-mcp), and
   # the one route to FastMCP: the sibling namespace package kubed.mcp builds the
   # server and re-exports every FastMCP and MCP SDK name kb uses, and it owns the
-  # FastMCP pin, so kb declares none of its own. Pre-1.0, so a minor is a break,
-  # and the range stops short of 0.11. The floor is 0.10.2, which opens a read's
-  # scopes and takes its prefix off before FastMCP 4.2.7's early lookup and kb's
-  # middleware, renames a miss to the address as sent, and masks a `%40`
-  # userinfo; 0.10.1 refuses a second route on its own OpenAPI document's paths
-  # while `server.openapi` is on (kb then registers none) and floors its
+  # FastMCP pin, so kb declares none of its own. Pre-1.0, so a minor is a break.
+  # Until 0.12.0 is on PyPI this branch pins quick-mcp's commit d2f5cd2, which
+  # 0.12.0 is published from, and never merges so. 0.12 serves every leading
+  # part of a namespace as a folder, a prompt's and an agent's address in
+  # `_meta` and a prompt's address rendered with `?arguments=`, and refuses a
+  # plugin whose files make a file and a folder at one address; 0.10.2 opens a
+  # read's scopes and takes its prefix off before FastMCP 4.2.7's early lookup
+  # and kb's middleware, renames a miss to the address as sent, and masks a
+  # `%40` userinfo; 0.10.1 refuses a second route on its own OpenAPI document's
+  # paths while `server.openapi` is on (kb then registers none) and floors its
   # telemetry extra at the OpenTelemetry that still starts; 0.10.0 is the
   # `server` section, the `openapi` item there and the top-level `transport`
   # kb's config is written against; 0.9.0 moved the probes, the schemes and the
   # gateway form, 0.8.0 labels profiles with the image's source and writes
   # .pyroscope.yaml, 0.7.1 keeps a cold pod answering while it builds, and 0.7.0
   # lists one way per Via. Never lower it below 0.5.2, the first release that
-  # leaves a skill's hidden files (a `.env`) out, which kb no longer
-  # guards itself.
-  "kubed-mcp>=0.10.2,<0.11",
+  # leaves a skill's hidden files (a `.env`) out, which kb no longer guards
+  # itself.
+  "kubed-mcp @ git+https://github.com/kubed-io/quick-mcp@d2f5cd2d2277fd52341439a56742b5581edc1655",
   "pyyaml>=6.0",
   "python-frontmatter>=1.1",
   # git sources. pygit2 bundles libgit2, so the image needs no git binary and
