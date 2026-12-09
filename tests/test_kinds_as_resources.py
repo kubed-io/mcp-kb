@@ -4,9 +4,11 @@ The resources are kubed-mcp's (PRM-63, AGT-19); these pin them to kb's view.
 """
 
 import json
+import urllib.parse
 
 import pytest
 from kubed.mcp.gateway import prefixed
+from kubed.mcp.protocol import MCPError
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
@@ -220,3 +222,109 @@ async def test_a_prompt_row_carries_its_address(tmp_path, headers):
         "uri": f"{p}prompt://lib/top.md",
         "uriTemplate": f"{p}prompt://lib/top.md{{?arguments}}",
     }
+
+
+def _dialects(tmp_path) -> Config:
+    """``lib``: its main plugin a prompt in each dialect, ``a`` (tag t) one command."""
+    return market(
+        tmp_path,
+        [
+            {"name": "lib", "source": "./main"},
+            {"name": "a", "source": "./a", "tags": ["t"]},
+        ],
+        {
+            "main/skills/m/SKILL.md": _skill("m"),
+            "main/commands/claude.md": (
+                "---\ndescription: C.\nargument-hint: <who>\n---\n"
+                "Hello $ARGUMENTS; first $1; see skill://lib/m/SKILL.md\n"
+            ),
+            "main/prompts/kb.md": (
+                "---\ndescription: K.\narguments:\n"
+                "- {name: who, description: W, required: true}\n"
+                "- {name: tone, description: T, default: calm}\n"
+                "---\nHi {{ who }}, {{ tone }}.\n"
+            ),
+            "main/.github/prompts/co.prompt.md": (
+                "---\ndescription: P.\n---\nFix ${input:target:the file}.\n"
+            ),
+            "a/skills/sa/SKILL.md": _skill("sa"),
+            "a/commands/hello.md": CMD,
+        },
+    )
+
+
+RENDERED = [  # (prompt name, address, arguments, text) as observed on d2f5cd2
+    (
+        "lib_claude",
+        "prompt://lib/claude.md",
+        {"arguments": "Bob X"},
+        "Hello Bob X; first X; see skill://lib/m/SKILL.md\n",
+    ),
+    ("lib_kb", "prompt://lib/prompts/kb.md", {"who": "Ann"}, "Hi Ann, calm.\n"),
+    (
+        "lib_co",
+        "prompt://lib/.github/prompts/co.prompt.md",
+        {"target": "x.py"},
+        "Fix x.py.\n",
+    ),
+]
+
+
+def _q(arguments: dict) -> str:
+    return "?arguments=" + urllib.parse.quote(json.dumps(arguments))
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("name", "uri", "args", "text"), RENDERED, ids=["claude", "mcp-kb", "copilot"]
+)
+async def test_a_prompt_address_reads_rendered_in_its_own_dialect(
+    tmp_path, name, uri, args, text
+):
+    # PRM-66: what prompts/get renders, the dialect's own placeholders filled.
+    kb = KnowledgeBase(_dialects(tmp_path), tmp_path / "cache")
+    with serve_http(kb) as url:
+        async with http_client(url) as client:
+            read = (await client.read_resource(uri + _q(args)))[0].text
+            got = await client.get_prompt(name, args)
+        async with http_client(url, PREFIX) as client:
+            prefixed_read = (await client.read_resource("kb+" + uri + _q(args)))[0].text
+        async with http_client(url + "?resources=off") as client:
+            tool = await client.call_tool("read_resource", {"uri": uri + _q(args)})
+    assert read == text == "\n\n".join(m.content.text for m in got.messages)
+    assert prefixed_read == text.replace("skill://lib/", "skill://kb/lib/")
+    assert tool.content[0].text == text
+
+
+@pytest.mark.integration
+async def test_a_rendered_read_refuses_what_it_cannot_render(tmp_path):
+    # PRM-66: -32602 naming what is missing or misshapen; out of scope, an absence.
+    kb = KnowledgeBase(_dialects(tmp_path), tmp_path / "cache")
+    kb_md = "prompt://lib/prompts/kb.md"
+    with serve_http(kb) as url:
+        async with http_client(url) as client:
+            missing = await _outcome(client, kb_md + "?arguments=%7B%7D")
+            shape = await _outcome(client, kb_md + "?arguments=[1]")
+            other = await _outcome(client, "prompt://lib/a/hello.md?wait=1s")
+            codes = []
+            for query in ("?arguments=%7B%7D", "?arguments=[1]"):
+                with pytest.raises(MCPError) as raised:
+                    await client.read_resource(kb_md + query)
+                codes.append(raised.value.code)
+        async with http_client(url + "?tag=t") as client:
+            hidden = await _outcome(client, kb_md + _q({"who": "Ann"}))
+            absent = await _outcome(
+                client, "prompt://lib/prompts/nope.md" + _q({"who": "Ann"})
+            )
+    assert missing == ("MCPError", "Cannot render '<uri>': missing who")
+    assert shape == (
+        "MCPError",
+        "Cannot render '<uri>': ?arguments= is not a JSON object of strings",
+    )
+    assert other == (
+        "MCPError",
+        "Resource not found: '<uri>': a prompt address takes only ?arguments=",
+    )
+    assert codes == [-32602, -32602]
+    assert isinstance(hidden, tuple), hidden
+    assert hidden == absent

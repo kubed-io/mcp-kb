@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Garbage-collection counts and pause times are exported with the other metrics.
 - `prompts/list` rows and agent cards carry each prompt's and agent's `prompt://` or `agent://` address in `_meta`.
 - `prompt://<library>/_index.md` (and `agent://`, `rule://`) reads whenever a plugin of the library serves one, listing each plugin's folder.
+- Read a prompt filled in: `prompt://…/x.md?arguments={"who":"Ann"}` renders it, through `read_resource` too.
 
 ### Changed
 

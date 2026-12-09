@@ -241,6 +241,20 @@ object is the `_meta` of its row in its folder's `_index.json` and in `resources
 `uri` and `uriTemplate` are never prefixed in `prompts/list` or `resources/directory/read`, and
 are written in the gateway form in `_index.json` (SKL-41).
 
+**PRM-66.** A served prompt's address takes one query, `?arguments=<JSON>`, and reads rendered:
+`prompt://lib/prompts/kb.md?arguments={"who":"Ann"}`. It reads as `prompts/get` renders the prompt
+with those arguments in the same request: in its own dialect, after kb's rewriter, with the prefix,
+its messages' text joined by a blank line, `text/markdown`. It reads the same through
+`resources/read` and the `read_resource` tool (kubed-mcp's PLUG-82, PLUG-83, DLV-21). The value is
+a JSON object whose values are strings or `null`, percent-encoded. It fails with `-32602` and:
+
+- `Cannot render '<uri>': missing <names>`, for a required argument not given;
+- `Cannot render '<uri>': ?arguments= is not a JSON object of strings`, for any other value.
+
+Any other query is `Resource not found: '<uri>': a prompt address takes only ?arguments=`. Out of
+scope, a rendered read fails as an absent address with the same query does. An agent's or a rule's
+address takes no query.
+
 ## Rendering
 
 **PRM-45.** An argument whose value is missing, `null` or the empty string counts as not given. A
