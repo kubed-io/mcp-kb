@@ -24,6 +24,7 @@ from kubed.mcp.protocol import MCPError
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.catalogue.uris import uri_for
 from kubed.mcp_kb.config import Config
+from kubed.mcp_kb.health import report
 from kubed.mcp_kb.mcp import tools as tools_module
 from kubed.mcp_kb.mcp.scope import Scope
 from kubed.mcp_kb.mcp.skills import EMPTY
@@ -32,6 +33,7 @@ from tests.conftest import (
     extension_kb,
     http_client,
     make_config,
+    read_served,
     serve_http,
     server_of,
     serving_of,
@@ -701,3 +703,34 @@ async def test_kbs_index_json_carries_the_prefix_as_its_index_md_does(tmp_path):
     for text in (ours, theirs, md):
         assert "skill://kb/" in text
         assert re.search(r"(?<![+\w])skill://(?!kb/)", text) is None, text
+
+
+@pytest.mark.unit
+def test_a_file_and_a_folder_at_one_address_refuse_the_plugin(tmp_path):
+    # PLUG-80 via LIB-29: the one layout kb's names allow (design D4).
+    config = market(
+        tmp_path,
+        [
+            {"name": "lib", "source": "./main"},
+            {"name": "other", "source": "./other"},
+        ],
+        {
+            "other/skills/o/SKILL.md": "---\nname: o\ndescription: d\n---\nO.\n",
+            "main/.claude-plugin/plugin.json": json.dumps(
+                {"name": "lib", "commands": ["./commands", "./extra"]}
+            ),
+            "main/commands/x.md": "---\ndescription: X.\n---\nX.\n",
+            "main/extra/x.md/y.md": "---\ndescription: Y.\n---\nY.\n",
+            "main/skills/m/SKILL.md": "---\nname: m\ndescription: d\n---\nB.\n",
+        },
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+    server_of(kb)
+    lib = report(kb)["libraries"]["lib"]
+    assert lib["conflicts"] == {
+        "lib@lib": "conflict: folder prompt://lib/x.md is a file of plugin lib"
+    }
+    assert (lib["skills"], lib["prompts"]) == (1, 0)  # only `other`, which serves
+    assert read_served(kb, "skill://lib/m/SKILL.md") is None
+    # The refusal is the one plugin's: its neighbour in the library still serves.
+    assert read_served(kb, "skill://lib/other/o/SKILL.md") is not None

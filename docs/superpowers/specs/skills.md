@@ -65,8 +65,8 @@ answers none of them. The prefix is accepted and written on them as on `skill://
 `rules/**/*.md` below the root of a plugin kb adds to the plugin layer. A plugin with a rule file
 and nothing else is added like any other, unless it is declared `skills: []` (LIB-33).
 - Each rule reads at `rule://<namespace>/<path below rules/>`, frontmatter kept, and each folder
-  holding one has `_index.md` and `_index.json`. `rule://<library>` is a folder only when the
-  library's main plugin serves a rule.
+  holding one has `_index.md` and `_index.json`. `rule://<library>` is a folder whenever a plugin
+  of the library serves the scope a rule (kubed-mcp's PLUG-79).
 - `resources/list` lists a rule only when `Listed` names `rules` (SKL-14), and the max never
   counts or cuts one. `rules/list` and `rules/get` (`io.kubed/rules`) serve them under every Via.
 - A rule is held to the request's scope by its plugin, as a prompt is (SCP-27). One out of scope
@@ -382,7 +382,7 @@ reads, and one found in a served file is written `skill://kb/x`. kb writes its o
 |---|---|
 | resource bodies, listing descriptions, read hints, an extension entry's `frontmatter`, an agent's card and its `io.kubed/agent` `frontmatter` (AGT-9), the template's description | yes |
 | tool results ([http-and-tools.md](http-and-tools.md)), instructions (INS-16), rendered prompts | yes |
-| a listing row's `uri` and `name`, an extension entry's `uri` and each file `uri`, the template's `uriTemplate`, an agent definition's `_meta…skills` values | never |
+| a listing row's `uri` and `name`, an extension entry's `uri` and each file `uri`, the template's `uriTemplate`, an agent definition's `_meta…skills` values, a `prompts/list` row's, an agent card's and `agents/get`'s `_meta` `uri` and `uriTemplate`, a `resources/directory/read` row's `_meta` (PRM-65, AGT-7) | never |
 
 | Written by | Where |
 |---|---|

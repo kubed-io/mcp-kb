@@ -108,11 +108,12 @@ async def test_list_returns_cards(tmp_path, mode):
         "lone_solo",
     ]
     for card in listing["agents"]:
-        assert set(card) == {"name", "description", "capabilities"}
+        assert set(card) == {"name", "description", "capabilities", "_meta"}
     assert listing["agents"][1] == {
         "name": "drawio_diagrammer",
         "description": "Draws diagrams.",
         "capabilities": [],
+        "_meta": {"io.kubed/agent": {"uri": "agent://drawio/diagrammer.md"}},
     }
 
 

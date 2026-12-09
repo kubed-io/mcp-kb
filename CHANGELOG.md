@@ -46,9 +46,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Set any config item from an env var or a flag: `KB_SOURCES`, `KB_PLUGINS`, `KB_LIBRARIES` (JSON), `CACHE_DIR`, `TRANSPORT`, `HOST`, `PORT`, `LOG_LEVEL`, `TELEMETRY_*` and `DELIVERY_*`.
 - The config file can set `cache_dir`, `transport`, `server` and `delivery` too.
 - Garbage-collection counts and pause times are exported with the other metrics.
+- `prompts/list` rows and agent cards carry each prompt's and agent's `prompt://` or `agent://` address in `_meta`.
+- `prompt://<library>/_index.md` (and `agent://`, `rule://`) reads whenever a plugin of the library serves one, listing each plugin's folder.
+- Read a prompt filled in: `prompt://…/x.md?arguments={"who":"Ann"}` renders it, through `read_resource` too.
+- `?client=vscode` (or `Kb-Client: vscode`) lists the resource tools as VS Code's own name does.
 
 ### Changed
 
+- A VS Code client that sends `?client=<other>` is no longer taken to have resources off.
 - **BREAKING:** `GET /health` is kubed-mcp's: kb's report moves to `components.catalogue`, and `GET /ready` and `GET /started` join it; point probes at them.
 - **BREAKING:** Behind a prefix (`Kb-Resource-Prefix: kb+`), a skill address is written `skill://kb/x`, as the gateway lists it; `kb+skill://x` still reads.
 - **BREAKING:** The log level is `logging.level` in a config file; `LOG_LEVEL` and `--log-level` are as they were.
@@ -77,6 +82,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `resources/list` lists each skill's `SKILL.md` and each library's `_files.md`; the `_index.md` files still read, unlisted.
 - Built on kubed-mcp 0.8: VS Code is listed `list_resources` and `read_resource` with no header, and `initialize` and `server/discover` report what they resolved in `_meta["io.kubed/delivery"]`.
 - kubed-mcp 0.5.2 or later is required: it is what leaves a skill's hidden files (a `.gitkeep`, a `.env`) out while serving the rest of the skill.
+- A plugin whose files put a file and a folder at one `prompt://`, `agent://` or `rule://` address is refused, as a conflict on `/health`.
 
 ### Fixed
 

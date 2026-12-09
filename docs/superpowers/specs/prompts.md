@@ -222,13 +222,45 @@ from: `commands/db/migrate.md` reads at `prompt://lib/db/migrate.md`. For a file
 by path, the place is that path: `./prompts/x.md` of plugin `b` reads at
 `prompt://lib/b/prompts/x.md`. It reads as the plugin layer builds it, frontmatter kept, after
 kb's rewriter and the prefix. Every folder holding one is a directory with `_index.md` and
-`_index.json`; `prompt://<library>` is one only when the main plugin serves a prompt (kubed-mcp's
-PLUG-66 to PLUG-68). It is held to the scope as `prompts/get` is, and out of scope it fails as an
-absent address does. It is listed only when `Listed` names `prompts` (DLV-8). Two files of one
-plugin at one place serve the first in kb's path order (`harvest.command_entries`), and the later
-one is skipped whole, its prompt included, with its reason in `/health`'s `skipped`:
-`prompt://lib/prompts/x.md is already served by commands/prompts/x.md`. This is kubed-mcp's limit,
-reported to quick-mcp. The instructions point at the index (INS-19).
+`_index.json`, and so is `prompt://<library>` whenever a plugin of the library serves the scope a
+prompt. It lists the main plugin's files and folders, and a folder row for each
+other plugin's namespace in scope (kubed-mcp's PLUG-68, PLUG-79, PLUG-80). A plugin whose files
+make a file and a folder at one address is refused by the plugin layer, as LIB-29 reports. The file
+is held to the scope as `prompts/get` is, and out of scope it fails as an absent address does. It is listed only when
+`Listed` names `prompts` (DLV-8). Two files of one plugin at one place serve the first in kb's path
+order (`harvest.command_entries`), and the later one is skipped whole, its prompt included, with its
+reason in `/health`'s `skipped`: `prompt://lib/prompts/x.md is already served by
+commands/prompts/x.md`. This is kubed-mcp's limit, reported to quick-mcp. The instructions point at
+the index (INS-19).
+
+**PRM-65.** Each `prompts/list` row of a served prompt carries the plugin layer's
+`_meta["io.kubed/prompt"]`. It holds the prompt's `name` and its `arguments` as listed, each of
+`disable-model-invocation`, `user-invocable` and `argument-hint` that its frontmatter sets, its
+`uri` (PRM-63) and its `uriTemplate`, the `uri` followed by `{?arguments}` (PRM-66). The same
+object is the `_meta` of its row in its folder's `_index.json` and in `resources/directory/read`.
+`uri` and `uriTemplate` are never prefixed in `prompts/list` or `resources/directory/read`, and
+are written in the gateway form in `_index.json` (SKL-41).
+
+**PRM-66.** A served prompt's address takes one query, `?arguments=<JSON>`, and reads rendered:
+`prompt://lib/prompts/kb.md?arguments={"who":"Ann"}`. It reads as `prompts/get` renders the prompt
+with those arguments in the same request: in its own dialect, after kb's rewriter, with the prefix,
+its messages' text joined by a blank line, `text/markdown`. It reads the same through
+`resources/read` and the `read_resource` tool (kubed-mcp's PLUG-82, PLUG-83, DLV-21). The value is
+a JSON object whose values are strings or `null`, percent-encoded. It fails with `-32602` and:
+
+- `Cannot render '<uri>': missing <names>`, for a required argument not given;
+- `Cannot render '<uri>': ?arguments= is not a JSON object of strings`, for any other value;
+- `Cannot render '<uri>': <message>`, with the message `prompts/get` refuses with `-32602` for any
+  other reason;
+- `Cannot render '<uri>': it renders more than user text: get it with prompts/get`, for a result
+  that is not user text alone;
+- `-32603` `Internal server error`, for any other failure (kubed-mcp's PLUG-83).
+
+`null` and `""` count as not given.
+
+Any other query is `Resource not found: '<uri>': a prompt address takes only ?arguments=`. Out of
+scope, a rendered read fails as an absent address with the same query does. An agent's or a rule's
+address takes no query.
 
 ## Rendering
 

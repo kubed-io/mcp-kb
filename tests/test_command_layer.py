@@ -122,15 +122,11 @@ def _nested(tmp_path: Path, *, main: bool) -> QuickMCP:
     return mcp
 
 
-async def test_the_namespace_folder_needs_a_prompt_of_its_own(tmp_path):
-    """PLUG-68 under 0.3.0 (observed, #85 Task 0).
+async def test_every_leading_part_of_a_namespace_is_a_folder(tmp_path):
+    """PLUG-79: ``prompt://lib`` is a folder whether or not ``lib`` itself serves a prompt.
 
-    ``prompt://lib`` is a folder only when the namespace ``lib`` itself serves a
-    prompt; then each served ``lib/<plugin>`` is a row in it, as
-    ``prompt://lib/sub: A folder of prompts in lib/sub``. With only ``lib/sub``
-    serving, ``prompt://lib/_index.md`` is a miss like any absent address, and
-    ``prompt://lib/sub/_index.md`` reads. So INS-19 falls back to each plugin
-    folder (D2).
+    With only ``lib/sub`` serving, it holds that namespace's folder row alone, which
+    is why INS-19 points at the plugin folder.
     """
     both = _nested(tmp_path / "a", main=True)
     index = await _text(both, "prompt://lib/_index.md")
@@ -142,9 +138,10 @@ async def test_the_namespace_folder_needs_a_prompt_of_its_own(tmp_path):
     )
 
     only = _nested(tmp_path / "b", main=False)
-    with pytest.raises(Exception) as miss:
-        await only.server.read_resource("prompt://lib/_index.md")
-    assert type(miss.value).__name__ == "NotFoundError"
+    assert (
+        await _text(only, "prompt://lib/_index.md")
+        == "prompt://lib/sub: A folder of prompts in lib/sub\n"
+    )
     assert (
         await _text(only, "prompt://lib/sub/_index.md")
         == "prompt://lib/sub/x.md: D.\n"

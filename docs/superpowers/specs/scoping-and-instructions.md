@@ -228,9 +228,11 @@ from what the plugin layer serves as the answer is written: the generation the r
 else the one it serves now.
 
 - Each line names `<scheme>://<library>/_index.md` when the library's main plugin (SKL-59) serves
-  the scope one of that kind. Only then is that folder there (kubed-mcp's PLUG-68).
+  the scope one of that kind.
 - Otherwise the line names the `_index.md` of each plugin namespace that serves one, in the
-  library's plugin order, joined by `, `.
+  library's plugin order, joined by `, `. `<scheme>://<library>` is a folder then too (kubed-mcp's
+  PLUG-79), but it holds only those namespaces' folder rows, so the line names the folders that
+  hold the files.
 - The lines are written under `mcp` and `extension` (INS-20), and in the INS-11 form. INS-6 still decides which libraries have a section.
 - The prefix is written as INS-16 says.
 

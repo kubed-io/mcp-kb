@@ -61,7 +61,8 @@
       "description": "H.",
       "name": "helper"
      },
-     "skills": {}
+     "skills": {},
+     "uri": "agent://kit/helper.md"
     },
     "io.modelcontextprotocol/serverInfo": {
      "name": "mcp-kb",
@@ -216,7 +217,8 @@
       "description": "H.",
       "name": "helper"
      },
-     "skills": {}
+     "skills": {},
+     "uri": "agent://kit/helper.md"
     },
     "io.modelcontextprotocol/serverInfo": {
      "name": "mcp-kb",
@@ -371,7 +373,8 @@
       "description": "H.",
       "name": "helper"
      },
-     "skills": {}
+     "skills": {},
+     "uri": "agent://kit/helper.md"
     },
     "io.modelcontextprotocol/serverInfo": {
      "name": "mcp-kb",
