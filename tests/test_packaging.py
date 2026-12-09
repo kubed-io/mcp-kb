@@ -163,30 +163,32 @@ def test_the_pygit2_floor_has_the_api_the_git_source_calls():
     assert _version(data["project"]["requires-python"].lstrip(">=")) >= (3, 11)
 
 
-QUICK_MCP_COMMIT = "d2f5cd2d2277fd52341439a56742b5581edc1655"
+def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
+    """The floor is the oldest kubed-mcp with what kb counts on, the ceiling a break.
 
-
-def test_the_kubed_mcp_pin_is_the_commit_0_12_is_published_from():
-    """Until 0.12.0 is on PyPI the branch pins quick-mcp's commit, never a range.
-
-    The git build's version is a dev version no range matches. 0.10.2 takes a
-    read's prefix off before FastMCP's own lookup and kb's middleware, and names a
-    miss by the address as sent, which kb's hint is written against. 0.10.1 refuses
-    to start beside a second route on its OpenAPI document's paths while
-    `server.openapi` is on, which kb steps aside for, and floors the telemetry extra
-    at OpenTelemetry 1.46.1, without which telemetry silently does not start. 0.10.0
-    is the `server` section, its `openapi` item and the top-level `transport` kb's
-    config is written against. 0.9.0 moves the probes, the schemes and the gateway
-    form, 0.8.0 labels profiles with the image's source and writes .pyroscope.yaml,
-    0.7.1 keeps a cold pod answering while it builds, and 0.7.0 lists one way per
-    Via. 0.5.2 is the first release that leaves a skill's hidden files (a `.env`)
-    out, which kb no longer guards itself.
+    0.12.0 serves every leading part of a namespace as a folder, a prompt's and an
+    agent's address in `_meta` and a prompt rendered at its address, which kb's
+    suite and spec are written against. 0.10.2 takes a read's prefix off before
+    FastMCP's own lookup and kb's middleware, and names a miss by the address as
+    sent, which kb's hint is written against. 0.10.1 refuses to start beside a
+    second route on its OpenAPI document's paths while `server.openapi` is on, which
+    kb steps aside for, and floors the telemetry extra at OpenTelemetry 1.46.1,
+    without which telemetry silently does not start. 0.10.0 is the `server`
+    section, its `openapi` item and the top-level `transport` kb's config is written
+    against. 0.9.0 moves the probes, the schemes and the gateway form, 0.8.0 labels
+    profiles with the image's source and writes .pyroscope.yaml, 0.7.1 keeps a cold
+    pod answering while it builds, and 0.7.0 lists one way per Via. 0.5.2 is the
+    first release that leaves a skill's hidden files (a `.env`) out, which kb no
+    longer guards itself. Pre-1.0, a minor is a break: 0.13 waits for its owner.
     """
     data = tomllib.loads(PYPROJECT.read_text())
-    pins = [d for d in data["project"]["dependencies"] if d.startswith("kubed-mcp")]
-    assert pins == [
-        f"kubed-mcp @ git+https://github.com/kubed-io/quick-mcp@{QUICK_MCP_COMMIT}"
-    ]
+    pin = next(
+        d for d in data["project"]["dependencies"] if d.startswith("kubed-mcp>=")
+    )
+    floor, ceiling = pin.removeprefix("kubed-mcp>=").split(",")
+    assert _version(floor) >= (0, 12, 0)
+    assert _version(floor) >= (0, 5, 2)
+    assert _version(ceiling.removeprefix("<")) == (0, 13)
     extras = data["project"]["optional-dependencies"]
     assert extras["telemetry"] == ["kubed-mcp[telemetry]"]
     assert "kubed-mcp[telemetry]" in extras["test"]
