@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A VS Code client that sends `?client=<other>` is no longer taken to have resources off.
 - **BREAKING:** `GET /health` is kubed-mcp's: kb's report moves to `components.catalogue`, and `GET /ready` and `GET /started` join it; point probes at them.
 - **BREAKING:** Behind a prefix (`Kb-Resource-Prefix: kb+`), a skill address is written `skill://kb/x`, as the gateway lists it; `kb+skill://x` still reads.
 - **BREAKING:** The log level is `logging.level` in a config file; `LOG_LEVEL` and `--log-level` are as they were.
