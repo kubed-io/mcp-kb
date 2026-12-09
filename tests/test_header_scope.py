@@ -105,6 +105,7 @@ VS_CODE = types.Implementation(name="Visual Studio Code", version="1.99.0")
         ("", {"X-MCP-Client": "vscode"}, None, PAIR),
         ("", {}, VS_CODE, PAIR),
         ("?client=foo", {}, VS_CODE, []),
+        ("", {"Kb-Client": "foo", "X-MCP-Client": "vscode"}, None, []),
         ("?client=vscode&resources=on", {}, None, []),
     ],
     ids=[
@@ -113,6 +114,7 @@ VS_CODE = types.Implementation(name="Visual Studio Code", version="1.99.0")
         "shared-header",
         "client-info",
         "named-otherwise",
+        "kb-header-first",
         "resources-on",
     ],
 )

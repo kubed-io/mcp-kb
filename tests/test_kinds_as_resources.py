@@ -16,12 +16,14 @@ from tests.conftest import ext_request, http_client, serve_http, server_of
 from tests.test_agents import agents_tree
 from tests.test_instructions import CMD, _skill, _three
 from tests.test_plugin_serving import market
+from tests.test_skills_extension import request
 
 URIS = [
     "prompt://lib/_index.md",
     "prompt://lib/top.md",
     "prompt://lib/a/_index.md",
     "prompt://lib/a/hello.md",
+    "agent://lib/_index.md",
     "agent://lib/b/_index.md",
     "agent://lib/b/helper.md",
     "prompt://else/_index.md",
@@ -80,8 +82,8 @@ async def test_every_scope_reads_an_addition_or_an_absence(tmp_path):
     kb = _two_libraries(tmp_path)
     with serve_http(kb) as url:
         reads = {
-            "?library=lib": URIS[:6],
-            "?library=else": URIS[6:],
+            "?library=lib": URIS[:7],
+            "?library=else": URIS[7:],
             "?tag=t": URIS[2:4],
         }
         for headers in ({}, PREFIX):
@@ -109,6 +111,22 @@ async def test_every_scope_reads_an_addition_or_an_absence(tmp_path):
                             headers,
                             uri,
                         )
+
+
+@pytest.mark.integration
+async def test_a_scoped_json_index_and_directory_hold_only_the_folder_in_scope(tmp_path):
+    # PRM-63: under ?tag=t the leading folder lists plugin a alone, in every shape.
+    kb = KnowledgeBase(_three(tmp_path), tmp_path / "cache")
+    with serve_http(kb) as url:
+        async with http_client(url + "?tag=t") as client:
+            index = (await client.read_resource("prompt://lib/_index.json"))[0].text
+            listed = await request(client, "resources/directory/read", uri="prompt://lib")
+    for shape in (index, json.dumps(listed["resources"])):
+        assert "prompt://lib/a" in shape, shape
+        for out_of_scope in ("top.md", "prompt://lib/b", "house", "agent://"):
+            assert out_of_scope not in shape, (out_of_scope, shape)
+    assert [r["uri"] for r in listed["resources"]] == ["prompt://lib/a"], listed
+    assert "_meta" not in listed["resources"][0]
 
 
 @pytest.mark.integration
@@ -316,6 +334,12 @@ async def test_a_rendered_read_refuses_what_it_cannot_render(tmp_path):
             absent = await _outcome(
                 client, "prompt://lib/prompts/nope.md" + _q({"who": "Ann"})
             )
+            # The error paths too: in scope they name an argument or a prompt.
+            for query in ("?arguments=%7B%7D", "?wait=1s"):
+                hid = await _outcome(client, kb_md + query)
+                gone = await _outcome(client, "prompt://lib/prompts/nope.md" + query)
+                assert isinstance(hid, tuple), (query, hid)
+                assert hid == gone, query
     assert missing == ("MCPError", "Cannot render '<uri>': missing who")
     assert shape == (
         "MCPError",

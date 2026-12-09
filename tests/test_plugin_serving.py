@@ -710,8 +710,12 @@ def test_a_file_and_a_folder_at_one_address_refuse_the_plugin(tmp_path):
     # PLUG-80 via LIB-29: the one layout kb's names allow (design D4).
     config = market(
         tmp_path,
-        [{"name": "lib", "source": "./main"}],
+        [
+            {"name": "lib", "source": "./main"},
+            {"name": "other", "source": "./other"},
+        ],
         {
+            "other/skills/o/SKILL.md": "---\nname: o\ndescription: d\n---\nO.\n",
             "main/.claude-plugin/plugin.json": json.dumps(
                 {"name": "lib", "commands": ["./commands", "./extra"]}
             ),
@@ -726,5 +730,7 @@ def test_a_file_and_a_folder_at_one_address_refuse_the_plugin(tmp_path):
     assert lib["conflicts"] == {
         "lib@lib": "conflict: folder prompt://lib/x.md is a file of plugin lib"
     }
-    assert (lib["skills"], lib["prompts"]) == (0, 0)
+    assert (lib["skills"], lib["prompts"]) == (1, 0)  # only `other`, which serves
     assert read_served(kb, "skill://lib/m/SKILL.md") is None
+    # The refusal is the one plugin's: its neighbour in the library still serves.
+    assert read_served(kb, "skill://lib/other/o/SKILL.md") is not None
