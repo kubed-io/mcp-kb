@@ -248,10 +248,12 @@ file or a rule file, and listed by the request's resources setting (DLV-2).
 | `list_resources` | `resources/list` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code (TOOL-2) |
 | `read_resource` | `resources/read` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code (TOOL-2) |
 
-**TOOL-2.** A request that declares nothing sees no tools in `tools/list`, unless kubed-mcp knows
-its client: one whose `clientInfo.name` starts `Visual Studio Code` is taken to declare resources
-off, and sees the resource pair (DLV-15). A resources setting the request sends beats the known
-client, in TOOL-4's order.
+**TOOL-2.** A request that declares nothing sees no tools in `tools/list`, unless kubed-mcp names
+its client `vscode` (DLV-15). It names it by `Kb-Client`, `X-MCP-Client` or `?client=`, in that
+order, or else by a `clientInfo.name` starting `Visual Studio Code`. That client is taken to declare
+resources off, and sees the resource pair. A client that names itself otherwise (`?client=foo`) is
+not, whatever its `clientInfo`. A resources setting the request sends beats the known client, in
+TOOL-4's order.
 
 **TOOL-3.** `off`, `false`, `0`, `no` and `none` declare resources off, and `on`, `true`, `1` and
 `yes` on, ignoring case and surrounding space. Any other value is passed over for the next source

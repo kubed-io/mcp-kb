@@ -15,6 +15,7 @@ import pytest
 import uvicorn
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
+from kubed.mcp.protocol import types
 
 from kubed.mcp_kb import KnowledgeBase
 from tests.conftest import fetch_key, make_config, server_of
@@ -89,6 +90,41 @@ async def test_the_header_declares_it_too(server_url, header):
     """A header can be set in a credential where a URL cannot."""
     names = await tool_names(server_url, headers={header: "off"})
     assert names == ["list_resources", "read_resource"]
+
+
+PAIR = ["list_resources", "read_resource"]
+VS_CODE = types.Implementation(name="Visual Studio Code", version="1.99.0")
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("query", "headers", "client_info", "expected"),
+    [
+        ("?client=vscode", {}, None, PAIR),
+        ("", {"Kb-Client": "vscode"}, None, PAIR),
+        ("", {"X-MCP-Client": "vscode"}, None, PAIR),
+        ("", {}, VS_CODE, PAIR),
+        ("?client=foo", {}, VS_CODE, []),
+        ("?client=vscode&resources=on", {}, None, []),
+    ],
+    ids=[
+        "query",
+        "kb-header",
+        "shared-header",
+        "client-info",
+        "named-otherwise",
+        "resources-on",
+    ],
+)
+async def test_a_client_named_vscode_sees_the_resource_tools(
+    server_url, query, headers, client_info, expected
+):
+    # TOOL-2: kubed-mcp's name for the client, explicit first (DLV-15).
+    kwargs = {"client_info": client_info} if client_info else {}
+    transport = StreamableHttpTransport(server_url + query, headers=headers)
+    async with Client(transport, **kwargs) as client:
+        names = sorted(t.name for t in await client.list_tools())
+    assert names == expected
 
 
 @pytest.mark.integration
