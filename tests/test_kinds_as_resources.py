@@ -6,6 +6,7 @@ The resources are kubed-mcp's (PRM-63, AGT-19); these pin them to kb's view.
 import json
 
 import pytest
+from kubed.mcp.gateway import prefixed
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
@@ -25,6 +26,10 @@ URIS = [
     "prompt://else/other.md",
 ]
 PREFIX = {"Kb-Resource-Prefix": "kb+"}
+# Reads a scope narrows rather than hides: the leading folder holds what it admits.
+NARROWED = {
+    ("?tag=t", "prompt://lib/_index.md"): "prompt://lib/a: A folder of prompts in lib/a\n"
+}
 
 
 def _two_libraries(tmp_path) -> KnowledgeBase:
@@ -86,6 +91,10 @@ async def test_every_scope_reads_an_addition_or_an_absence(tmp_path):
                 async with http_client(url + query, headers) as client:
                     for uri in URIS:
                         got = await _outcome(client, uri, prefix)
+                        if (query, uri) in NARROWED:
+                            want = prefixed(NARROWED[(query, uri)], prefix or None)
+                            assert got == want, (query, headers, uri)
+                            continue
                         if uri in readable:
                             assert got == baseline[uri], (query, headers, uri)
                             continue

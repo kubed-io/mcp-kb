@@ -302,9 +302,11 @@ below the commands folder it was read from, or the path its manifest lists it by
 agent's at `agent://<namespace>/<path>`, and a rule's at `rule://<namespace>/<path below rules/>`
 (SKL-65). Every folder holding one has `_index.md` and
 `_index.json`. All of it is kubed-mcp's, and kb serves none of the three schemes. `prompt://<library>`
-(and `agent://<library>`, `rule://<library>`) is a folder only when the library's main plugin serves
-that kind, which is why INS-19 can point at plugin folders, and the instructions' `Prompts:`,
-`Agents:` and `Rules:` lines name them. kb parses and rewrites no rule. Two prompt or agent files of one plugin at
+(and `agent://<library>`, `rule://<library>`) is a folder whenever a plugin of the library serves
+that kind (kubed-mcp's PLUG-79). It holds only folder rows unless the main plugin serves one, so
+INS-19 points at the folders that hold the files, and the instructions' `Prompts:`, `Agents:` and
+`Rules:` lines name them. A plugin whose files make a file and a folder at one address is refused
+whole (PLUG-80), reported as LIB-29 says. kb parses and rewrites no rule. Two prompt or agent files of one plugin at
 one place: the first in kb's path order serves, and the other is a `skipped` row on `/health`
 (kubed-mcp's limit, reported to quick-mcp). A rule kubed-mcp skips is in its log alone. A scope reaching only rules is served, not refused
 (SCP-31), and a library is selected only by a skill in scope (INS-6), so one whose only in-scope

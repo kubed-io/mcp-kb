@@ -65,8 +65,8 @@ answers none of them. The prefix is accepted and written on them as on `skill://
 `rules/**/*.md` below the root of a plugin kb adds to the plugin layer. A plugin with a rule file
 and nothing else is added like any other, unless it is declared `skills: []` (LIB-33).
 - Each rule reads at `rule://<namespace>/<path below rules/>`, frontmatter kept, and each folder
-  holding one has `_index.md` and `_index.json`. `rule://<library>` is a folder only when the
-  library's main plugin serves a rule.
+  holding one has `_index.md` and `_index.json`. `rule://<library>` is a folder whenever a plugin
+  of the library serves the scope a rule (kubed-mcp's PLUG-79).
 - `resources/list` lists a rule only when `Listed` names `rules` (SKL-14), and the max never
   counts or cuts one. `rules/list` and `rules/get` (`io.kubed/rules`) serve them under every Via.
 - A rule is held to the request's scope by its plugin, as a prompt is (SCP-27). One out of scope

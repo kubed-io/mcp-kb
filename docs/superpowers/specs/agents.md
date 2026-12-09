@@ -206,9 +206,9 @@ the request's `Listed` setting names `agents` (DLV-8). It is held to the request
 builds the file, after kb's rewriter and the prefix.
 
 **AGT-19.** Every folder holding a served agent file is a directory with `_index.md` and
-`_index.json` (kubed-mcp's PLUG-68), under the request's scope. `agent://<library>` is one only
-when the main plugin serves an agent. The instructions point at it, or at each plugin folder that
-serves one (INS-19).
+`_index.json` (kubed-mcp's PLUG-68), under the request's scope. `agent://<library>` is one whenever
+a plugin of the library serves the scope an agent (kubed-mcp's PLUG-79). The instructions point at
+it, or at each plugin folder that serves one (INS-19).
 
 ## Caching and errors
 

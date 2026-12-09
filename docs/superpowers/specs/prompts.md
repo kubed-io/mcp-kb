@@ -222,13 +222,16 @@ from: `commands/db/migrate.md` reads at `prompt://lib/db/migrate.md`. For a file
 by path, the place is that path: `./prompts/x.md` of plugin `b` reads at
 `prompt://lib/b/prompts/x.md`. It reads as the plugin layer builds it, frontmatter kept, after
 kb's rewriter and the prefix. Every folder holding one is a directory with `_index.md` and
-`_index.json`; `prompt://<library>` is one only when the main plugin serves a prompt (kubed-mcp's
-PLUG-66 to PLUG-68). It is held to the scope as `prompts/get` is, and out of scope it fails as an
-absent address does. It is listed only when `Listed` names `prompts` (DLV-8). Two files of one
-plugin at one place serve the first in kb's path order (`harvest.command_entries`), and the later
-one is skipped whole, its prompt included, with its reason in `/health`'s `skipped`:
-`prompt://lib/prompts/x.md is already served by commands/prompts/x.md`. This is kubed-mcp's limit,
-reported to quick-mcp. The instructions point at the index (INS-19).
+`_index.json`, and so is `prompt://<library>` whenever a plugin of the library serves the scope a
+prompt. It lists the main plugin's files and folders, and a folder row for each other plugin's
+namespace (kubed-mcp's PLUG-68, PLUG-79, PLUG-80). A plugin whose files make a file and a folder at
+one address is refused by the plugin layer, as LIB-29 reports. It is held to the scope as
+`prompts/get` is, and out of scope it fails as an absent address does. It is listed only when
+`Listed` names `prompts` (DLV-8). Two files of one plugin at one place serve the first in kb's path
+order (`harvest.command_entries`), and the later one is skipped whole, its prompt included, with its
+reason in `/health`'s `skipped`: `prompt://lib/prompts/x.md is already served by
+commands/prompts/x.md`. This is kubed-mcp's limit, reported to quick-mcp. The instructions point at
+the index (INS-19).
 
 **PRM-65.** Each `prompts/list` row of a served prompt carries the plugin layer's
 `_meta["io.kubed/prompt"]`. It holds the prompt's `name` and its `arguments` as listed, each of

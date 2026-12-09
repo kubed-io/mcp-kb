@@ -8,7 +8,6 @@ say, and what the layer exports for parsing an agent.
 
 from pathlib import Path
 
-import pytest
 from fastmcp import Client
 from kubed.mcp import QuickMCP
 from kubed.mcp.agents import META_KEY, parse_agent
@@ -161,11 +160,11 @@ def _nested(tmp_path: Path, *, main: bool) -> QuickMCP:
     return mcp
 
 
-async def test_the_agents_namespace_folder_needs_an_agent_of_its_own(tmp_path):
-    """PLUG-68 for ``agent://`` under 0.3.0 (observed, #85 Task 0).
+async def test_every_leading_part_of_an_agents_namespace_is_a_folder(tmp_path):
+    """PLUG-79: ``agent://lib`` is a folder whether or not ``lib`` itself serves an agent.
 
-    As for ``prompt://``: ``agent://lib`` is a folder only when ``lib`` itself
-    serves an agent, and then ``agent://lib/sub`` is a row in it.
+    With only ``lib/sub`` serving, it holds that namespace's folder row alone, which
+    is why INS-19 points at the plugin folder.
     """
     both = _nested(tmp_path / "a", main=True)
     index = (await _text(both, "agent://lib/_index.md")).splitlines()
@@ -177,9 +176,10 @@ async def test_the_agents_namespace_folder_needs_an_agent_of_its_own(tmp_path):
     )
 
     only = _nested(tmp_path / "b", main=False)
-    with pytest.raises(Exception) as miss:
-        await only.server.read_resource("agent://lib/_index.md")
-    assert type(miss.value).__name__ == "NotFoundError"
+    assert (
+        await _text(only, "agent://lib/_index.md")
+        == "agent://lib/sub: A folder of agents in lib/sub\n"
+    )
     assert (
         await _text(only, "agent://lib/sub/_index.md")
         == "agent://lib/sub/other.md: D.\n"

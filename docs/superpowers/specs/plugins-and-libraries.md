@@ -297,11 +297,12 @@ and the library's `conflicts` in `/health` maps the later plugin's id to
 `conflict: <uri or prompt name> is already served by plugin '<owner>'`. The same plugin serves
 normally in every other library. A failed plugin (PLG-19) claims nothing. A plugin that kubed-mcp's
 plugin layer refuses to add (SKL-58), such as one whose namespace lies inside another plugin's
-skill, is reported the same way, as `conflict: <reason>`, the reason naming no cache path and no
-credential. A prompt name a plugin earlier in the library serves is one such refusal:
-`conflict: prompt <name> is already served by plugin <owner>`. Its skills, agents and prompts then
-read as absent in that library, and the library's `skills`, `agents` and `prompts` counts leave
-them out; its library files still serve.
+skill, or one whose files make a file and a folder at one address (`conflict: folder
+prompt://lib/x.md is a file of plugin lib`), is reported the same way, as `conflict: <reason>`, the
+reason naming no cache path and no credential. A prompt name a plugin earlier in the library serves
+is one such refusal: `conflict: prompt <name> is already served by plugin <owner>`. Its skills,
+agents and prompts then read as absent in that library, and the library's `skills`, `agents` and
+`prompts` counts leave them out; its library files still serve.
 
 ## Reading a plugin the way Claude Code does
 

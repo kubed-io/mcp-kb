@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The config file can set `cache_dir`, `transport`, `server` and `delivery` too.
 - Garbage-collection counts and pause times are exported with the other metrics.
 - `prompts/list` rows and agent cards carry each prompt's and agent's `prompt://` or `agent://` address in `_meta`.
+- `prompt://<library>/_index.md` (and `agent://`, `rule://`) reads whenever a plugin of the library serves one, listing each plugin's folder.
 
 ### Changed
 
@@ -78,6 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `resources/list` lists each skill's `SKILL.md` and each library's `_files.md`; the `_index.md` files still read, unlisted.
 - Built on kubed-mcp 0.8: VS Code is listed `list_resources` and `read_resource` with no header, and `initialize` and `server/discover` report what they resolved in `_meta["io.kubed/delivery"]`.
 - kubed-mcp 0.5.2 or later is required: it is what leaves a skill's hidden files (a `.gitkeep`, a `.env`) out while serving the rest of the skill.
+- A plugin whose files put a file and a folder at one `prompt://`, `agent://` or `rule://` address is refused, as a conflict on `/health`.
 
 ### Fixed
 

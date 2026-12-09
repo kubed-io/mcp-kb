@@ -744,10 +744,13 @@ async def test_every_pointed_index_reads(tmp_path, mode):
             assert pointers == lines, query
             for uri in _addresses(pointers):
                 assert (await _read(url + query, mode, uri))[0].text, (query, uri)
-        # Out of scope reads as absent does (SCP-27).
+        # The leading folder reads under the scope, holding only what it admits (PLUG-79);
+        # the main plugin's own file still reads as absent (SCP-27).
         scoped = url + "?tag=t"
-        assert await _miss(scoped, mode, "prompt://lib/_index.md") == (
-            await _miss(scoped, mode, "prompt://nope/_index.md")
+        index = (await _read(scoped, mode, "prompt://lib/_index.md"))[0].text
+        assert index == "prompt://lib/a: A folder of prompts in lib/a\n"
+        assert await _miss(scoped, mode, "prompt://lib/top.md") == (
+            await _miss(scoped, mode, "prompt://lib/nope.md")
         )
 
 
@@ -857,8 +860,12 @@ async def test_every_pointed_rule_index_reads(tmp_path, mode):
                 assert (await _read(url + query, mode, uri))[0].text, (query, uri)
         scoped = url + "?tag=t"
         assert (await _read(scoped, mode, "rule://lib/a/_index.md"))[0].text
-        assert await _miss(scoped, mode, "rule://lib/_index.md") == (
-            await _miss(scoped, mode, "rule://nope/_index.md")
+        # The leading folder reads under the scope, holding only what it admits (PLUG-79);
+        # the main plugin's own file still reads as absent (SCP-27).
+        index = (await _read(scoped, mode, "rule://lib/_index.md"))[0].text
+        assert index == "rule://lib/a: A folder of rules in lib/a\n"
+        assert await _miss(scoped, mode, "rule://lib/house.md") == (
+            await _miss(scoped, mode, "rule://lib/nope.md")
         )
 
 
@@ -872,8 +879,12 @@ async def test_a_scoped_library_with_a_skill_points_at_its_rules(tmp_path, mode)
         assert pointers == ["Rules: rule://lib/a/_index.md"]
         for uri in _addresses(pointers):
             assert (await _read(scoped, mode, uri))[0].text, uri
-        assert await _miss(scoped, mode, "rule://lib/_index.md") == (
-            await _miss(scoped, mode, "rule://nope/_index.md")
+        # The leading folder reads under the scope, holding only what it admits (PLUG-79);
+        # the main plugin's own file still reads as absent (SCP-27).
+        index = (await _read(scoped, mode, "rule://lib/_index.md"))[0].text
+        assert index == "rule://lib/a: A folder of rules in lib/a\n"
+        assert await _miss(scoped, mode, "rule://lib/house.md") == (
+            await _miss(scoped, mode, "rule://lib/nope.md")
         )
 
 

@@ -94,9 +94,10 @@ async def test_an_out_of_scope_rule_reads_as_absent(tmp_path):
             got = await _outcome(client, HOUSE)
             assert isinstance(got, tuple), got
             assert got == await _outcome(client, "rule://lib/nope.md")
-            index = await _outcome(client, "rule://lib/_index.md")
-            assert isinstance(index, tuple), index
-            assert index == await _outcome(client, "rule://nope/_index.md")
+            assert (
+                await _outcome(client, "rule://lib/_index.md")
+                == "rule://lib/a: A folder of rules in lib/a\n"
+            )
             refused = await _get(client, HOUSE)
             assert isinstance(refused, tuple), refused
             assert refused == await _get(client, "rule://lib/nope.md")
