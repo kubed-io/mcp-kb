@@ -223,10 +223,10 @@ by path, the place is that path: `./prompts/x.md` of plugin `b` reads at
 `prompt://lib/b/prompts/x.md`. It reads as the plugin layer builds it, frontmatter kept, after
 kb's rewriter and the prefix. Every folder holding one is a directory with `_index.md` and
 `_index.json`, and so is `prompt://<library>` whenever a plugin of the library serves the scope a
-prompt. It lists the main plugin's files and folders, and a folder row for each other plugin's
-namespace (kubed-mcp's PLUG-68, PLUG-79, PLUG-80). A plugin whose files make a file and a folder at
-one address is refused by the plugin layer, as LIB-29 reports. It is held to the scope as
-`prompts/get` is, and out of scope it fails as an absent address does. It is listed only when
+prompt. It lists the main plugin's files and folders, and a folder row for each
+other plugin's namespace in scope (kubed-mcp's PLUG-68, PLUG-79, PLUG-80). A plugin whose files
+make a file and a folder at one address is refused by the plugin layer, as LIB-29 reports. The file
+is held to the scope as `prompts/get` is, and out of scope it fails as an absent address does. It is listed only when
 `Listed` names `prompts` (DLV-8). Two files of one plugin at one place serve the first in kb's path
 order (`harvest.command_entries`), and the later one is skipped whole, its prompt included, with its
 reason in `/health`'s `skipped`: `prompt://lib/prompts/x.md is already served by
@@ -249,7 +249,14 @@ its messages' text joined by a blank line, `text/markdown`. It reads the same th
 a JSON object whose values are strings or `null`, percent-encoded. It fails with `-32602` and:
 
 - `Cannot render '<uri>': missing <names>`, for a required argument not given;
-- `Cannot render '<uri>': ?arguments= is not a JSON object of strings`, for any other value.
+- `Cannot render '<uri>': ?arguments= is not a JSON object of strings`, for any other value;
+- `Cannot render '<uri>': <message>`, with the message `prompts/get` refuses with `-32602` for any
+  other reason;
+- `Cannot render '<uri>': it renders more than user text: get it with prompts/get`, for a result
+  that is not user text alone;
+- `-32603` `Internal server error`, for any other failure (kubed-mcp's PLUG-83).
+
+`null` and `""` count as not given.
 
 Any other query is `Resource not found: '<uri>': a prompt address takes only ?arguments=`. Out of
 scope, a rendered read fails as an absent address with the same query does. An agent's or a rule's
