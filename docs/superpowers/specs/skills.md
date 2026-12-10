@@ -117,7 +117,9 @@ segment, so a `..` that climbs out of one resolves to another address (`skill://
 pop names nothing, and a directory read of it is `Directory not found`. A miss is reported under
 the address as sent (GW-4).
 An escaped `/` (`%2F`) anywhere in an incoming address resolves to nothing (GW-4), and
-percent-escapes are never decoded. A URI that does not start with `skill://` resolves to nothing.
+percent-escapes are never decoded. On `resources/read`, the scheme is read in any ASCII case and
+taken as lowercase before any other step (GW-15), so `SKILL://x` reads as `skill://x`. A URI with
+any other scheme resolves to nothing.
 
 ## The listing
 

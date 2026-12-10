@@ -214,7 +214,9 @@ async def test_a_miss_quotes_the_address_as_sent_and_hints_it_once(
     server_url, sent, tools
 ):
     # D2: the seam renames only the plain address, which the gateway form never
-    # contains, so the hint keeps the one prefix kb wrote.
+    # contains, so the hint keeps the one prefix kb wrote. A tool's error is
+    # written in the gateway form as its result is (kubed-mcp's GW-17), so the
+    # read_resource tool quotes the address in that form, whichever was sent.
     uri = (
         "kb+skill://flatsource/alpha"
         if sent == "prefixed"
@@ -222,7 +224,8 @@ async def test_a_miss_quotes_the_address_as_sent_and_hints_it_once(
     )
     headers = {**BOTH, **({"Kb-Resources": "off"} if tools else {})}
     message = await _missed(server_url, uri, headers, tools)
-    assert f"Resource not found: {uri!r}" in message, message
+    quoted = "skill://kb/flatsource/alpha" if tools else uri
+    assert f"Resource not found: {quoted!r}" in message, message
     assert message.count("skill://kb/flatsource/alpha/SKILL.md") == 1, message
     assert message.count("skill://kb/flatsource/alpha/_manifest") == 1, message
     assert "kb+skill://flatsource/alpha/" not in message, message

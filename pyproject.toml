@@ -29,7 +29,9 @@ dependencies = [
   # the one route to FastMCP: the sibling namespace package kubed.mcp builds the
   # server and re-exports every FastMCP and MCP SDK name kb uses, and it owns the
   # FastMCP pin, so kb declares none of its own. Pre-1.0, so a minor is a break,
-  # and the range stops short of 0.13. The floor is 0.12.0, which serves every leading
+  # and the range stops short of 0.14. The floor is 0.13.0, on FastMCP 4.2.8, which
+  # names this server's addresses in a tool's error in the gateway's prefix, as
+  # its result does; 0.12.0 serves every leading
   # part of a namespace as a folder, a prompt's and an agent's address in
   # `_meta` and a prompt's address rendered with `?arguments=`, and refuses a
   # plugin whose files make a file and a folder at one address; 0.10.2 opens a
@@ -45,7 +47,7 @@ dependencies = [
   # lists one way per Via. Never lower it below 0.5.2, the first release that
   # leaves a skill's hidden files (a `.env`) out, which kb no longer guards
   # itself.
-  "kubed-mcp>=0.12.0,<0.13",
+  "kubed-mcp>=0.13.0,<0.14",
   "pyyaml>=6.0",
   "python-frontmatter>=1.1",
   # git sources. pygit2 bundles libgit2, so the image needs no git binary and
