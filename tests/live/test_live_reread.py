@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from kubed.mcp.protocol import MCPError
 
-from tests.live.kb import agent_names, definition, health
+from tests.live.kb import agent_names, definition, health, health_document
 from tests.webdav_server import PASSWORD
 
 pytestmark = pytest.mark.live
@@ -98,8 +98,9 @@ async def test_a_live_agent_is_reread(kb_url, dav_dir):
 
 def test_health_names_no_dav_url_or_credential(kb_url, dav_dir):
     """HTTP-11, SRC-25: a backend is config-only; /health shows no URL or credential."""
-    report = health(kb_url)
-    text = json.dumps(report)
+    document = health_document(kb_url)
+    report = document["components"]["catalogue"]
+    text = json.dumps(document)
     leaks = [n for n in (PASSWORD, "127.0.0.1:8090", "webdav+") if n in text]
     assert not leaks, f"/health carries {len(leaks)} backend detail(s)"
     assert any(f.get("live") is True for f in report["fetches"].values())

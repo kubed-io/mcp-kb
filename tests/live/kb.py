@@ -21,10 +21,16 @@ async def rpc(kb_url: str, method: str, library: str | None = None, **params) ->
         return await request(client, method, **params)
 
 
-def health(kb_url: str) -> dict:
+def health_document(kb_url: str) -> dict:
+    """The whole `/health` document: kubed-mcp's, with each component under `components`."""
     response = httpx.get(f"{kb_url}/health")
     response.raise_for_status()
     return response.json()
+
+
+def health(kb_url: str) -> dict:
+    """kb's catalogue report, which kubed-mcp serves as `components.catalogue`."""
+    return health_document(kb_url)["components"]["catalogue"]
 
 
 async def agent_names(kb_url: str, library: str) -> list[str]:
