@@ -502,7 +502,10 @@ which generation is being served, and has a refresh picked up an edit yet.
   `skill://x`. Writing the hint plain "for the seam to fix" leaves it plain when a client sends
   a plain address under a prefix, and leaves `kb+skill://` (the pre-1.8 form) when a client
   sends that. The old `kb+kb+skill://` came from `prefixed` writing the `kb+skill://` form
-  inside a rename. `tests/test_addressing_http.py` holds every path and every sent form.
+  inside a rename. On the tool, kubed-mcp then writes the whole error in the gateway form
+  (its GW-17, from 0.13.0), so the quoted address is `skill://kb/x` whichever form was sent,
+  and the hint, already in that form, is left as it is.
+  `tests/test_addressing_http.py` holds every path and every sent form.
   `LabelKbReads` goes in right after `NameTheFileToRead` (index 1), still outside
   kubed-mcp's FastMCP middleware, so it encloses the read observer and FastMCP's
   provider gather.

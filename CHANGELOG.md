@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `prompt://<library>/_index.md` (and `agent://`, `rule://`) reads whenever a plugin of the library serves one, listing each plugin's folder.
 - Read a prompt filled in: `prompt://…/x.md?arguments={"who":"Ann"}` renders it, through `read_resource` too.
 - `?client=vscode` (or `Kb-Client: vscode`) lists the resource tools as VS Code's own name does.
+- `Kb-Show: read_resource` (or `?show=`) lists that tool to any client, resources on or off.
 
 ### Changed
 
@@ -101,6 +102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A VS Code client with no header is told to read with `read_resource`, matching the tools it is listed.
 - Metrics label kb's index and library-file reads by pattern, so reading more addresses adds no series.
 - A session's first request no longer stalls for about 2 seconds.
+- A `skill://` address reads with its scheme in any case (`SKILL://…`).
 
 ### Removed
 

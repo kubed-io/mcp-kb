@@ -245,8 +245,8 @@ file or a rule file, and listed by the request's resources setting (DLV-2).
 
 | Tool | Mirrors | Listed when the request says |
 |---|---|---|
-| `list_resources` | `resources/list` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code (TOOL-2) |
-| `read_resource` | `resources/read` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code (TOOL-2) |
+| `list_resources` | `resources/list` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code (TOOL-2), or Show names it (TOOL-14) |
+| `read_resource` | `resources/read` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code (TOOL-2), or Show names it (TOOL-14) |
 
 **TOOL-2.** A request that declares nothing sees no tools in `tools/list`, unless kubed-mcp names
 its client `vscode` (DLV-15). It names it by `Kb-Client`, `X-MCP-Client` or `?client=`, in that
@@ -264,6 +264,11 @@ the first value of the winning one counts, and an empty value counts as not sent
 
 **TOOL-5.** Hiding is a listing decision only: either tool is callable whether or not it is
 listed.
+
+**TOOL-14.** Show (`Kb-Show`, `X-MCP-Show` or `?show=`, read as SCP-3 says; the config's
+`delivery.show` with none) is a comma-separated list of tool names, or `none`. A tool it names
+is listed whatever the resources setting says, and a name the server has no tool for lists
+nothing (DLV-22).
 
 **TOOL-6.** Both tools are annotated `readOnlyHint: true`, `destructiveHint: false`,
 `idempotentHint: true` and `openWorldHint: false`, with a title: "List resources" and "Read a
@@ -292,6 +297,8 @@ row's `uri` (GW-5); `read_resource` returns what `resources/read` returns, its p
 **TOOL-12.** A `read_resource` that finds nothing is an error result (`isError: true`) carrying the
 message `resources/read` fails with, hint included, as kubed-mcp hands it on: `Resource not found:
 '<uri>'. <hint>` when the URI is a directory in the caller's scope (SKL-34), and `Resource not
-found: '<uri>'` otherwise.
+found: '<uri>'` otherwise. Behind a prefix, kubed-mcp writes the error's text in the gateway
+form, as it writes a result (GW-17), so `<uri>` is quoted as `skill://kb/…` whichever form was
+sent.
 
 **TOOL-13.** An out-of-scope URI and an absent one give the same `read_resource` error.
