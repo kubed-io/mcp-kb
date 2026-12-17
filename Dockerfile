@@ -27,7 +27,7 @@
 # worked when buildx was run from a plain shell step — the runner does not hand
 # one ACTIONS_RUNTIME_TOKEN — and that is fixed in the action, so this repo gets
 # the cache it had been configuring all along.
-ARG PY_VERSION=3.14
+ARG PY_VERSION=3.15
 
 # ---- builder: the FAT image, because nothing in it ships.
 #      python:${PY_VERSION} already carries git — which setuptools_scm needs to

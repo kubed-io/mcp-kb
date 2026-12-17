@@ -51,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Read a prompt filled in: `prompt://…/x.md?arguments={"who":"Ann"}` renders it, through `read_resource` too.
 - `?client=vscode` (or `Kb-Client: vscode`) lists the resource tools as VS Code's own name does.
 - `Kb-Show: read_resource` (or `?show=`) lists that tool to any client, resources on or off.
+- Runs on Python 3.15: the image is built on it, and the package supports it.
 
 ### Changed
 

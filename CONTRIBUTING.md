@@ -13,10 +13,10 @@ pytest
 one documented exception live in `[tool.ruff.lint]` in `pyproject.toml`, so there
 is no second list of paths to keep in sync. The line limit is 88 columns.
 
-**Python 3.11 is the floor**, and a pull request is tested on 3.11 and 3.14 —
+**Python 3.11 is the floor**, and a pull request is tested on 3.11 and 3.15 —
 both ends of the range, because every version break this project has had lives at
 the old end and would otherwise land on main green. A merge to main and every
-release sweep 3.11 through 3.14. So a 3.12+ construct is a build break on the
+release sweep 3.11 through 3.15. So a 3.12+ construct is a build break on the
 oldest leg rather than a style question: an f-string cannot carry a backslash in
 its expression, and a glob ending in `**` is written `dir/**/*` because a
 trailing `**` matches directories only before 3.13.
@@ -127,7 +127,7 @@ Package in one run, so the `Checks` job after them sees every result; a draft ru
 | Check | What it is |
 |---|---|
 | `PR Tasks` | assigns you, and fails if `CHANGELOG.md` has no new `[Unreleased]` entry — that section becomes the release notes. The `no changelog` label is the escape hatch |
-| `Test / Test (3.11)` / `Test / Test (3.14)` | `ruff check .` and the full pytest suite, at both ends of the supported range |
+| `Test / Test results` | `ruff check .` and the full pytest suite on every leg (3.11 and 3.15 on a pull request), gathered into one check |
 | `Package / Package` | builds the sdist + wheel, `twine check --strict`, then installs the wheel clean and imports it |
 | `Checks` | never fails: collects what failed into a `checks-report` artifact, and on an `agent` PR hands the PR to the review agent |
 | `Lint / Dependency Audit` / `Lint / Dockerfile Lint` / `Lint / OpenAPI Spec` | `lint.yml` — `pip-audit`, `hadolint`, and a Redocly lint of the generated spec |

@@ -148,6 +148,20 @@ def test_the_supported_interpreters_are_the_same_everywhere():
     assert min(said["classifiers"], key=_version) == min(said["requires-python"])
 
 
+def test_the_image_runs_the_newest_supported_interpreter():
+    """The image is built on the newest interpreter the classifiers and CI claim.
+
+    Renovate's hold on `python` used to keep the base image from moving alone. Now the
+    Dockerfile's default, compose's (which the CI bake builds with) and the newest
+    classifier are one fact, and a bump of one is a bump of all three, or a red suite.
+    """
+    newest = max(interpreters()["classifiers"], key=_version)
+    dockerfile = re.search(r"^ARG PY_VERSION=(\S+)$", DOCKERFILE.read_text(), re.M)
+    args = yaml.safe_load(COMPOSE.read_text())["services"]["mcp-kb"]["build"]["args"]
+    assert dockerfile and dockerfile.group(1) == newest
+    assert args["PY_VERSION"] == "${PY_VERSION:-" + newest + "}"
+
+
 def test_the_pygit2_floor_has_the_api_the_git_source_calls():
     """`Remote.list_heads` first exists in pygit2 1.19.
 
