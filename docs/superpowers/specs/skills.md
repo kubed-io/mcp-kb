@@ -72,6 +72,14 @@ and nothing else is added like any other, unless it is declared `skills: []` (LI
 - A rule is held to the request's scope by its plugin, as a prompt is (SCP-27). One out of scope
   reads, lists and gets as an absent one does.
 - A scope reaching only rules is served, not refused (SCP-31).
+- Which rule files are served, and each one's `trigger`, are kubed-mcp's (RUL-3 to RUL-5), and a
+  rule is always on or scoped by paths. A `trigger` of `always_on`, or of `glob` with globs, is
+  taken as written. A rule with `trigger: model_decision` or `manual`, or with `alwaysApply: false`
+  and no globs, is not served, and kubed-mcp's log says to write it as a skill or a command; any
+  other `trigger`, or `glob` with no globs, is not served either, and the log gives the reason. A
+  rule not served reads as an absent rule does. Otherwise `alwaysApply: true` is `always_on`, a rule
+  with globs (the first of `globs`, `paths`, `glob` and `applyTo`) is `glob`, and any other, one
+  without frontmatter included, is `always_on`.
 - kb neither parses nor rewrites a rule: a `<plugin>:<skill>` name and `${CLAUDE_PLUGIN_ROOT}` are
   served as written, and the prefix is the plugin layer's to write (SKL-41).
 - On a `cache: live` source, an edited rule file is served from the first request after the

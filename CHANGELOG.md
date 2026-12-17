@@ -42,7 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Send profiles to Pyroscope, and traces and metrics over OpenTelemetry**, from a `telemetry` section in the config; the image ships the packages.
 - A client's instructions now say where each library's prompts and agents read, at their `prompt://` and `agent://` indexes.
 - Choose what `resources/list` lists with `Kb-Listed` (`?listed=`): `skills`, `prompts`, `agents`, `rules` or `none`.
-- Rules your plugins ship in `rules/` read at `rule://`, list with `Kb-Listed: rules` and through `rules/list`, and the instructions point at them.
+- Rules your plugins ship in `rules/`, always on or scoped by `paths:`, read at `rule://`, list with `Kb-Listed: rules` and through `rules/list`, and the instructions point at them.
 - Set any config item from an env var or a flag: `KB_SOURCES`, `KB_PLUGINS`, `KB_LIBRARIES` (JSON), `CACHE_DIR`, `TRANSPORT`, `HOST`, `PORT`, `LOG_LEVEL`, `TELEMETRY_*` and `DELIVERY_*`.
 - The config file can set `cache_dir`, `transport`, `server` and `delivery` too.
 - Garbage-collection counts and pause times are exported with the other metrics.
