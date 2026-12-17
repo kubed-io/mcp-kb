@@ -118,13 +118,13 @@ def test_configuration_documents_every_config_model():
 
 
 @needs_wiki
-def test_installing_documents_every_url_parameter_and_header():
-    """The URL is the whole client-side API, and it is hand-written prose.
+def test_the_parameters_page_documents_every_url_parameter_and_header():
+    """The URL is the whole client-side API, and its reference page is hand-written.
 
-    A parameter added to `request.py` or `tools.py` and left out of Installing is a feature
-    that ships invisible to anyone connecting a client from the manual.
+    A parameter added to `request.py` or `tools.py` and left out of Parameters-and-Headers is a
+    feature that ships invisible to anyone connecting a client from the manual.
     """
-    page = (WIKI / "Installing.md").read_text().lower()
+    page = (WIKI / "Parameters-and-Headers.md").read_text().lower()
     parameters = [
         request.LIBRARY_PARAM,
         request.CATEGORY_PARAM,
@@ -144,9 +144,9 @@ def test_installing_documents_every_url_parameter_and_header():
         "x-mcp-via",
     ]
     for name in parameters:
-        assert f"?{name}=" in page, f"?{name}= is missing from Installing.md"
+        assert f"?{name}=" in page, f"?{name}= is missing from Parameters-and-Headers.md"
     for name in headers:
-        assert name in page, f"{name} is missing from Installing.md"
+        assert name in page, f"{name} is missing from Parameters-and-Headers.md"
 
 
 @needs_wiki

@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A new one-line description, a README that shows each feature with one example, and a wiki regrouped by what you want to do.
+
 ## [0.1.1] - 2026-12-17
 
 ### Added
