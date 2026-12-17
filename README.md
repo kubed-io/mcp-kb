@@ -145,6 +145,20 @@ Double braces, because prompt bodies here are full of LogQL and JSON. A Claude c
 
 ---
 
+## 📦 Install
+
+Three ways to run it as a stdio MCP server. Outside the image, set `CONFIG_FILE` to your config and `CACHE_DIR` to a folder you can write; the image serves its built-in example.
+
+```bash
+pip install kubed-mcp-kb    # then run: mcp-kb
+uvx kubed-mcp-kb
+docker run -i --rm kubed/mcp-kb --transport stdio
+```
+
+It is `io.kubed/mcp-kb` in the [MCP Registry](https://registry.modelcontextprotocol.io). Client setup is in [Installing](https://github.com/kubed-io/mcp-kb/wiki/Installing#on-your-machine-over-stdio).
+
+---
+
 ## 🚀 Running it
 
 With Docker running, start the bundled example from any directory — no clone or host config needed. This command works in PowerShell, Command Prompt and POSIX shells:
