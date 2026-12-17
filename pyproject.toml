@@ -5,6 +5,7 @@ readme = "README.md"
 dynamic = ["version"]
 requires-python = ">=3.11"
 keywords = ["mcp", "skills", "agent-skills", "fastmcp", "ai"]
+license = "MIT"
 license-files = ["LICENSE"]
 # One entry per interpreter CI actually sweeps, so the metadata and
 # .github/workflows/test.yml make the same claim. A bare "Python :: 3" tells an
@@ -12,7 +13,6 @@ license-files = ["LICENSE"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
@@ -126,6 +126,8 @@ Changelog = "https://github.com/kubed-io/mcp-kb/blob/main/CHANGELOG.md"
 
 [project.scripts]
 mcp-kb = "kubed.mcp_kb.main:main"
+# The same command under the package's name, which is the one `uvx kubed-mcp-kb` runs.
+kubed-mcp-kb = "kubed.mcp_kb.main:main"
 
 [tool.setuptools_scm]
 
