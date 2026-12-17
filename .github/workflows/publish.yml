@@ -6,17 +6,22 @@ name: 🧬 Publish Version
 #
 #   test    → the full 3.11 → 3.15 matrix. A release is the one moment the
 #             compatibility sweep has to be green, so it gates everything below.
-#   version → roll CHANGELOG [Unreleased], commit + tag on main. The ONLY job
-#             that writes a file or a tag; it emits the tag consumed downstream.
+#   version → roll CHANGELOG [Unreleased], stamp server.json, commit + tag on main.
+#             The ONLY job that writes a file or a tag; it emits the tag consumed
+#             downstream.
 #   image   → check out that tag and push kubed/mcp-kb:<tag>
 #   package → check out that tag and build the sdist + wheel → GHA artifact
+#   pypi    → upload that artifact to PyPI; a prerelease skips it
 #   wiki    → regenerate and publish the wiki from that tag
-#   release → download the package artifact and cut the GitHub Release
+#   release → kubed-io/actions/release: the GitHub Release, with the package
+#             artifact; a dry run only summarizes it
+#   registry → kubed-io/actions/mcp-registry: list the tag's server.json in
+#              the MCP Registry; a dry run validates and logs in
 #
-# `release` runs last and needs no source checkout: it is pure artifact plus
-# secrets. That ordering is the point — the image is on Docker Hub and the
-# distribution is built BEFORE the Release exists, so the Release never links to
-# a tarball or an image tag that was never produced.
+# `release` and `registry` run last, and `release` needs no source checkout: it
+# is pure artifact. That ordering is the point — the image is on Docker Hub and
+# the distribution is built BEFORE the Release exists, so the Release never links
+# to a tarball or an image tag that was never produced.
 #
 # There is nothing left in this repo for `version` to pin — deployment is the
 # installer's manifests, not this repo's. `image.yml` just builds and tags
@@ -27,9 +32,9 @@ name: 🧬 Publish Version
 # push=true to actually cut the release. A failed build after a successful tag
 # strands a tag on a nonexistent image, which is exactly what the dry run buys.
 #
-# Auth for the version job: tokenless WIF → GCP Secret Manager → the kubed.io
-# GitHub App creds. The App token is what lets version-bump commit to protected
-# main and create the tag.
+# PyPI uses trusted publishing, which PyPI binds to THIS file name and the
+# `pypi` environment — so the upload is a job here, never inside a called
+# workflow, and renaming this file breaks publishing until PyPI is updated.
 
 on:
   workflow_dispatch:
@@ -51,7 +56,7 @@ on:
         type: boolean
 
 # Least privilege by default. `version`, `wiki` and `release` opt up in their own
-# blocks; nothing else writes anything or needs a GCP identity.
+# blocks; nothing else writes anything.
 permissions:
   contents: read
 
@@ -63,6 +68,11 @@ jobs:
   test:
     name: Test
     uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+      # `Test results` publishes a check run and a sticky comment.
+      checks: write
+      pull-requests: write
 
   version:
     name: Version
@@ -70,7 +80,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write   # commit the rolled CHANGELOG and push the tag to main
-      id-token: write   # GCP workload-identity federation, for the App token
     # Deliberately NO release-notes output. GitHub refuses to set a job output
     # whose value contains a registered secret, and the notes always contain
     # `kubed-io` — every PR link generated for this repo does — which is a
@@ -94,27 +103,14 @@ jobs:
           exit 1
         fi
 
-    - name: Authenticate to GCP
-      uses: google-github-actions/auth@v3
-      with:
-        workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-        service_account: github@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
-
-    # github-app = kubed.io app creds (JSON: github_app_client_id /
-    # github_app_private_key) pushed by apps/github/providers/gcp.
-    - name: Get secrets
-      id: secrets
-      uses: google-github-actions/get-secretmanager-secrets@v3
-      with:
-        secrets: |-
-          github_app:${{ vars.GCP_PROJECT }}/github-app
-
+    # The kubed.io App's org-level credentials, which a public repository can read; the
+    # App token lets version-bump commit and tag on main.
     - name: Mint kubed.io app token
       id: app-token
       uses: actions/create-github-app-token@v3
       with:
-        client-id: ${{ fromJson(steps.secrets.outputs.github_app).github_app_client_id }}
-        private-key: ${{ fromJson(steps.secrets.outputs.github_app).github_app_private_key }}
+        client-id: ${{ vars.GH_CLIENT_ID }}
+        private-key: ${{ secrets.GH_APP_KEY }}
         # Without a permission-* input the token carries every permission the
         # App is installed with; a commit and a push need contents alone.
         permission-contents: write
@@ -125,11 +121,24 @@ jobs:
         fetch-depth: 0
         token: ${{ steps.app-token.outputs.token }}
 
-    # One call, given the bump keyword. It computes the next version either way
-    # and emits it, so a dry run (push: false) already answers "what would this
-    # be" without a second invocation — and a second one fed its own `tag` back
-    # in as `version` would be asking the action to parse a git tag as a semver,
-    # which is not what that input is for.
+    # version-bump with push false only works the version out and writes nothing, so
+    # server.json can carry it before the release commit is made.
+    - name: Preview the Version
+      id: preview
+      uses: duplocloud/version-bump@main
+      with:
+        version: ${{ inputs.action }}
+        push: false
+        token: ${{ steps.app-token.outputs.token }}
+
+    - name: Stamp server.json
+      uses: kubed-io/actions/mcp-registry/version@main
+      with:
+        version: ${{ steps.preview.outputs.version }}
+
+    # Given the bump keyword again, never the preview's tag: the action's `version`
+    # input takes a keyword or a semver, not a git tag. server.json rides in the
+    # release commit, so the tag's file is the released version.
     - name: Bump Version
       id: bump
       uses: duplocloud/version-bump@main
@@ -137,6 +146,7 @@ jobs:
         version: ${{ inputs.action }}
         push: ${{ inputs.push }}
         token: ${{ steps.app-token.outputs.token }}
+        files: server.json
 
     # A step output is not subject to the job-output secret check, so the notes
     # are readable here even though they cannot be published as a job output.
@@ -171,19 +181,13 @@ jobs:
   image:
     name: Publish Image
     needs: version
-    # A called workflow cannot hold a permission its caller did not grant, and
-    # image.yml's job asks for id-token to reach GCP for the Docker Hub
-    # credentials. Without this block the call inherits the workflow default —
-    # contents: read — and the whole run is rejected before any job starts, with
-    # a startup failure that names publish.yml and not the job. On a direct push
-    # image.yml's own permissions apply, so only this path was ever short.
-    permissions:
-      contents: read
-      id-token: write   # GCP workload-identity federation, for the registry creds
     uses: ./.github/workflows/image.yml
     with:
       tag: ${{ inputs.push && needs.version.outputs.tag || '' }}
       push: ${{ inputs.push }}
+    secrets:
+      DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+      DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
 
   # Build the distribution at the freshly tagged commit, so the artifact the
   # Release carries was built from exactly the released tree. On a dry run there
@@ -201,120 +205,111 @@ jobs:
   # them would only make the release slower. Deliberately NOT in `release`'s
   # needs — a wiki that fails to publish should not hold back an image that is
   # already on Docker Hub.
-  #
-  # It takes no `secrets:` because it needs none: wiki.yml reads GCP_WIF_PROVIDER
-  # and GCP_PROJECT itself, and repository variables reach a called workflow in
-  # the same repository without being passed.
   wiki:
     name: Publish Wiki
     needs: version
     if: inputs.push
     permissions:
       contents: write   # the wiki repo lives under this repository's permissions
-      id-token: write   # GCP workload-identity federation, for the App token
     uses: ./.github/workflows/wiki.yml
     with:
       push: true
       tag: ${{ needs.version.outputs.tag }}
+    secrets:
+      GH_APP_KEY: ${{ secrets.GH_APP_KEY }}
 
-  release:
-    name: Release
+  # A prerelease tag (`-0`) skips PyPI: setuptools_scm reads X.Y.Z-0 as
+  # X.Y.Z.post0, a final release pip would install by default.
+  pypi:
+    name: PyPI
     needs:
     - version
-    - image
     - package
-    if: inputs.push
+    if: inputs.push && !contains(needs.version.outputs.tag, '-')
     runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/kubed-mcp-kb
     permissions:
-      contents: write   # create the GitHub Release on the existing tag
+      contents: read
+      id-token: write   # PyPI trusted publishing
     steps:
 
-    # No checkout: this job is pure artifact plus secrets. What it publishes is
-    # the distribution the package job already built and tested, byte for byte.
     - name: Download Package
       uses: actions/download-artifact@v8
       with:
         name: ${{ needs.package.outputs.package }}
         path: dist
 
-    - name: Download the Release Notes
-      uses: actions/download-artifact@v8
+    - name: Publish to PyPI
+      uses: pypa/gh-action-pypi-publish@release/v1
+
+  # The GitHub Release. kubed-io/actions/release writes the body around the
+  # release-notes artifact and attaches every release-assets-* artifact of the run
+  # (package.yml's release-assets-pypi), so the assets are the exact files
+  # package.yml built and verified. A dry run runs it too: its summary shows the
+  # would-be release, and nothing is released.
+  release:
+    name: Release
+    needs:
+    - version
+    - image
+    - package
+    - pypi
+    # !cancelled() lets a skipped pypi (a dry run or a prerelease) through, which
+    # also drops the implicit success() check, so the image is checked by name.
+    if: ${{ !cancelled() && needs.image.result == 'success' && needs.package.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.pypi.result) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the GitHub Release on the existing tag
+    steps:
+
+    - name: Release
+      uses: kubed-io/actions/release@main
       with:
-        name: release-notes
-        path: notes
+        tag: ${{ needs.version.outputs.tag }}
+        dry_run: ${{ !inputs.push }}
+        badges: |
+          test.yml
+          quality.yml
+        footer: |
+          ## Install
 
-    - name: Show Release Assets
-      run: ls -l dist notes
+          Set `CONFIG_FILE` and `CACHE_DIR` first: [Installing](${{ github.server_url }}/${{ github.repository }}/wiki/Installing).
 
-    # Composed into a file rather than inlined into the action's `body:`, because
-    # the notes cannot travel as a job output — see the `version` job. Everything
-    # around them is static text about where to get what was just published.
-    - name: Compose the Release Body
-      env:
-        SERVER: ${{ github.server_url }}
-        REPO: ${{ github.repository }}
-        RUN_ID: ${{ github.run_id }}
-        TAG: ${{ needs.version.outputs.tag }}
-        WHEEL: ${{ needs.package.outputs.wheel }}
-      run: |
-        {
-          echo "[![Publish](${SERVER}/${REPO}/actions/workflows/publish.yml/badge.svg)](${SERVER}/${REPO}/actions/runs/${RUN_ID})"
-          echo "[![Image Builder](${SERVER}/${REPO}/actions/workflows/image.yml/badge.svg)](${SERVER}/${REPO}/actions/workflows/image.yml)"
-          echo "[![Test](${SERVER}/${REPO}/actions/workflows/test.yml/badge.svg)](${SERVER}/${REPO}/actions/workflows/test.yml)"
-          echo "[![Quality](${SERVER}/${REPO}/actions/workflows/quality.yml/badge.svg)](${SERVER}/${REPO}/actions/workflows/quality.yml)"
-          echo
-          cat notes/release-notes.md
-          echo
-          echo "## Container image"
-          echo
-          echo "The image is what this repo ships, and what a deployment runs:"
-          echo
-          echo '```sh'
-          echo "docker pull kubed/mcp-kb:${TAG}"
-          echo '```'
-          echo
-          echo "## Python package"
-          echo
-          echo "Not on PyPI. The wheel and sdist are attached to this release:"
-          echo
-          echo '```sh'
-          echo "pip install ${SERVER}/${REPO}/releases/download/${TAG}/${WHEEL}"
-          echo '```'
-          echo
-          echo "Or straight from the tag:"
-          echo
-          echo '```sh'
-          echo "pip install git+${SERVER}/${REPO}.git@${TAG}"
-          echo '```'
-          echo
-          echo "The manual is the [wiki](${SERVER}/${REPO}/wiki)."
-        } > body.md
-        cat body.md >> "$GITHUB_STEP_SUMMARY"
+          ```sh
+          pip install kubed-mcp-kb==${{ needs.version.outputs.version }}
+          mcp-kb
+          ```
 
-    - name: Create Release
-      uses: softprops/action-gh-release@v3.0.5
+          ```sh
+          uvx kubed-mcp-kb@${{ needs.version.outputs.version }}
+          ```
+
+          ```sh
+          docker run -i --rm kubed/mcp-kb:${{ needs.version.outputs.tag }} --transport stdio
+          ```
+
+          Listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.kubed/mcp-kb`. The manual is the [wiki](${{ github.server_url }}/${{ github.repository }}/wiki).
+
+  # Last, so a listing never points at a package that is not out yet. A prerelease
+  # skips it inside the action; a dry run validates and logs in, publishing nothing.
+  # Re-run safe: a version the registry already holds is reported and passes.
+  registry:
+    name: MCP Registry
+    needs:
+    - version
+    - image
+    - release
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.image.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+
+    - name: Publish to the MCP Registry
+      uses: kubed-io/actions/mcp-registry@main
       with:
-        name: ${{ needs.version.outputs.tag }}
-        tag_name: ${{ needs.version.outputs.tag }}
-        prerelease: ${{ contains(needs.version.outputs.tag, '-') }}
-        body_path: body.md
-        files: |
-          dist/${{ needs.package.outputs.sdist }}
-          dist/${{ needs.package.outputs.wheel }}
-
-    # The notes are already in the summary, printed by "Compose the Release
-    # Body" — this is the what-shipped-where table that goes above them.
-    - name: Summary
-      env:
-        TAG: ${{ needs.version.outputs.tag }}
-        VERSION: ${{ needs.package.outputs.version }}
-        WHEEL: ${{ needs.package.outputs.wheel }}
-      run: |
-        cat >> "$GITHUB_STEP_SUMMARY" <<EOF
-        ## Publish
-
-        - **Tag**: \`${TAG}\`
-        - **Version**: \`${VERSION}\`
-        - **Image**: \`kubed/mcp-kb:${TAG}\`
-        - **Wheel**: \`${WHEEL}\`
-        EOF
+        tag: ${{ needs.version.outputs.tag }}
+        private_key: ${{ secrets.MCP_REGISTRY_KEY }}
+        dry_run: ${{ !inputs.push }}

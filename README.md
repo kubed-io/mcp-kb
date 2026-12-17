@@ -1,5 +1,7 @@
 # 📚 mcp-kb
 
+<!-- mcp-name: io.kubed/mcp-kb -->
+
 **An MCP knowledge base.** Skills, prompts and agent material collected from git, WebDAV and folders into one catalogue, served as resources — or as tools, for clients without them. 🗂️
 
 [![🧪 Test](https://github.com/kubed-io/mcp-kb/actions/workflows/test.yml/badge.svg)](https://github.com/kubed-io/mcp-kb/actions/workflows/test.yml)
@@ -140,6 +142,20 @@ Investigate the logs of **{{ app }}** over the last {{ since }}.
 Double braces, because prompt bodies here are full of LogQL and JSON. A Claude command's `$ARGUMENTS` and a Copilot file's `${input:name:hint}` become arguments the same way. `${CLAUDE_PLUGIN_ROOT}` is rendered as an address you can read; `${selection}` and friends name things only a client has, so they are served exactly as written, and nothing fetched is ever executed.
 
 📖 [Prompts](https://github.com/kubed-io/mcp-kb/wiki/Prompts)
+
+---
+
+## 📦 Install
+
+Three ways to run it as a stdio MCP server. Outside the image, set `CONFIG_FILE` to your config and `CACHE_DIR` to a folder you can write; the image serves its built-in example.
+
+```bash
+pip install kubed-mcp-kb    # then run: mcp-kb
+uvx kubed-mcp-kb
+docker run -i --rm kubed/mcp-kb --transport stdio
+```
+
+It is `io.kubed/mcp-kb` in the [MCP Registry](https://registry.modelcontextprotocol.io). Client setup is in [Installing](https://github.com/kubed-io/mcp-kb/wiki/Installing#on-your-machine-over-stdio).
 
 ---
 

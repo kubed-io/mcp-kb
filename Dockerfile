@@ -120,6 +120,8 @@ ENV CONFIG_FILE=/etc/mcp-kb/config.yaml \
     PORT=8000
 
 EXPOSE 8000
+# How the MCP Registry proves this image is the server it lists.
+LABEL io.modelcontextprotocol.server.name="io.kubed/mcp-kb"
 # Numeric UID, not the name: with runAsNonRoot set, the kubelet cannot verify a
 # non-numeric USER and refuses to start the container.
 USER 65534
