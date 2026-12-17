@@ -1,5 +1,7 @@
 # 📚 mcp-kb
 
+<!-- mcp-name: io.kubed/mcp-kb -->
+
 **An MCP knowledge base.** Skills, prompts and agent material collected from git, WebDAV and folders into one catalogue, served as resources — or as tools, for clients without them. 🗂️
 
 [![🧪 Test](https://github.com/kubed-io/mcp-kb/actions/workflows/test.yml/badge.svg)](https://github.com/kubed-io/mcp-kb/actions/workflows/test.yml)

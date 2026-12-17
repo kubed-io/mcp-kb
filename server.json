@@ -1,0 +1,51 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.kubed/mcp-kb",
+  "description": "Skills, prompts and agent material from git, WebDAV and folders, served as MCP resources or tools.",
+  "repository": {
+    "url": "https://github.com/kubed-io/mcp-kb",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "kubed-mcp-kb",
+      "version": "0.1.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "CONFIG_FILE",
+          "description": "The YAML config naming the sources, plugins and libraries to serve.",
+          "isRequired": true,
+          "format": "filepath",
+          "placeholder": "/path/to/config.yaml"
+        },
+        {
+          "name": "CACHE_DIR",
+          "description": "A writable folder a fetched source is kept in.",
+          "isRequired": true,
+          "format": "filepath",
+          "placeholder": "/path/to/cache"
+        }
+      ]
+    },
+    {
+      "registryType": "oci",
+      "identifier": "docker.io/kubed/mcp-kb:v0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--transport",
+          "value": "stdio"
+        }
+      ]
+    }
+  ]
+}

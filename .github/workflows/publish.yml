@@ -6,8 +6,9 @@ name: 🧬 Publish Version
 #
 #   test    → the full 3.11 → 3.15 matrix. A release is the one moment the
 #             compatibility sweep has to be green, so it gates everything below.
-#   version → roll CHANGELOG [Unreleased], commit + tag on main. The ONLY job
-#             that writes a file or a tag; it emits the tag consumed downstream.
+#   version → roll CHANGELOG [Unreleased], stamp server.json, commit + tag on main.
+#             The ONLY job that writes a file or a tag; it emits the tag consumed
+#             downstream.
 #   image   → check out that tag and push kubed/mcp-kb:<tag>
 #   package → check out that tag and build the sdist + wheel → GHA artifact
 #   wiki    → regenerate and publish the wiki from that tag
@@ -108,11 +109,24 @@ jobs:
         fetch-depth: 0
         token: ${{ steps.app-token.outputs.token }}
 
-    # One call, given the bump keyword. It computes the next version either way
-    # and emits it, so a dry run (push: false) already answers "what would this
-    # be" without a second invocation — and a second one fed its own `tag` back
-    # in as `version` would be asking the action to parse a git tag as a semver,
-    # which is not what that input is for.
+    # version-bump with push false only works the version out and writes nothing, so
+    # server.json can carry it before the release commit is made.
+    - name: Preview the Version
+      id: preview
+      uses: duplocloud/version-bump@main
+      with:
+        version: ${{ inputs.action }}
+        push: false
+        token: ${{ steps.app-token.outputs.token }}
+
+    - name: Stamp server.json
+      uses: kubed-io/actions/mcp-registry/version@main
+      with:
+        version: ${{ steps.preview.outputs.version }}
+
+    # Given the bump keyword again, never the preview's tag: the action's `version`
+    # input takes a keyword or a semver, not a git tag. server.json rides in the
+    # release commit, so the tag's file is the released version.
     - name: Bump Version
       id: bump
       uses: duplocloud/version-bump@main
@@ -120,6 +134,7 @@ jobs:
         version: ${{ inputs.action }}
         push: ${{ inputs.push }}
         token: ${{ steps.app-token.outputs.token }}
+        files: server.json
 
     # A step output is not subject to the job-output secret check, so the notes
     # are readable here even though they cannot be published as a job output.
