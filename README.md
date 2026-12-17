@@ -9,7 +9,10 @@
 [![📸 Image Builder](https://github.com/kubed-io/mcp-kb/actions/workflows/image.yml/badge.svg)](https://github.com/kubed-io/mcp-kb/actions/workflows/image.yml)
 [![📖 Wiki](https://github.com/kubed-io/mcp-kb/actions/workflows/wiki.yml/badge.svg)](https://github.com/kubed-io/mcp-kb/wiki)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Docker](https://img.shields.io/badge/docker-kubed%2Fmcp--kb-2496ed?logo=docker&logoColor=white)](https://hub.docker.com/r/kubed/mcp-kb)
+[![Release](https://img.shields.io/github/v/release/kubed-io/mcp-kb?logo=github)](https://github.com/kubed-io/mcp-kb/releases)
+[![PyPI](https://img.shields.io/pypi/v/kubed-mcp-kb?logo=pypi&logoColor=white)](https://pypi.org/project/kubed-mcp-kb/)
+[![Docker](https://img.shields.io/docker/v/kubed/mcp-kb?sort=semver&logo=docker&logoColor=white&label=docker)](https://hub.docker.com/r/kubed/mcp-kb)
+[![MCP Registry](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fregistry.modelcontextprotocol.io%2Fv0.1%2Fservers%2Fio.kubed%252Fmcp-kb%2Fversions%2Flatest&query=%24.server.version&label=MCP%20Registry)](https://registry.modelcontextprotocol.io/v0.1/servers/io.kubed%2Fmcp-kb/versions/latest)
 [![FastMCP](https://img.shields.io/badge/FastMCP-4-8a2be2)](https://gofastmcp.com/)
 
 ---
