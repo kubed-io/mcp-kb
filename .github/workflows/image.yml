@@ -62,6 +62,15 @@ on:
         type: boolean
         required: false
         default: false
+    # Named rather than inherited, so publish.yml shows exactly what this file
+    # is handed. Only a push reads them.
+    secrets:
+      DOCKER_USERNAME:
+        description: Docker Hub user for the push
+        required: false
+      DOCKER_PASSWORD:
+        description: Docker Hub token for the push
+        required: false
 
 # Serialize image builds on the same branch: a new run waits for any in-flight
 # one instead of racing it (binfmt/buildx cache reservations collide otherwise).
@@ -75,11 +84,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
     env:
       # true only for a real registry push: merge to main, or a dispatch/publish
-      # with push=true. Gates the GCP auth/creds steps and the environment below,
-      # so PR/dry builds never touch GCP or a protected env.
+      # with push=true. Gates the environment below, so a dry build never enters
+      # a protected env.
       PUSH: ${{ (github.event_name == 'push' || ((github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && inputs.push)) && 'true' || 'false' }}
     environment:
       name: ${{ (github.event_name == 'push' || ((github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && inputs.push)) && 'dockerhub' || '' }}
@@ -95,21 +103,6 @@ jobs:
         # setuptools_scm derives the version from git history, not just HEAD.
         fetch-depth: 0
         persist-credentials: false
-
-    - name: Authenticate to GCP
-      if: env.PUSH == 'true'
-      uses: google-github-actions/auth@v3
-      with:
-        workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-        service_account: github@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
-
-    - name: Get Docker Hub Credentials
-      id: secrets
-      if: env.PUSH == 'true'
-      uses: google-github-actions/get-secretmanager-secrets@v3
-      with:
-        secrets: |-
-          dockerhub:${{ vars.GCP_PROJECT }}/dockerhub
 
     # GIT_TAG is the semantic bake tag: the version on a release (workflow_call),
     # else :latest on a main build.
@@ -130,10 +123,8 @@ jobs:
         # a kubed-mcp release reinstalls the dependency layer
         fresh: kubed-mcp
         push: ${{ env.PUSH }}
-        # Short-circuit before fromJson when not pushing (secrets step skipped →
-        # empty output), so the expression never parses an empty string.
-        username: ${{ env.PUSH == 'true' && fromJson(steps.secrets.outputs.dockerhub).username || '' }}
-        password: ${{ env.PUSH == 'true' && fromJson(steps.secrets.outputs.dockerhub).password || '' }}
+        username: ${{ secrets.DOCKER_USERNAME }}
+        password: ${{ secrets.DOCKER_PASSWORD }}
         repository: kubed/mcp-kb
 
     # The committed .pyroscope.yaml should be what this image implies. A kubed-mcp

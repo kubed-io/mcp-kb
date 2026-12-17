@@ -26,10 +26,6 @@ name: 🧬 Publish Version
 # and builds both the image and the package without pushing anything) then
 # push=true to actually cut the release. A failed build after a successful tag
 # strands a tag on a nonexistent image, which is exactly what the dry run buys.
-#
-# Auth for the version job: tokenless WIF → GCP Secret Manager → the kubed.io
-# GitHub App creds. The App token is what lets version-bump commit to protected
-# main and create the tag.
 
 on:
   workflow_dispatch:
@@ -51,7 +47,7 @@ on:
         type: boolean
 
 # Least privilege by default. `version`, `wiki` and `release` opt up in their own
-# blocks; nothing else writes anything or needs a GCP identity.
+# blocks; nothing else writes anything.
 permissions:
   contents: read
 
@@ -70,7 +66,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write   # commit the rolled CHANGELOG and push the tag to main
-      id-token: write   # GCP workload-identity federation, for the App token
     # Deliberately NO release-notes output. GitHub refuses to set a job output
     # whose value contains a registered secret, and the notes always contain
     # `kubed-io` — every PR link generated for this repo does — which is a
@@ -94,27 +89,14 @@ jobs:
           exit 1
         fi
 
-    - name: Authenticate to GCP
-      uses: google-github-actions/auth@v3
-      with:
-        workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
-        service_account: github@${{ vars.GCP_PROJECT }}.iam.gserviceaccount.com
-
-    # github-app = kubed.io app creds (JSON: github_app_client_id /
-    # github_app_private_key) pushed by apps/github/providers/gcp.
-    - name: Get secrets
-      id: secrets
-      uses: google-github-actions/get-secretmanager-secrets@v3
-      with:
-        secrets: |-
-          github_app:${{ vars.GCP_PROJECT }}/github-app
-
+    # The kubed.io App's org-level credentials, which a public repository can read; the
+    # App token lets version-bump commit and tag on main.
     - name: Mint kubed.io app token
       id: app-token
       uses: actions/create-github-app-token@v3
       with:
-        client-id: ${{ fromJson(steps.secrets.outputs.github_app).github_app_client_id }}
-        private-key: ${{ fromJson(steps.secrets.outputs.github_app).github_app_private_key }}
+        client-id: ${{ vars.GH_CLIENT_ID }}
+        private-key: ${{ secrets.GH_APP_KEY }}
         # Without a permission-* input the token carries every permission the
         # App is installed with; a commit and a push need contents alone.
         permission-contents: write
@@ -171,19 +153,13 @@ jobs:
   image:
     name: Publish Image
     needs: version
-    # A called workflow cannot hold a permission its caller did not grant, and
-    # image.yml's job asks for id-token to reach GCP for the Docker Hub
-    # credentials. Without this block the call inherits the workflow default —
-    # contents: read — and the whole run is rejected before any job starts, with
-    # a startup failure that names publish.yml and not the job. On a direct push
-    # image.yml's own permissions apply, so only this path was ever short.
-    permissions:
-      contents: read
-      id-token: write   # GCP workload-identity federation, for the registry creds
     uses: ./.github/workflows/image.yml
     with:
       tag: ${{ inputs.push && needs.version.outputs.tag || '' }}
       push: ${{ inputs.push }}
+    secrets:
+      DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+      DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
 
   # Build the distribution at the freshly tagged commit, so the artifact the
   # Release carries was built from exactly the released tree. On a dry run there
@@ -201,21 +177,18 @@ jobs:
   # them would only make the release slower. Deliberately NOT in `release`'s
   # needs — a wiki that fails to publish should not hold back an image that is
   # already on Docker Hub.
-  #
-  # It takes no `secrets:` because it needs none: wiki.yml reads GCP_WIF_PROVIDER
-  # and GCP_PROJECT itself, and repository variables reach a called workflow in
-  # the same repository without being passed.
   wiki:
     name: Publish Wiki
     needs: version
     if: inputs.push
     permissions:
       contents: write   # the wiki repo lives under this repository's permissions
-      id-token: write   # GCP workload-identity federation, for the App token
     uses: ./.github/workflows/wiki.yml
     with:
       push: true
       tag: ${{ needs.version.outputs.tag }}
+    secrets:
+      GH_APP_KEY: ${{ secrets.GH_APP_KEY }}
 
   release:
     name: Release

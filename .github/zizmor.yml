@@ -16,9 +16,9 @@ rules:
   #   says nothing, so it gets rubber-stamped, which is the failure hash-pinning
   #   was supposed to prevent.
   # - Every action used here is from a publisher whose tags are protected:
-  #   actions/, github/, pypa/, google-github-actions/, plus the two org accounts
-  #   that own the release path. The tag-mutation attack hash-pinning defends
-  #   against needs the publisher's own account.
+  #   actions/, github/, pypa/, plus the two org accounts that own the release
+  #   path. The tag-mutation attack hash-pinning defends against needs the
+  #   publisher's own account.
   #
   # `ref-pin` requires *a* ref and accepts a branch as one, so it fails only a
   # `uses:` with no ref at all. It does not forbid `@main`.
