@@ -869,17 +869,21 @@ def test_a_github_source_against_the_real_thing(tmp_path):
 
 @pytest.mark.unit
 def test_the_docs_qualify_git_file_as_not_shallow():
-    """README and CHANGELOG once called every git scheme "cloned bare and
-    shallow"; git+file:// is cloned whole, because libgit2's local transport
-    refuses a shallow fetch (see the module docstring above). Each doc's
-    git-schemes line must say so rather than repeat the blanket claim.
+    """git+file:// is cloned whole, because libgit2's local transport refuses a
+    shallow fetch (see the module docstring above). The CHANGELOG and the wiki's
+    Sources page each describe how the git schemes are cloned, and each must say
+    so rather than call every git scheme shallow.
     """
     repo = Path(__file__).parent.parent
-    for name in ("README.md", "CHANGELOG.md"):
-        text = repo.joinpath(name).read_text(encoding="utf-8")
+    docs = [repo / "CHANGELOG.md"]
+    if (repo / "wiki" / "Sources.md").is_file():
+        docs.append(repo / "wiki" / "Sources.md")
+    for path in docs:
+        name = path.name
+        text = path.read_text(encoding="utf-8")
         line = next(
             line
             for line in text.splitlines()
-            if "git+file://" in line and "cloned" in line
+            if "git+file://" in line and "clone" in line
         )
         assert "whole" in line, f"{name}: {line!r} does not qualify git+file://"
