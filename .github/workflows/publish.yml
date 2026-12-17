@@ -272,25 +272,10 @@ jobs:
         badges: |
           test.yml
           quality.yml
-        footer: |
-          ## Install
-
-          Set `CONFIG_FILE` and `CACHE_DIR` first: [Installing](${{ github.server_url }}/${{ github.repository }}/wiki/Installing).
-
-          ```sh
-          pip install kubed-mcp-kb==${{ needs.version.outputs.version }}
-          mcp-kb
-          ```
-
-          ```sh
-          uvx kubed-mcp-kb@${{ needs.version.outputs.version }}
-          ```
-
-          ```sh
-          docker run -i --rm kubed/mcp-kb:${{ needs.version.outputs.tag }} --transport stdio
-          ```
-
-          Listed in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.kubed/mcp-kb`. The manual is the [wiki](${{ github.server_url }}/${{ github.repository }}/wiki).
+        pypi: kubed-mcp-kb
+        image: kubed/mcp-kb
+        mcp_registry: io.kubed/mcp-kb
+        install_note: 'For pip and uvx, set `CONFIG_FILE` and `CACHE_DIR` first: [Installing](https://github.com/kubed-io/mcp-kb/wiki/Installing). The manual is the [wiki](https://github.com/kubed-io/mcp-kb/wiki).'
 
   # Last, so a listing never points at a package that is not out yet. A prerelease
   # skips it inside the action; a dry run validates and logs in, publishing nothing.
