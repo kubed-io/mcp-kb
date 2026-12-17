@@ -181,9 +181,9 @@ shape of the pipeline itself:
   one would run every check twice. `quality.yml` (CodeQL, zizmor) stays on its
   own trigger because code scanning keys an analysis by its workflow file. A
   draft runs none of it.
-- **`test.yml` runs both ends of the range (3.11 and 3.14) on a PR and the full
-  3.11–3.14 matrix on main and on release.** `Test / Test (3.14)` is a required
-  status check. The old end is on the PR because that is where every version break
+- **`test.yml` runs both ends of the range (3.11 and 3.15) on a PR and the full
+  3.11–3.15 matrix on main and on release.** `Test / Test results`, which every leg
+  feeds, is the required status check. The old end is on the PR because that is where every version break
   here has been: a trailing `**` glob, and a `pygit2` floor without the API.
 - **Required checks must never be path-filtered.** A path-filtered required check
   never reports on a PR that misses the filter, and the PR can then never merge.

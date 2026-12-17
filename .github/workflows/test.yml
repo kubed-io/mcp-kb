@@ -6,10 +6,10 @@ name: 🧪 Test
 #
 # The matrix is event-shaped, and that is the whole design of this file:
 #
-#   pull_request     3.11 + 3.14, called by pr.yml — the fast gate a contributor waits on, at
+#   pull_request     3.11 + 3.15, called by pr.yml — the fast gate a contributor waits on, at
 #                    both ends of the range, because every version break this
 #                    project has had lives at the old end
-#   push: main       3.11 → 3.14 — the compatibility sweep, run once the change
+#   push: main       3.11 → 3.15 — the compatibility sweep, run once the change
 #                    has already landed, because that is where a break in an old
 #                    interpreter is cheap to find and nobody is blocked on it
 #   workflow_call    full matrix too (the caller's event is not pull_request) —
@@ -17,7 +17,7 @@ name: 🧪 Test
 #                    never ships an interpreter it has not been tested on
 #
 # pyproject declares requires-python >=3.11. Testing only the newest interpreter
-# would leave three of those four claims unverified, and a release is exactly the
+# would leave four of those five claims unverified, and a release is exactly the
 # moment that matters.
 
 on:
@@ -57,7 +57,7 @@ jobs:
         # floor that resolves to a release without the API the code calls.
         # `Test / Test results` below is the required status check: it collects every
         # leg, so no single leg's name has to report on every pull request.
-        python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11", "3.14"]') || fromJSON('["3.11", "3.12", "3.13", "3.14"]') }}
+        python-version: ${{ github.event_name == 'pull_request' && fromJSON('["3.11", "3.15"]') || fromJSON('["3.11", "3.12", "3.13", "3.14", "3.15"]') }}
     steps:
 
     - name: Checkout
@@ -88,7 +88,7 @@ jobs:
     - name: Test
       run: pytest --junit-xml=dist/test-results.xml
 
-    # One artifact per leg, so a sweep does not have four uploads racing for one name.
+    # One artifact per leg, so a sweep does not have five uploads racing for one name.
     - name: Upload Test Results
       if: always()
       uses: actions/upload-artifact@v7
@@ -122,7 +122,7 @@ jobs:
 
     - name: One Report per Leg
       env:
-        LEGS: ${{ github.event_name == 'pull_request' && 2 || 4 }}
+        LEGS: ${{ github.event_name == 'pull_request' && 2 || 5 }}
       run: |
         found=$(find results -name '*.xml' | wc -l)
         echo "$found reports for $LEGS legs"
