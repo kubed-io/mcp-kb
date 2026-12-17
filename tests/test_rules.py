@@ -183,3 +183,39 @@ async def test_a_plugin_with_only_a_rule_brings_the_agents_extension(tmp_path):
         async with http_client(url + "?resources=off") as client:
             names = {tool.name for tool in await client.list_tools()}
             assert {"list_resources", "read_resource"} <= names
+
+
+@pytest.mark.unit
+async def test_a_rule_is_always_on_or_scoped_by_paths(tmp_path, caplog):
+    """quick-mcp's RUL-4, through kb (SKL-65): the wiki's `paths:` example is a
+    `glob` rule, a rule without frontmatter is `always_on`, and a rule meant for
+    its description or for a hand is not served, reads as absent, and is said
+    in the log, which kb's own filter leaves alone."""
+    caplog.set_level(logging.INFO)
+    kb = KnowledgeBase(
+        market(
+            tmp_path,
+            [{"name": "lib", "source": "./"}],
+            {
+                "rules/yaml.md": '---\npaths: ["**/*.yaml"]\n'
+                "description: How we write Kubernetes manifests\n---\n# Y\n",
+                "rules/house.md": "# House\n\nBody.\n",
+                "rules/manual.md": "---\ntrigger: manual\n---\n# M\n",
+                "rules/picked.md": "---\nalwaysApply: false\n"
+                "description: When it fits.\n---\n# P\n",
+            },
+        ),
+        tmp_path / "cache",
+    )
+    async with Client(server_of(kb)) as client:
+        rules = (await ext_request(client, "rules/list"))["rules"]
+        assert {r["uri"]: r["trigger"] for r in rules} == {
+            "rule://lib/yaml.md": "glob",
+            "rule://lib/house.md": "always_on",
+        }
+        absent = await _outcome(client, "rule://lib/nope.md")
+        for name in ("manual", "picked"):
+            assert await _outcome(client, f"rule://lib/{name}.md") == absent, name
+    said = [r.getMessage() for r in caplog.records]
+    for name in ("manual.md", "picked.md"):
+        assert [m for m in said if name in m and "write it as one" in m], said
