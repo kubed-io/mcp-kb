@@ -275,6 +275,8 @@ jobs:
         footer: |
           ## Install
 
+          Set `CONFIG_FILE` and `CACHE_DIR` first: [Installing](${{ github.server_url }}/${{ github.repository }}/wiki/Installing).
+
           ```sh
           pip install kubed-mcp-kb==${{ needs.version.outputs.version }}
           mcp-kb

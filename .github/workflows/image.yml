@@ -123,8 +123,8 @@ jobs:
         # a kubed-mcp release reinstalls the dependency layer
         fresh: kubed-mcp
         push: ${{ env.PUSH }}
-        username: ${{ secrets.DOCKER_USERNAME }}
-        password: ${{ secrets.DOCKER_PASSWORD }}
+        username: ${{ env.PUSH == 'true' && secrets.DOCKER_USERNAME || '' }}
+        password: ${{ env.PUSH == 'true' && secrets.DOCKER_PASSWORD || '' }}
         repository: kubed/mcp-kb
 
     # The committed .pyroscope.yaml should be what this image implies. A kubed-mcp
