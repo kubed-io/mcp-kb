@@ -216,6 +216,10 @@ async def test_a_rule_is_always_on_or_scoped_by_paths(tmp_path, caplog):
         absent = await _outcome(client, "rule://lib/nope.md")
         for name in ("manual", "picked"):
             assert await _outcome(client, f"rule://lib/{name}.md") == absent, name
-    said = [r.getMessage() for r in caplog.records]
+        refused = await _get(client, "rule://lib/nope.md")
+        assert isinstance(refused, tuple), refused
+        for name in ("manual", "picked"):
+            assert await _get(client, f"rule://lib/{name}.md") == refused, name
+    said = [r.getMessage() for r in caplog.records if r.name == "kubed.mcp.plugins"]
     for name in ("manual.md", "picked.md"):
         assert [m for m in said if name in m and "write it as one" in m], said
