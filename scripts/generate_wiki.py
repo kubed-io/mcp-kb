@@ -614,6 +614,13 @@ description of it behind. What that means operationally is in
 
 {servers}
 
+The examples below read the server's address from `MCP_KB`. Set it first, to wherever
+yours answers:
+
+```bash
+export MCP_KB=http://localhost:8000
+```
+
 {body}
 
 # Schemas

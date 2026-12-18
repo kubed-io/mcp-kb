@@ -1,7 +1,9 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.kubed/mcp-kb",
-  "description": "Skills, prompts and agent material from git, WebDAV and folders, served as MCP resources or tools.",
+  "title": "mcp-kb",
+  "description": "Serve Agent Skills and prompts from git, WebDAV and plugin marketplaces over MCP, scoped per agent.",
+  "websiteUrl": "https://github.com/kubed-io/mcp-kb/wiki",
   "repository": {
     "url": "https://github.com/kubed-io/mcp-kb",
     "source": "github"

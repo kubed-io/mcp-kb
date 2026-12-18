@@ -1,10 +1,23 @@
 [project]
 name = "kubed-mcp-kb"
-description = "An MCP knowledge base: skills, prompts and agent material collected from git, WebDAV and folders into one catalogue, served as resources, or as tools for clients without them."
+description = "Serve Agent Skills and prompts from git, WebDAV and plugin marketplaces over MCP, scoped per agent."
 readme = "README.md"
 dynamic = ["version"]
 requires-python = ">=3.11"
-keywords = ["mcp", "skills", "agent-skills", "fastmcp", "ai"]
+keywords = [
+  "mcp",
+  "mcp-server",
+  "agent-skills",
+  "claude-skills",
+  "skills",
+  "prompts",
+  "knowledge-base",
+  "webdav",
+  "nextcloud",
+  "claude-code",
+  "plugin-marketplace",
+  "fastmcp",
+]
 license = "MIT"
 license-files = ["LICENSE"]
 # One entry per interpreter CI actually sweeps, so the metadata and
@@ -121,6 +134,7 @@ build-backend = "setuptools.build_meta"
 [project.urls]
 Homepage = "https://github.com/kubed-io"
 Repository = "https://github.com/kubed-io/mcp-kb"
+Documentation = "https://github.com/kubed-io/mcp-kb/wiki"
 Issues = "https://github.com/kubed-io/mcp-kb/issues"
 Changelog = "https://github.com/kubed-io/mcp-kb/blob/main/CHANGELOG.md"
 

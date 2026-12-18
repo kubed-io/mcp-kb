@@ -1,152 +1,132 @@
 # Contributing
 
-## Getting set up
+Thanks for looking. This page gets you from a clone to a passing test run, then covers where
+things live, what is generated, and what CI checks on a pull request.
+
+## A passing test run
+
+You need Python 3.11 or newer and git. From an empty folder:
 
 ```bash
-git clone --recurse-submodules git@github.com:kubed-io/mcp-kb.git
+git clone --recurse-submodules https://github.com/kubed-io/mcp-kb.git
+cd mcp-kb
+python -m venv .venv
+. .venv/bin/activate
 pip install -e ".[test]"
 ruff check .
 pytest
 ```
 
-`ruff check .` covers the whole checkout, tests included — the rule set and the
-one documented exception live in `[tool.ruff.lint]` in `pyproject.toml`, so there
-is no second list of paths to keep in sync. The line limit is 88 columns.
+The suite takes about two minutes and needs no network: the tests build a synthetic skills tree in
+[`tests/conftest.py`](tests/conftest.py), and [`tests/webdav_server.py`](tests/webdav_server.py)
+runs a real [WebDAV][] server on loopback. `--recurse-submodules` checks out the wiki at `wiki/`.
+In a clone without it, run `git submodule update --init`; nothing in the build needs the wiki, but
+the wiki tests skip without it.
 
-**Python 3.11 is the floor**, and a pull request is tested on 3.11 and 3.15 —
-both ends of the range, because every version break this project has had lives at
-the old end and would otherwise land on main green. A merge to main and every
-release sweep 3.11 through 3.15. So a 3.12+ construct is a build break on the
-oldest leg rather than a style question: an f-string cannot carry a backslash in
-its expression, and a glob ending in `**` is written `dir/**/*` because a
-trailing `**` matches directories only before 3.13.
+[Ruff][] checks the whole checkout, tests included. Its rules and the one documented exception are
+under `[tool.ruff.lint]` in [`pyproject.toml`](pyproject.toml), and the line limit is 88 columns.
 
-`kubed/` is a **PEP 420 namespace package** and has no `__init__.py`. That is
-what lets `kubed.mcp_kb` and the sibling `kubed.selenium_flow` install side by
-side; `tests/test_packaging.py` fails if one appears.
+## Python versions
 
-The submodule is the GitHub wiki, checked out at `wiki/`. An existing clone picks
-it up with `git submodule update --init`. Nothing in the build needs it, so a
-clone without it works — the wiki tests skip and you have no wiki.
+Python 3.11 is the floor. A pull request is tested on 3.11 and 3.15, and a merge to `main` and
+every release test 3.11 through 3.15. A construct from 3.12 or later breaks the 3.11 leg: an
+f-string can't carry a backslash in its expression, and a glob ending in `**` is written
+`dir/**/*`, because a trailing `**` matches only directories before 3.13.
 
-The tests use a synthetic skills tree from `tests/conftest.py` and never clone an
-upstream repository, so the suite needs no network. `tests/webdav_server.py`
-stands up a real WebDAV server on loopback for the WebDAV backend; that is as far
-out as anything reaches; `tests/live/` reaches a running kb, and skips unless it
-is given `--kb-url`.
+`kubed/` is a [PEP 420][] namespace package with no `__init__.py`, so `kubed.mcp_kb` installs beside
+its siblings, such as `kubed.selenium_flow`. [`tests/test_packaging.py`](tests/test_packaging.py)
+fails if one appears.
 
 ## Where things live
 
 | Path | Holds |
 |---|---|
-| `kubed/mcp_kb/` | `app.py` composes it, `server.py` owns which snapshot is current, `main.py` starts it, `routes.py` is the plain-HTTP surface, `config.py` is the config model and the published schema |
-| `kubed/mcp_kb/plugins/` | what the config declares and a marketplace publishes, resolved: `address.py` is the address grammar, `marketplace.py` reads somebody else's catalogue, `manifest.py` a plugin's own `plugin.json`, `select.py` the category and tag query |
-| `kubed/mcp_kb/catalogue/` | what is served and how it is found: `harvest.py` decides what counts, `skills.py` is the domain, `uris.py` is the `skill://` address space, `prompts/` parses a prompt file in any of three dialects with no FastMCP in it, `placeholders.py` resolves the two `${CLAUDE_*}` this server knows, `index.py` persists it, `snapshot.py` builds one immutable view, `refresh.py` decides when to look again |
-| `kubed/mcp_kb/sources/` | where bytes come from, one fetch at a time: a loader per source in `__init__.py`, over `file.py`, `git.py`, `webdav.py`, the shared `export.py`, and `live.py` because revalidation is a source concern; `ServedTrees` there is the one loader kubed-mcp is handed, the trees kb serves |
-| `kubed/mcp_kb/mcp/` | what an agent sees: `skills.py` hands every plugin to kubed-mcp's plugin layer, which serves the skills and agents, with kb's scope as its view and kb's rewriting as its rewriter; `resources.py` is the rest of the interface, `prompts.py` the `Prompt` kb's command reader hands the layer (the resource tools are kubed-mcp's, `tools.py` only names them), `request.py` and `scope.py` the per-request scope, `pins.py` the refusal of a scope that names nothing, `announce.py` the list-changed notification |
-| `kubed/mcp_kb/spec/` | the OpenAPI document for the HTTP surface |
-| `examples/config.yaml` | the worked config the image ships, and what `tests/test_example_config.py` validates |
-| `wiki/` | the GitHub wiki, as a submodule — depth the README has no room for |
-| `wiki/notes/` | hand-written prose folded into the generated wiki pages |
+| [`kubed/mcp_kb/`](kubed/mcp_kb/) | `app.py` composes the server, `server.py` owns which snapshot is current, `main.py` starts it, `routes.py` is the plain-HTTP surface, `config.py` is the config model and the published schema |
+| [`kubed/mcp_kb/plugins/`](kubed/mcp_kb/plugins/) | what the config declares and a marketplace publishes: `address.py` is the address grammar, `marketplace.py` reads a marketplace's catalogue, `manifest.py` a plugin's own `plugin.json`, `select.py` the category and tag query |
+| [`kubed/mcp_kb/catalogue/`](kubed/mcp_kb/catalogue/) | what is served and how it is found: `harvest.py` decides what counts, `skills.py` is the domain, `uris.py` the `skill://` address space, `prompts/` parses a prompt file in any of three dialects with no [FastMCP][] in it, `placeholders.py` resolves the two `${CLAUDE_*}` placeholders kb knows, `index.py` persists the catalogue, `snapshot.py` builds one immutable view, `refresh.py` decides when to look again |
+| [`kubed/mcp_kb/sources/`](kubed/mcp_kb/sources/) | where bytes come from, one fetch at a time: a loader per source in `__init__.py`, over `file.py`, `git.py`, `webdav.py`, the shared `export.py`, and `live.py` for revalidation; `ServedTrees` there is the one loader kubed-mcp is handed |
+| [`kubed/mcp_kb/mcp/`](kubed/mcp_kb/mcp/) | what an agent sees: `skills.py` hands every plugin to kubed-mcp's plugin layer with kb's scope as its view and kb's rewriting as its rewriter; `resources.py` is the rest of the interface, `prompts.py` the `Prompt` kb's command reader hands the layer, `tools.py` names kubed-mcp's resource tools, `request.py` and `scope.py` read the per-request scope, `pins.py` refuses a scope that names nothing, `announce.py` sends the list-changed notification |
+| [`kubed/mcp_kb/spec/`](kubed/mcp_kb/spec/) | the [OpenAPI][] document for the HTTP surface |
+| [`examples/config.yaml`](examples/config.yaml) | the config the image ships, validated by [`tests/test_example_config.py`](tests/test_example_config.py) |
+| [`docs/superpowers/specs/`](docs/superpowers/specs/) | what the server does, requirement by requirement |
+| `wiki/` | the [GitHub wiki][wiki], as a submodule |
 
-Two rules that the layout is there to protect:
+Two rules the layout protects:
 
-- **Nothing outside `main.py` and `EnvRef.resolve` reads the environment.** A
-  credential is resolved where it is declared, so it never passes through a
-  plain `str` on the way to a client.
-- **Every listing and every read takes a `Scope` and decides about it.** There is
-  no method in the catalogue that can be called without one, which is what keeps
-  a second code path from quietly forgetting.
+- Nothing outside `main.py` and `EnvRef.resolve` reads the environment. A credential is resolved
+  where it is declared, so it never passes through a plain `str` on its way to a client.
+- Every listing and every read takes a `Scope` and decides about it. No method in the catalogue
+  can be called without one, so a second code path can't forget it.
 
-## The wiki is generated
+A behaviour change updates its spec file in the same pull request; [the spec's
+README](docs/superpowers/specs/README.md) has the rules. [`AGENTS.md`](AGENTS.md) carries the
+design rules that are easy to break by accident: why the tools are a mirror and not a second
+vocabulary, why a provider never stores a `Catalogue`, why an export is never rewritten in place.
+Read it before changing any of those.
 
-`scripts/generate_wiki.py` renders three pages in-process from the live objects:
-`Configuration.md` from `config.schema()`, `Tools.md` from a real server's tool
-list, and `Endpoints.md` from `spec.build_spec()`. They cannot describe a server
-that never shipped.
+## Generated files
+
+### Three wiki pages
+
+[`scripts/generate_wiki.py`](scripts/generate_wiki.py) renders
+[Configuration][wiki-configuration] from `config.schema()`, [Tools][wiki-tools] from a real
+server's tool list and [Endpoints][wiki-endpoints] from `spec.build_spec()`, so they describe the
+server as it is built. Never edit one by hand:
 
 ```bash
 python scripts/generate_wiki.py            # write the pages
 python scripts/generate_wiki.py --check    # fail if they are out of date
 ```
 
-`.github/workflows/wiki.yml` regenerates and pushes on every change to `kubed/`,
-`wiki/` or the generator. A pull request generates but never pushes, and
-`workflow_call` leaves the decision to the caller.
+Prose a schema can't carry goes in `wiki/notes/<page>.notes.md`, and the generator includes it
+near the bottom of that page, below the tables. Use it for what a field table can't say: why a
+setting is usually the wrong one, what a failure normally means. The `.notes.md` suffix matters: a
+GitHub wiki addresses a page by its file name in any folder, so `wiki/notes/Tools.md` would answer
+to `/wiki/Tools` in place of the real page. [`tests/test_wiki.py`](tests/test_wiki.py) fails on
+any page shadowed this way. Every other wiki page is written by hand.
 
-Staleness is caught by `tests/test_wiki.py`, not by that workflow: `test.yml`
-checks out the submodule so those tests run, and a pull request that forgot to
-regenerate fails the suite where a contributor is already looking.
+[`tests/test_wiki.py`](tests/test_wiki.py) also fails when a generated page is stale, so a pull
+request that forgot to regenerate fails where you are already looking.
+[`.github/workflows/wiki.yml`](.github/workflows/wiki.yml) regenerates and publishes the wiki on
+a merge to `main`; on a pull request it generates and never pushes.
 
-The other pages — Home, Installing, Deployment, Sources, Plugins, Skills,
-Prompts, Scoping, Operations — are hand-written in full and the generator never
-touches them. Prose a schema cannot carry that belongs to a *generated* page goes in
-`wiki/notes/<page>.notes.md` and is folded in. The suffix is load-bearing: a wiki
-page is addressed by basename regardless of directory, so `wiki/notes/Tools.md`
-and `wiki/Tools.md` would both answer to `/wiki/Tools` and GitHub would serve the
-fragment. `tests/test_wiki.py` fails on any such shadowing.
+### The OpenAPI document
 
-## The spec is generated too
-
-`openapi.yaml` is a **build artifact and is gitignored**. The server builds the
-same document per process at `GET /openapi.yaml`, and the tests and the wiki
-generator build it in-process, so nothing needs the file. Write a copy when you
-want one to read, lint or publish:
+`openapi.yaml` is a build artifact and is gitignored. The server builds the same document per
+process at `GET /openapi.yaml`, and the tests and the wiki generator build it in process. To write
+a copy to read, lint or publish:
 
 ```bash
 python scripts/generate_openapi.py
 ```
 
-Changes go in `kubed/mcp_kb/spec/`, never in the generated file. Response shapes
-are hand-maintained there — the routes return plain dicts, so there is nothing to
-introspect — and `tests/test_openapi.py` is what catches them drifting from what
-`routes.py` actually returns.
+Change it in `kubed/mcp_kb/spec/`. The response shapes there are kept by hand, since the routes
+return plain dicts, and [`tests/test_openapi.py`](tests/test_openapi.py) catches them drifting
+from what `routes.py` returns.
 
-`config.schema.json` is the same kind of thing for the config models, except that
-it *is* committed: regenerate it with `python -m kubed.mcp_kb schema >
-config.schema.json` (`mcp-kb schema` once the console script is installed) and a
-test fails when it and the models disagree.
+### The config schema
+
+[`config.schema.json`](config.schema.json) is committed, for an editor to validate a config
+against. A test fails when it and the models disagree. To regenerate it:
+
+```bash
+python -m kubed.mcp_kb schema > config.schema.json
+```
 
 ## Changing what a client sees
 
-A client caches tool and resource schemas and cannot reliably be told to read
-them again — `notifications/tools/list_changed` exists and caching clients ignore
-it, and a sessionless connection never receives one at all.
-
-So a tool argument never changes shape in one step. Either accept both forms for
-a release and say which one is going, or give the new shape a new name. Adding an
-optional argument is safe; renaming, retyping or removing one is not. The same
-goes for the `skill://` grammar: a URI somebody's agent has written down must go
-on resolving.
-
-## What CI will say about it
-
-A pull request runs these, and they are required to merge. `pr.yml` runs PR Tasks, Test and
-Package in one run, so the `Checks` job after them sees every result; a draft runs none of them:
-
-| Check | What it is |
-|---|---|
-| `PR Tasks` | assigns you, and fails if `CHANGELOG.md` has no new `[Unreleased]` entry — that section becomes the release notes. The `no changelog` label is the escape hatch |
-| `Test / Test results` | `ruff check .` and the full pytest suite on every leg (3.11 and 3.15 on a pull request), gathered into one check |
-| `Package / Package` | builds the sdist + wheel, `twine check --strict`, then installs the wheel clean and imports it |
-| `Checks` | never fails: collects what failed into a `checks-report` artifact, and on an `agent` PR hands the PR to the review agent |
-| `Lint / Dependency Audit` / `Lint / Dockerfile Lint` / `Lint / OpenAPI Spec` | `lint.yml` — `pip-audit`, `hadolint`, and a Redocly lint of the generated spec |
-| `CodeQL` / `Workflow Audit` | `quality.yml`, on its own trigger — code scanning and `zizmor` |
-| Copilot review | reviews against `.github/copilot-instructions.md` |
-
-The image is **not** built on a pull request: a two-architecture build is most of
-a pull request's wait for a signal the merge build gives anyway.
-
-When a quality gate is wrong rather than you, the fix is a rule exclusion **with
-its reason** in `.github/zizmor.yml` or `.hadolint.yaml` — never a bare ignore.
-
-There is no `Makefile`. Everything is `pyproject.toml` plus the scripts in
-`scripts/`.
+A client caches tool and resource schemas and can't be relied on to read them again: caching
+clients ignore `notifications/tools/list_changed`, and a sessionless connection never receives
+it. So a tool argument never changes shape in one step. Accept both forms for a release and say
+which one is going, or give the new shape a new name. Adding an optional argument is safe;
+renaming, retyping or removing one is not. The same goes for the `skill://` grammar: an address
+somebody's agent wrote down must go on resolving.
 
 ## Live checks
 
-The live checks in `tests/live/` need a running kb and are not part of CI: plain
-`pytest` skips every one. Locally, run this block, from the repository root:
+The checks in [`tests/live/`](tests/live/) need a running kb and aren't part of CI: plain `pytest`
+skips them. To run them locally, free ports 8000 and 8090 (a server already on one would answer
+the waits, and the run would test it), then run this block from the repository root:
 
 ```bash
 LIVE=$(mktemp -d)
@@ -160,64 +140,78 @@ pytest -m live --kb-url http://127.0.0.1:8000 --kb-dav-dir="$LIVE/dav"
 kill "$KB" "$DAV"; rm -rf "$LIVE"
 ```
 
-Ports 8000 and 8090 must be free before the block runs: a server already on one
-would answer the waits, and the run would test it instead of the new one.
+`--kb-dav-dir=` takes an `=`: with a space, pytest reads the folder as a test path and never loads
+the option. Without it the re-read checks skip.
 
-`--kb-dav-dir=` is written with `=` because, with a space, pytest takes the
-folder for a test path and never loads the options.
+To run them against a deployment:
 
-Against a deployment:
+- Add the libraries `live`, `live-other`, `clash` and `clash-appended` to its config, with each
+  `file://@ROOT@/tests/fixtures/live...` source rewritten as
+  `<its git source>://kubed-io/mcp-kb//tests/fixtures/live...?ref=<sha>`. Leave out the `dav`
+  source, the `dav-kit` plugin and the `dav` library: a deployment has no share the checks can
+  edit, and `dav` alone fails validation because `dav-kit` is declared in `plugins:`.
+- Push the fixtures first, because a ref names a pushed commit.
+- Run with `--kb-url` set to kb's own URL, never a gateway's: one check reads the `serverInfo` kb
+  itself answers with.
 
-- add the libraries `live`, `live-other`, `clash` and `clash-appended` to the
-  deployment's config, with each `file://@ROOT@/tests/fixtures/live...` source
-  rewritten as `<its git source>://kubed-io/mcp-kb//tests/fixtures/live...?ref=<sha>`;
-  leave out the `dav` source, the `dav-kit` plugin and the `dav` library (a
-  deployment has no share the check can edit, and `dav` alone fails validation
-  because `dav-kit` is declared in `plugins:`), so the two re-read tests skip;
-- push the fixtures first, because a ref names a pushed commit;
-- run with `--kb-url <its URL>`.
+## What CI checks
 
-`--kb-url` must be kb's own URL, not a gateway's, since HTTP-41 checks the
-serverInfo kb itself answers with.
+A pull request runs these, and they are required to merge. [`pr.yml`](.github/workflows/pr.yml)
+runs PR Tasks, Test and Package in one run, so the `Checks` job after them sees every result. A
+draft runs none of them.
 
-The re-read check skips without `--kb-dav-dir`.
+| Check | What it is |
+|---|---|
+| `PR Tasks` | assigns you, and fails if `CHANGELOG.md` has no new `[Unreleased]` entry. The `no changelog` label skips it |
+| `Test / Test results` | `ruff check .` and the full pytest suite on every leg (3.11 and 3.15 on a pull request), gathered into one check |
+| `Package / Package` | builds the sdist and wheel, runs `twine check --strict`, then installs the wheel clean and imports it |
+| `Checks` | never fails: collects what failed into a `checks-report` artifact, and on an `agent` pull request hands it to the review agent |
+| `Lint / Dependency Audit`, `Lint / Dockerfile Lint`, `Lint / OpenAPI Spec` | [`lint.yml`](.github/workflows/lint.yml): [pip-audit][], [hadolint][] and a [Redocly][] lint of the generated spec |
+| `CodeQL`, `Workflow Audit` | [`quality.yml`](.github/workflows/quality.yml), on its own trigger: [CodeQL][] and [zizmor][] |
+| [Copilot][] review | reviews against [`.github/copilot-instructions.md`](.github/copilot-instructions.md) |
+
+The image isn't built on a pull request; the merge build makes it.
+
+When a quality gate is wrong and you aren't, add a rule exclusion with its reason in
+[`.github/zizmor.yml`](.github/zizmor.yml) or `.hadolint.yaml`, never a bare ignore. There is no
+`Makefile`: everything is [`pyproject.toml`](pyproject.toml) plus the scripts in
+[`scripts/`](scripts/).
 
 ## The changelog
 
-`CHANGELOG.md` is not a work log. **It is the release notes**, verbatim:
-`publish.yml` hands the `[Unreleased]` section to `duplocloud/version-bump`,
-which stamps a version heading on it and puts it straight into the GitHub
-Release. Whatever you write is what a stranger reads.
+[`CHANGELOG.md`](CHANGELOG.md) is the release notes, word for word.
+[`publish.yml`](.github/workflows/publish.yml) hands the `[Unreleased]` section to
+[duplocloud/version-bump][version-bump], which stamps a version heading on it and puts it in the
+GitHub Release. Write for a stranger reading that release:
 
-So write for that stranger:
+- One short line per entry, saying what someone can now do. If a line needs a "because", the
+  reason goes in `AGENTS.md` or the pull request.
+- Lead with the capability. Bold the lead on the entries someone would choose the release for, and
+  only those.
+- A version may open with a short preamble framing the release as a whole.
+- Internal work (CI, refactors, dependency bumps, tests, docs) gets one terse line under `Changed`
+  when a user would notice it. Otherwise the pull request takes the `no changelog` label and adds
+  nothing.
+- Use only `Added`, `Changed`, `Fixed` and `Removed`, in that order. Only a **BREAKING:** entry may
+  run long.
+- Edit only `[Unreleased]`. Every section below it shipped and stays as it is.
+- Never add a version heading or bump a version: versions come from git tags through
+  [setuptools-scm][], and the release flow owns them.
 
-- **One short line per entry**, saying what someone can now do. Not a paragraph,
-  not the reasoning, not what it replaced. If a line needs a "because", the
-  because belongs in `AGENTS.md` or the pull request.
-- **Lead with the capability and stop when the sentence is answered.** Bold the
-  lead on entries someone would choose the release for; the bold is weighting, so
-  a list where everything is bold has stopped weighting anything.
-- **A version may open with a short preamble** framing the release as a whole.
-  That is prose and the rule above does not reach it.
-- **Internal work usually earns no line at all** — CI, refactors, dependency
-  bumps, tests, docs. When it genuinely changes something a user would notice it
-  gets one terse line under `Changed`; when it does not, the pull request takes
-  the **`no changelog`** label and writes nothing. An entry nobody outside this
-  repo can act on dilutes the ones that matter.
-- **Only `Added` / `Changed` / `Fixed` / `Removed`**, in that order, and only the
-  ones you actually have. Only a **BREAKING:** entry may run long.
-
-Two rules about *where* you write:
-
-- **Only ever edit `[Unreleased]`.** Every section below it carries a version
-  number and is immutable — those notes shipped, and rewording them rewrites
-  history somebody has already read.
-- **Never add a version heading or bump a version.** Versions come from git tags
-  via `setuptools_scm`, and the release flow owns them.
-
-## Before you push
-
-`AGENTS.md` carries the design rules that are easy to break by accident — why the
-tools are a mirror and not a second vocabulary, why a provider must never store a
-`Catalogue`, why an export is never rewritten in place. Read it before changing
-any of those.
+[CodeQL]: https://codeql.github.com/
+[Copilot]: https://github.com/features/copilot
+[FastMCP]: https://gofastmcp.com/
+[hadolint]: https://github.com/hadolint/hadolint
+[OpenAPI]: https://www.openapis.org/
+[PEP 420]: https://peps.python.org/pep-0420/
+[pip-audit]: https://github.com/pypa/pip-audit
+[Redocly]: https://redocly.com/docs/cli
+[Ruff]: https://docs.astral.sh/ruff/
+[setuptools-scm]: https://setuptools-scm.readthedocs.io/
+[version-bump]: https://github.com/duplocloud/version-bump
+[WebDAV]: https://datatracker.ietf.org/doc/html/rfc4918
+[wiki]: https://github.com/kubed-io/mcp-kb/wiki
+[wiki-configuration]: https://github.com/kubed-io/mcp-kb/wiki/Configuration
+[wiki-endpoints]: https://github.com/kubed-io/mcp-kb/wiki/Endpoints
+[wiki-tools]: https://github.com/kubed-io/mcp-kb/wiki/Tools
+[zizmor]: https://docs.zizmor.sh/
