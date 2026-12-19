@@ -194,18 +194,28 @@ def fingerprint_webdav(fetch: Fetch, cache: Path, root: Path) -> dict:
     }
 
 
-def download(fetch: Fetch, root: Path, rel: str, fs: WebdavFileSystem) -> None:
+def download(
+    fetch: Fetch,
+    root: Path,
+    rel: str,
+    fs: WebdavFileSystem,
+    *,
+    to: str | None = None,
+) -> None:
     """Download one file over its local copy, atomically.
 
-    A skill's ``SKILL.md`` is corrected before it replaces the local copy, and
-    the export's record of corrections follows it (SRC-56).
+    ``rel`` is the upstream path fetched; ``to`` is where the export holds it,
+    ``rel`` unless SKL-68 renamed a folder above it. A skill's ``SKILL.md`` is
+    corrected before it replaces the local copy, and the export's record of
+    corrections follows it (SRC-56). Nothing here renames a folder.
 
     Raises ``SourceError`` (``AccessRefused`` for a 401 or a 403) and refuses a
     ``rel`` that leaves ``root``.
     """
-    target = _inside(fetch, root, rel)
+    to = rel if to is None else to
+    target = _inside(fetch, root, to)
     target.parent.mkdir(parents=True, exist_ok=True)
-    path = PurePosixPath(rel)
+    path = PurePosixPath(to)
     # Asked of the export, not of the staged file: whether a SKILL.md is a
     # skill's to correct depends on the folders above it (SKL-66).
     skill = conform.applies(root, path)

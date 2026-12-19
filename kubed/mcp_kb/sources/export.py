@@ -177,18 +177,22 @@ def record_correction(root: Path, folder: str, row: Correction | None) -> None:
 
     What a live download calls once it has replaced a ``SKILL.md`` (SRC-56):
     the record says what the tree being served holds, so a fix upstream takes
-    its row with it, except a renamed folder's two paths, which stay. A record
-    left empty is deleted. A record that does not read is refused and left as
-    it is. No lock: only the single-flight revalidation pass downloads into an
-    export.
+    its row with it, except a renamed folder's two paths and a collision's
+    reason, which stay. A record left empty is deleted. A record that does not
+    read is refused and left as it is. No lock: only the single-flight
+    revalidation pass downloads into an export.
     """
     record = read_record(root)
     if record is None:
         raise SourceError(UNREADABLE_RECORD)
     entry = record.get(folder)
-    moved = entry.get("folder") if isinstance(entry, dict) else None
-    if moved is not None:
-        record[folder] = {"folder": moved, **(row or {})}
+    kept = (
+        {k: entry[k] for k in ("folder", "skipped") if k in entry}
+        if isinstance(entry, dict)
+        else {}
+    )
+    if kept:
+        record[folder] = {**kept, **(row or {})}
     elif row is None:
         record.pop(folder, None)
     else:

@@ -166,6 +166,14 @@ def test_the_live_writer_keeps_a_renamed_folder_and_refuses_a_corrupt_record(tmp
         "s/a-b": {"folder": moved, "name": {"from": "Edited", "to": "a-b"}}
     }
 
+    write_record(root, {"s/c-d": {"skipped": "a collision"}})
+    record_correction(root, "s/c-d", None)
+    assert read_record(root) == {"s/c-d": {"skipped": "a collision"}}
+    record_correction(root, "s/c-d", {"name": {"from": "C D", "to": "c-d"}})
+    assert read_record(root) == {
+        "s/c-d": {"skipped": "a collision", "name": {"from": "C D", "to": "c-d"}}
+    }
+
     (root / CORRECTIONS_FILE).write_text("[]")
     with pytest.raises(SourceError, match="does not read"):
         record_correction(root, "s/a-b", None)
