@@ -388,10 +388,15 @@ else.
 **SRC-41.** A fetch built at boot whose server refuses its credentials exits the process with code
 3 and the error on stderr. A fetch kept from the index is not built and cannot.
 
+**SRC-55.** When a declared source's backend is `git` or `webdav` and the cache directory cannot be
+created or written, `mcp-kb serve` exits with code 2 before fetching anything, the folder, the
+reason and `CACHE_DIR` on stderr. A config with no git or webdav source does not check it, and
+SRC-30's warning covers an index that cannot be written later.
+
 | Exit code | Cause |
 |---|---|
 | 0 | `mcp-kb schema`, or a normal stop |
-| 2 | the config is unreadable, not YAML or invalid; or a bad command-line argument, or `CONFIG` is set |
+| 2 | the config is unreadable, not YAML or invalid; or a bad command-line argument, or `CONFIG` is set; or the cache folder of a git or WebDAV source cannot be written ([SRC-55](#startup)) |
 | 3 | a fetch built at boot had its credentials refused |
 
 ## Refresh

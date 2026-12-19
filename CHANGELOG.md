@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The OpenAPI document lists only `http://localhost:8000` as its server.
+- The server refuses to start, naming the folder, when a git or WebDAV source's cache folder can't be written.
 
 ## [0.1.2] - 2026-12-19
 
