@@ -163,6 +163,14 @@ NATIVE_HTTP = re.compile(r"mcp-kb(?:\.exe)?\s.*--host\b")
 
 
 @needs_wiki
+def test_no_generated_page_names_a_cluster_address():
+    """The generator's own examples name no deployment's address (HTTP-50);
+    `test_the_generated_pages_are_current` holds these files to its output."""
+    for name in ("Configuration.md", "Tools.md", "Endpoints.md"):
+        assert "cluster.local" not in (WIKI / name).read_text(), name
+
+
+@needs_wiki
 def test_a_native_http_command_names_its_transport():
     """Outside the image mcp-kb serves stdio (HTTP-6), so a documented native run
     that binds a host and expects /health must ask for http itself."""

@@ -141,6 +141,9 @@ describes them.
 
 **HTTP-21.** The document declares `security: []`.
 
+**HTTP-50.** The document's one server is `http://localhost:8000`, the Quick start's address. It
+names no deployment's address.
+
 **HTTP-22.** `openapi.yaml` in the repository is a generated copy for linting and is not committed.
 
 ## No authentication

@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The OpenAPI document lists only `http://localhost:8000` as its server.
+
 ## [0.1.2] - 2026-12-19
 
 ### Changed
