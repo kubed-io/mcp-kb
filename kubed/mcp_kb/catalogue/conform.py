@@ -121,11 +121,13 @@ def _frontmatter(raw: bytes) -> tuple[str, dict[str, Any]] | None:
     lines = head.split("\n")
     if lines[-1] == "":
         lines.pop()
+    # Nesting deep enough to load on one interpreter overflows the load on
+    # another, or the walk after it: both are under the one ``RecursionError``.
     try:
         meta = yaml.safe_load("\n".join(lines[1:-1]))
+        if not isinstance(meta, dict) or not _str_keys(meta):
+            return None
     except (yaml.YAMLError, ValueError, RecursionError):
-        return None
-    if not isinstance(meta, dict) or not _str_keys(meta):
         return None
     return head, meta
 
