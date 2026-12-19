@@ -414,12 +414,13 @@ def build_spec() -> dict:
             "description": description,
             "license": {"name": "MIT", "identifier": "MIT"},
         },
+        # One server, never none: redocly's recommended rules flag an empty
+        # list. Never a deployment's address either (HTTP-50).
         "servers": [
             {
-                "url": "http://mcp-kb.flow.svc.cluster.local:8000",
-                "description": "In-cluster Service.",
+                "url": "http://localhost:8000",
+                "description": "A local install: the Quick start's address.",
             },
-            {"url": "http://localhost:8000", "description": "docker compose."},
         ],
         "tags": [{"name": "ops", "description": "Operational endpoints."}],
         # Explicit, not merely absent: this server has no auth at all, and a

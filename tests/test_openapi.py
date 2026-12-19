@@ -214,9 +214,9 @@ def test_info_is_drawn_from_pyproject():
     assert spec["info"]["title"] == "mcp-kb"
 
 
-def test_servers_are_the_in_cluster_service_and_localhost():
-    urls = {s["url"] for s in build_spec()["servers"]}
-    assert urls == {"http://mcp-kb.flow.svc.cluster.local:8000", "http://localhost:8000"}
+def test_the_only_server_is_localhost():
+    """HTTP-50: the document names no deployment's address."""
+    assert [s["url"] for s in build_spec()["servers"]] == ["http://localhost:8000"]
 
 
 def test_operations_are_tagged_and_carry_a_summary():
