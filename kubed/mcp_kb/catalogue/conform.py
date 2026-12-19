@@ -6,17 +6,19 @@ correction therefore has to be made in the copy kb exports, not on the way out.
 Only kb serves skills somebody else wrote, which is why quick-mcp and FastMCP
 stay strict and the correction lives here.
 
-Two things are corrected. A ``name`` that breaks the Agent Skills naming rule is
-served under its folder's name, when the folder keeps the rule (``name_for``),
-and a YAML date or timestamp, which FastMCP cannot serialise, becomes its ISO
-string. Everything else is left exactly as upstream has it: a file with nothing
-to correct is never re-encoded, and a corrected one keeps the bytes after its
-closing delimiter line, CRLF included. Only the frontmatter block is written
-again, as plain YAML.
+Three things are corrected. A ``name`` that is a string and differs from its
+folder's is served under the folder's name, when the folder keeps the Agent
+Skills naming rule (``name_for``). A folder that breaks the rule is renamed in
+the export, to a name derived from the skill's ``name`` or else from the folder,
+and its files move with it (``served_folder``, ``tree``). A YAML date or
+timestamp, which FastMCP cannot serialise, becomes its ISO string. Everything
+else is left exactly as upstream has it: a file with nothing to correct is never
+re-encoded, and a corrected one keeps the bytes after its closing delimiter
+line, CRLF included. Only the frontmatter block is written again, as plain YAML.
 
-``name_for`` is the one function the next step extends (#167: folders that
-break the rule, and names derived from the folder), and that change bumps
-``REVISION``, so an export made under the old rule is rebuilt.
+A folder moves only when the ``SKILL.md`` it then serves names it. A change to
+what is corrected or renamed bumps ``REVISION``, so an export made under the old
+rule is rebuilt.
 
 Pure: nothing here imports FastMCP, ``sources/`` or ``mcp/``, so the export step
 can call it without pulling in the server.
@@ -36,12 +38,17 @@ from .names import split_frontmatter
 
 # Bumped whenever the rule changes, so an export made under an older one is
 # rebuilt rather than served as it stands.
-REVISION = 1
+REVISION = 2
 
 # The Agent Skills naming rule: lowercase letters, digits and single hyphens,
 # neither first nor last. It is also what keeps a name one URI segment.
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 NAME_MAX = 64
+
+# The sibling a case-only rename passes through, so it holds on a filesystem that
+# folds case. It is ``sources.export.RESERVED``, written out because this module
+# imports nothing from ``sources/``.
+RENAMING = ".mcp-kb-rename-"
 
 
 def naming_problem(name: str) -> str | None:
@@ -54,22 +61,29 @@ def naming_problem(name: str) -> str | None:
     )
 
 
-# One corrected file: ``{"name": {"from", "to"}}`` and/or
-# ``{"values": [{"key", "from", "to"}, ...]}``, the name first when both.
+# One corrected file: ``{"folder": {"from", "to"}}``, ``{"name": {"from", "to"}}``
+# and/or ``{"values": [{"key", "from", "to"}, ...]}``, in that order; or exactly
+# ``{"skipped": reason}`` for a folder that could not be renamed.
 Correction = dict[str, Any]
 
 
 def name_for(name: object, folder: str) -> str | None:
     """The name a skill is served under, or None when its own stands.
 
-    Only a string that breaks the naming rule is replaced, and only by a folder
-    that keeps it. An absent name falls back to the folder anyway, a name that
-    keeps the rule is the author's even when it differs from the folder, and a
-    folder that breaks the rule is not this function's to fix.
+    A string that differs from the folder becomes the folder, whether it keeps
+    the rule or not, and only when the folder keeps it. An absent name is
+    SKL-5's, a name that is not a string is left, and a folder that breaks the
+    rule is ``served_folder``'s to fix, never this function's.
     """
-    if not isinstance(name, str) or naming_problem(name) is None:
+    if not isinstance(name, str) or name == folder:
         return None
     return folder if naming_problem(folder) is None else None
+
+
+def _derive(text: str) -> str:
+    """``text`` as a name that keeps the rule, or "" when nothing is left of it."""
+    lowered = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return lowered[:NAME_MAX].rstrip("-")
 
 
 def _str_keys(node: object) -> bool:
@@ -95,39 +109,50 @@ def _dates(node: object, path: str, found: list[dict[str, str]]) -> object:
     return node
 
 
+def _frontmatter(raw: bytes) -> tuple[str, dict[str, Any]] | None:
+    """``(head, mapping)`` of the frontmatter kb reads, or None for a file it cannot."""
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    head, _ = split_frontmatter(text)
+    if not head:
+        return None
+    lines = head.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    try:
+        meta = yaml.safe_load("\n".join(lines[1:-1]))
+    except (yaml.YAMLError, ValueError, RecursionError):
+        return None
+    if not isinstance(meta, dict) or not _str_keys(meta):
+        return None
+    return head, meta
+
+
 def correct(raw: bytes, folder: str) -> tuple[bytes, Correction | None]:
     """``(bytes, row)`` for one ``SKILL.md`` in ``folder``, or ``(raw, None)``.
 
     A file that cannot be read as the frontmatter kb reads is left alone,
     whatever is wrong with it: it is skipped later for its own reason.
     """
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError:
+    read = _frontmatter(raw)
+    if read is None:
         return raw, None
-    head, _ = split_frontmatter(text)
-    if not head:
-        return raw, None
-    lines = head.split("\n")
-    if lines[-1] == "":
-        lines.pop()
-    # ``ValueError`` is a date that does not exist (``2026-02-30``), and
-    # ``RecursionError`` nesting that loads but overflows the walk or the dump:
-    # either leaves this one file as it is, never the rest of its export.
+    # A date that does not exist (``2026-02-30``) fails the load, and
+    # ``_frontmatter`` answers None for it. ``RecursionError`` is nesting that
+    # loads but overflows the walk or the dump here; the others are kept for
+    # safety. Any of them leaves this one file as it is, never the rest of its export.
     try:
-        return _corrected(raw, head, "\n".join(lines[1:-1]), folder)
+        return _corrected(raw, *read, folder)
     except (yaml.YAMLError, ValueError, RecursionError):
         return raw, None
 
 
 def _corrected(
-    raw: bytes, head: str, block: str, folder: str
+    raw: bytes, head: str, meta: dict[str, Any], folder: str
 ) -> tuple[bytes, Correction | None]:
-    """``correct`` past the decode: ``block`` is the frontmatter, delimiters off."""
-    meta = yaml.safe_load(block)
-    if not isinstance(meta, dict) or not _str_keys(meta):
-        return raw, None
-
+    """``correct`` past the read: ``meta`` is the frontmatter, ``head`` its text."""
     found: list[dict[str, str]] = []
     meta = _dates(meta, "", found)
     row: Correction = {}
@@ -143,6 +168,32 @@ def _corrected(
         meta, sort_keys=False, allow_unicode=True, width=float("inf")
     )
     return f"---\n{dumped}---\n".encode() + raw[len(head.encode()) :], row
+
+
+def served_folder(raw: bytes, folder: str) -> str | None:
+    """The folder name a skill is served from, or None to leave it where it is.
+
+    ``folder`` itself when it keeps the rule. Otherwise the name derived from
+    the frontmatter ``name``, or from ``folder`` when there is none, provided
+    the ``SKILL.md`` then served names it: a folder moves only when its file
+    will say so.
+    """
+    if naming_problem(folder) is None:
+        return folder
+    read = _frontmatter(raw)
+    if read is None:
+        return None
+    meta = read[1]
+    if "name" in meta and not isinstance(meta["name"], str):
+        return None
+    derived = _derive(meta.get("name", folder))
+    if not derived:
+        return None
+    out, _ = correct(raw, derived)
+    after = _frontmatter(out)
+    if after is None or after[1].get("name", derived) != derived:
+        return None
+    return derived
 
 
 def applies(root: Path, rel: PurePosixPath) -> bool:
@@ -172,20 +223,60 @@ def applies(root: Path, rel: PurePosixPath) -> bool:
 def tree(root: Path) -> dict[str, Correction]:
     """Correct every skill below ``root`` in place; its rows, by folder path.
 
-    A file is written only when it changed. ``{}`` when ``root`` is no directory.
+    A skill whose folder breaks the naming rule is renamed first (``served_folder``),
+    its row keyed by the new path; one that cannot be is a ``skipped`` row keyed by
+    its own. A file is written only when it changed. ``{}`` when ``root`` is no
+    directory.
     """
     rows: dict[str, Correction] = {}
     if not root.is_dir():
         return rows
+    skills = []
     for path in sorted(root.rglob(harvest.MAIN_FILE)):
         rel = PurePosixPath(path.relative_to(root).as_posix())
-        if not applies(root, rel):
+        if applies(root, rel):
+            skills.append((rel, path.read_bytes()))
+    taken: dict[PurePosixPath, set[str]] = {}
+    claimed: dict[tuple[PurePosixPath, str], str] = {}
+    for count, (rel, raw) in enumerate(skills):
+        folder = rel.parent
+        served = served_folder(raw, folder.name)
+        if served is None or served == folder.name:
+            path = root / rel
+            out, row = correct(raw, folder.name)
+            if row is not None:
+                if out != raw:
+                    path.write_bytes(out)
+                rows[folder.as_posix()] = row
             continue
-        raw = path.read_bytes()
-        out, row = correct(raw, rel.parent.name)
-        if row is None:
+        parent = folder.parent
+        if parent not in taken:
+            taken[parent] = {p.name for p in (root / parent).iterdir()}
+        if served in taken[parent]:
+            reason = "which is already there"
+        elif (parent, served) in claimed:
+            reason = f"which folder '{claimed[parent, served]}' corrects to"
+        else:
+            reason = None
+        if reason is not None:
+            rows[folder.as_posix()] = {
+                "skipped": f"folder '{folder.name}' corrects to '{served}', {reason}"
+            }
             continue
+        claimed[parent, served] = folder.name
+        source, target = root / folder, root / parent / served
+        if served == folder.name.lower():
+            hop = root / parent / f"{RENAMING}{count}"
+            source.rename(hop)
+            source = hop
+        source.rename(target)
+        path = target / harvest.MAIN_FILE
+        out, row = correct(raw, served)
         if out != raw:
             path.write_bytes(out)
-        rows[rel.parent.as_posix()] = row
+        moved = (parent / served).as_posix()
+        rows[moved] = {
+            "folder": {"from": folder.as_posix(), "to": moved},
+            **(row or {}),
+        }
     return rows

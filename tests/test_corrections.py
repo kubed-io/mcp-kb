@@ -30,12 +30,17 @@ SIGNATURE = pygit2.Signature("Test", "test@example.com", 1700000000, 0)
 TITLE = b"---\nname: Cloud Stolen Credential First Use\ndescription: Triage stolen keys.\n---\n\r\n# Triage\r\n"
 VALID = b"---\nname: ok\ndescription: Already valid.\n---\n\nKept exactly.\n"
 NESTED = b"---\nname: Template Example\ndescription: A template.\ncreated: 2026-01-01\n---\n"
+DEEP = b"---\nname: MFA Deepdive\ndescription: Deep.\n---\n\nSee references/notes.md\n"
 TREE = {
     "skills/cloud-stolen-credential-first-use/SKILL.md": TITLE,
     "skills/dated/SKILL.md": b"---\nname: dated\ndescription: Dated.\nverified: 2026-07-26\n---\n\nBody.\n",
     "skills/ok/SKILL.md": VALID,
     "skills/ok/examples/t/SKILL.md": NESTED,
-    "skills/MFA Deepdive/SKILL.md": b"---\nname: MFA Deepdive\ndescription: D.\n---\n",
+    "skills/MFA Deepdive/SKILL.md": DEEP,
+    "skills/MFA Deepdive/references/notes.md": b"notes\n",
+    "skills/O K/SKILL.md": b"---\nname: OK\ndescription: D.\n---\n",
+    "skills/日本語/SKILL.md": "---\nname: 日本語\ndescription: D.\n---\n".encode(),
+    "extra/mfa-deepdive/SKILL.md": b"---\nname: mfa-deepdive\ndescription: Another.\n---\n",
     "skills/nan/SKILL.md": b"---\nname: nan\ndescription: D.\nscore: .nan\n---\n",
     "skills/keyed/SKILL.md": b"---\nname: Keyed Skill\ndescription: D.\n1: one\n---\n",
     "skills/both/SKILL.md": b"---\nname: Both Broken\ndescription: D.\nverified: 2026-07-26\nscore: .nan\n---\n",
@@ -70,7 +75,7 @@ def _kb(repo, tmp_path) -> KnowledgeBase:
     skill, rooted at a folder below the fetch's root.
     """
     plugins = [
-        {"name": "triage", "source": f"lab://{repo.name}"},
+        {"name": "triage", "source": f"lab://{repo.name}", "skills": ["./extra"]},
         {"name": "solo", "source": f"lab://{repo.name}//skills/solo", "skills": ["."]},
         {
             "name": "titled",
@@ -106,16 +111,36 @@ async def test_a_git_skill_is_served_corrected_and_a_valid_one_byte_for_byte(
     assert (tree / "skills/ok/SKILL.md").read_bytes() == VALID
     assert read_served(kb, "skill://triage/ok/SKILL.md") == VALID.decode()
     assert (tree / "skills/ok/examples/t/SKILL.md").read_bytes() == NESTED
-    for folder in ("MFA Deepdive", "nan", "keyed", "both", "solo", "bad-date"):
+    for folder in ("nan", "keyed", "both", "bad-date"):
         assert read_served(kb, f"skill://triage/{folder}/SKILL.md") is None, folder
+    assert read_served(kb, "skill://triage/solo/SKILL.md").startswith("---\nname: solo\n")
+    assert read_served(kb, "skill://solo/solo/SKILL.md").startswith("---\nname: solo\n")
 
     skipped = _skipped(await _health(kb), "triage")
-    assert "breaks the Agent Skills naming rule" in skipped["skills/MFA Deepdive"]
-    assert skipped["skills/solo"] == "name 'solo-skill' differs from its directory 'solo'"
     assert "skills/bad-date" in skipped, "no such date: left as it is, then refused"
     assert read_served(kb, "skill://titled/title-root/SKILL.md").startswith(
         "---\nname: title-root\n"
     )
+
+
+async def test_a_folder_that_breaks_the_rule_is_served_under_the_name_it_derives(
+    repo, tmp_path
+):
+    kb = _kb(repo, tmp_path)
+
+    assert read_served(kb, "skill://triage/mfa-deepdive/SKILL.md") == DEEP.decode().replace(
+        "name: MFA Deepdive", "name: mfa-deepdive"
+    )
+    assert read_served(kb, "skill://triage/mfa-deepdive/references/notes.md") == "notes\n"
+    tree = kb.served_tree(_key(kb))
+    assert not (tree / "skills/MFA Deepdive").exists()
+    assert (tree / "skills/O K/SKILL.md").is_file()
+    assert read_served(kb, "skill://triage/ok/SKILL.md") == VALID.decode()
+
+    skipped = _skipped(await _health(kb), "triage")
+    assert "breaks the Agent Skills naming rule" in skipped["skills/日本語"]
+    assert "skills/O K" in skipped
+    assert skipped["extra/mfa-deepdive"] == "mfa-deepdive is already served by skills/mfa-deepdive"
 
 
 async def test_the_manifest_the_entry_and_the_read_agree_on_a_corrected_skill(
@@ -188,13 +213,20 @@ async def test_health_lists_each_correction_of_a_served_skill(repo, tmp_path):
             "path": "skills/dated",
             "values": [{"key": "verified", "from": "2026-07-26", "to": "2026-07-26"}],
         },
+        {
+            "path": "skills/mfa-deepdive",
+            "name": {"from": "MFA Deepdive", "to": "mfa-deepdive"},
+        },
+        {"path": "skills/solo", "name": {"from": "solo-skill", "to": "solo"}},
         {"path": "skills/title-root", "name": {"from": "Title Root", "to": "title-root"}},
     ]
     assert "skills/both" in _skipped(health, "triage"), "corrected, then refused for .nan"
     assert health["plugins"]["titled"]["corrected"] == [
         {"path": ".", "name": {"from": "Title Root", "to": "title-root"}}
     ]
-    assert "corrected" not in health["plugins"]["solo"]
+    assert health["plugins"]["solo"]["corrected"] == [
+        {"path": ".", "name": {"from": "solo-skill", "to": "solo"}}
+    ]
     validate("Health", health)
 
 
