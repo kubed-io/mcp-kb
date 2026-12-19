@@ -174,7 +174,7 @@ def test_each_status_documents_every_field_report_can_produce():
     assert set(schemas["PluginStatus"]["properties"]) == {
         "status", "fetch", "root", "category", "tags", "keywords", "version",
         "libraries", "skills", "prompts", "files", "agents", "built", "error",
-        "skipped", "notes",
+        "skipped", "notes", "corrected",
     }
     assert set(schemas["LibraryStatus"]["properties"]) == {
         "description", "categories", "plugins", "skills", "prompts", "files",

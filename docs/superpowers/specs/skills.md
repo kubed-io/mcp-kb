@@ -39,7 +39,38 @@ counts as absent.
 digits and single hyphens, no hyphen first or last. It MUST equal its directory's name, unless the
 skill is the plugin root itself. A skill that breaks either, or whose address a skill the plugin
 claimed earlier (SKL-1) already has, is skipped as in PLG-18. Overlapping skills of two plugins in
-one library are a conflict, as in [plugins-and-libraries.md](plugins-and-libraries.md).
+one library are a conflict, as in [plugins-and-libraries.md](plugins-and-libraries.md). A
+`SKILL.md` exported from a git or WebDAV source is first corrected as SKL-66 says.
+
+**SKL-66.** kb corrects the `SKILL.md` it exports from a git or WebDAV source (SRC-56), and
+serves the corrected file:
+- A frontmatter `name` that is a string breaking the naming rule (SKL-6) becomes the name of the
+  folder holding the `SKILL.md`, when that folder's name keeps the rule. A `name` that keeps the
+  rule is never changed, even when it differs from its folder. An absent `name` is SKL-5's, and a
+  folder whose name breaks the rule is not corrected.
+- A YAML date or date-time anywhere in the frontmatter, in a mapping or a list, becomes its
+  ISO 8601 string (`2026-07-26`, `2026-07-26T10:00:00`).
+- Nothing else is corrected. NaN, infinity, `!!binary` and `!!set` values are served as written,
+  and refused as before.
+- A file with nothing to correct is served byte for byte. A corrected file has its frontmatter
+  written again as plain YAML, its keys in their order, and its body byte for byte.
+- Some files are never corrected:
+  - a `SKILL.md` at the root of the fetch's tree;
+  - one under a hidden path (SKL-3);
+  - one below a folder, other than the tree's root, that holds a `SKILL.md` of its own;
+  - one that is not UTF-8;
+  - one whose frontmatter does not parse, is not a mapping, or has a key that is not a string;
+  - one whose frontmatter's `---` delimiter lines end in CRLF;
+  - every file of a `file://` fetch, which is served in place (SRC-20).
+
+**SKL-67.** Each skill SKL-66 corrected that the plugin layer serves is a row under its
+plugin's `corrected` in `/health`. Its `path` is the skill's folder relative to the plugin root,
+`.` for a plugin that is the skill. It has `name: {from, to}` when its name was corrected, and
+`values: [{key, from, to}]` for its converted values, `key` being the dotted path to the value
+(`metadata.verified`, a list item by its index). `corrected` is absent when empty. Rows are read
+when the catalogue is built, so a live correction (SRC-56) shows from the next refresh. Each row
+is logged once, at `INFO`, when it first appears:
+`plugin <id> corrects '<path>': name '<from>' to '<to>', <key> '<from>' to '<to>'`.
 
 ## Addresses
 
@@ -356,6 +387,7 @@ as it is served. From that request on, a skill's files, its `_manifest`, its ext
 the plugin's agents and prompts describe the new bytes. So an edit is served once a revalidation
 has seen it: about 2 seconds and one revalidation behind under steady traffic, and one request
 behind on a quiet server. A request that arrives while a refresh is publishing re-reads nothing.
+A `SKILL.md` a revalidation downloads is corrected first (SRC-56).
 
 **SKL-38.** A fetch revalidated within the last 2 seconds, counted from when that revalidation
 ended, is not revalidated again. One revalidation request times out after 1 second. A

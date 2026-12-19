@@ -48,13 +48,15 @@ from ..plugins.manifest import (
 )
 from ..plugins.select import select
 from ..sources import AccessRefused, SourceError, SourceLoader
+from ..sources.export import corrections
 from ..sources.live import Revalidator, is_live
 from . import harvest
 from .agents import ServedAgent
+from .conform import naming_problem
 from .index import FetchRecord, now
 from .prompts import FilePrompt
 from .rules import ServedRule
-from .skills import LibraryFiles, Skill, SkillIndex, load_skills, naming_problem
+from .skills import LibraryFiles, Skill, SkillIndex, load_skills
 from .uris import RESERVED_NAMES, SCHEME, Catalogue, LibraryText, _count, uri_for
 
 log = logging.getLogger(__name__)
@@ -190,6 +192,12 @@ class Snapshot:
     URI, filled in when the set is published, and ``rule_files`` each harvested
     plugin's rule files by plugin id: what kb found, which a live plugin's watch
     stamps (SKL-65).
+
+    ``corrections`` is each harvested plugin's corrected skills by plugin id,
+    one ``/health`` row each, for every skill kb admitted: the plugin layer's
+    publisher keeps the rows of the skills it serves as the plugin's
+    ``corrected`` (SKL-67). Kept out of ``status`` until then, so a skill
+    corrected and then refused is never listed or logged.
     """
 
     generation: int
@@ -215,6 +223,7 @@ class Snapshot:
     rules: tuple[ServedRule, ...] = ()
     rule_files: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     skill_dirs: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    corrections: Mapping[str, tuple[dict, ...]] = field(default_factory=dict)
 
     def visible_agents(self, scope: Scope = EVERYTHING) -> list[ServedAgent]:
         """The agents served that ``scope`` admits, in name order (AGT-15)."""
@@ -744,6 +753,25 @@ def build_snapshot(
     }
 
     commands = {pid: _commands(harvests[pid]) for pid in admitted}
+    # Each servable tree's record, read once however many plugins share it: a
+    # rebuild reads it again, so a live correction shows from the next one.
+    # Never a file:// tree's: kb corrects none (SKL-66) and serves the folder in
+    # place, so a record there is the operator's file and says nothing of kb.
+    in_place = {p.fetch.key for p in plugins if p.fetch.backend == "file"}
+    records = {
+        key: corrections(Path(record.root))
+        for key, record in fetches.items()
+        if record.status in SERVABLE and record.root and key not in in_place
+    }
+    corrected: dict[str, tuple[dict, ...]] = {}
+    for pid, kept in admitted.items():
+        plugin, root = by_id.get(pid), harvests[pid].root
+        record = None if plugin is None else records.get(plugin.fetch.key)
+        if record and root is not None:
+            fetch_root = Path(fetches[plugin.fetch.key].root)
+            rows = _corrected(kept.skills, root, fetch_root, record)
+            if rows:
+                corrected[pid] = tuple(rows)
     index = SkillIndex(skills)
     return Snapshot(
         generation=generation,
@@ -780,6 +808,7 @@ def build_snapshot(
         agent_files={pid: harvests[pid].agents for pid in admitted},
         rule_files={pid: harvests[pid].rules for pid in admitted},
         skill_dirs={pid: _skill_folders(harvests[pid]) for pid in admitted},
+        corrections=corrected,
     )
 
 
@@ -1001,6 +1030,10 @@ def log_changes(before: dict[str, dict], after: dict[str, dict]) -> None:
         for note in now_.get("notes", ()):
             if note not in noted:
                 log.warning("plugin %s: %s", pid, note)
+        said_before = was.get("corrected", ())
+        for row in now_.get("corrected", ()):
+            if row not in said_before:
+                log.info("plugin %s corrects %r: %s", pid, row["path"], _said(row))
 
     for name, now_ in after.get("libraries", {}).items():
         was = before.get("libraries", {}).get(name, {})
@@ -1038,6 +1071,16 @@ def log_changes(before: dict[str, dict], after: dict[str, dict]) -> None:
                     row["path"],
                     row["reason"],
                 )
+
+
+def _said(row: Mapping) -> str:
+    """One ``corrected`` row as the log says it (SKL-67): the name, then each value."""
+    pieces = []
+    if "name" in row:
+        pieces.append(f"name {row['name']['from']!r} to {row['name']['to']!r}")
+    for value in row.get("values", ()):
+        pieces.append(f"{value['key']} {value['from']!r} to {value['to']!r}")
+    return ", ".join(pieces)
 
 
 @dataclass(frozen=True)
@@ -1160,6 +1203,51 @@ def _relative(path: Path, root: Path) -> str:
         if path.is_relative_to(base):
             return path.relative_to(base).as_posix()
     return path.name
+
+
+def _corrected(
+    skills: Sequence[Skill], root: Path, fetch_root: Path, record: Mapping[str, dict]
+) -> list[dict]:
+    """The ``/health`` rows of ``skills`` the export's ``record`` says were
+    corrected (SKL-67), in ``skills``' order.
+
+    The record is keyed by folder relative to the fetch's root, and a row's
+    ``path`` is relative to the plugin's, ``.`` for a plugin that is the skill.
+    Both spellings of either root may prefix a skill's folder, as ``_relative``
+    allows. The strings are upstream's, so each passes through ``scrub``:
+    ``/health`` is unauthenticated, and a name is no place for a credential to
+    be published from.
+
+    An entry not shaped as kb writes it gives no row rather than an error: the
+    tree is served whatever its record says, so a damaged record costs a row,
+    never the build.
+    """
+    rows = []
+    for skill in skills:
+        found = record.get(_relative(skill.path, fetch_root))
+        if not isinstance(found, dict):
+            continue
+        row: dict = {"path": _relative(skill.path, root)}
+        if (name := _strings(found.get("name"), ("from", "to"))) is not None:
+            row["name"] = name
+        values = found.get("values")
+        values = [
+            value
+            for item in (values if isinstance(values, list) else ())
+            if (value := _strings(item, ("key", "from", "to"))) is not None
+        ]
+        if values:
+            row["values"] = values
+        if len(row) > 1:
+            rows.append(row)
+    return rows
+
+
+def _strings(item: object, keys: tuple[str, ...]) -> dict | None:
+    """``item``'s ``keys``, scrubbed, when it is a dict holding a str at each."""
+    if isinstance(item, dict) and all(isinstance(item.get(k), str) for k in keys):
+        return {k: scrub(item[k]) for k in keys}
+    return None
 
 
 def _within(address: str, root: str) -> bool:

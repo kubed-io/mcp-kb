@@ -41,17 +41,18 @@ import re
 import shutil
 import tempfile
 from collections.abc import Iterator
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from urllib.parse import quote, urlsplit
 
 from webdav4.client import Client, ClientError, HTTPError
 from webdav4.fsspec import WebdavFileSystem
 
+from ..catalogue import conform
 from ..config import ConfigError
 from ..plugins import Fetch
 from .errors import AccessRefused, SourceError
-from .export import RESERVED, WORK_PREFIX, Exports, workspace
+from .export import RESERVED, WORK_PREFIX, Exports, record_correction, workspace
 
 if TYPE_CHECKING:
     from httpx import URL
@@ -169,6 +170,11 @@ def fingerprint_webdav(fetch: Fetch, cache: Path, root: Path) -> dict:
     exported = exports.exported(root)
     if exported is None:
         raise SourceError(f"{fetch.key}: nothing exported under the cache")
+    # An export an older kb wrote, or one made under an older rule, stands at
+    # the same version, so nothing else here would move: a fingerprint that
+    # cannot be taken has moved, and the first pass rebuilds it (SRC-56).
+    if exports.revision(root) != conform.REVISION:
+        raise SourceError(f"{fetch.key}: the export predates this server's corrections")
     etags = remote_etags(fetch, client(fetch))
     return {
         "exported": exported[0],
@@ -180,6 +186,9 @@ def fingerprint_webdav(fetch: Fetch, cache: Path, root: Path) -> dict:
 
 def download(fetch: Fetch, root: Path, rel: str, fs: WebdavFileSystem) -> None:
     """Download one file over its local copy, atomically.
+
+    A skill's ``SKILL.md`` is corrected before it replaces the local copy, and
+    the export's record of corrections follows it (SRC-56).
 
     Raises ``SourceError`` (``AccessRefused`` for a 401 or a 403) and refuses a
     ``rel`` that leaves ``root``.
@@ -193,14 +202,30 @@ def download(fetch: Fetch, root: Path, rel: str, fs: WebdavFileSystem) -> None:
     handle, name = tempfile.mkstemp(dir=workspace(root.parent), prefix=WORK_PREFIX)
     os.close(handle)
     tmp = Path(name)
+    path = PurePosixPath(rel)
+    # Asked of the export, not of the staged file: whether a SKILL.md is a
+    # skill's to correct depends on the folders above it (SKL-66).
+    skill = conform.applies(root, path)
+    row = None
     try:
         with _reporting(fetch, f"fetch of {rel}"):
             fs.get_file(rel, str(tmp))
+        if skill:
+            # Corrected while it is still staged, so no reader ever sees the
+            # name FastMCP would refuse, exactly as an export is (SRC-56).
+            raw = tmp.read_bytes()
+            out, row = conform.correct(raw, path.parent.name)
+            if out != raw:
+                tmp.write_bytes(out)
         # Atomic: a reader that already opened the old file reads the old file
         # to its end, and no reader ever sees a half-written one.
         tmp.replace(target)
     finally:
         tmp.unlink(missing_ok=True)
+    if skill:
+        # After the replace, so the record never names a correction the tree
+        # does not hold yet; a fix upstream drops the folder's row (SRC-56).
+        record_correction(root, path.parent.as_posix(), row)
 
 
 # -- the folder ----------------------------------------------------------------

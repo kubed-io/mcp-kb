@@ -39,6 +39,7 @@ from kubed.mcp_kb.sources.git import (
     resolve,
 )
 from tests.conftest import served
+from tests.test_skipped import _health
 
 SIGNATURE = pygit2.Signature("Test", "test@example.com", 1700000000, 0)
 
@@ -1004,6 +1005,56 @@ def test_a_github_source_against_the_real_thing(tmp_path):
 
     assert older != root
     assert fingerprint_git(old, tmp_path, older)["commit"] == old.ref
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not os.environ.get("MCP_KB_NETWORK"), reason="needs GitHub over the network"
+)
+async def test_the_pinned_third_party_sources_serve_corrected(tmp_path):
+    """Two repositories whose skills kb skipped before SKL-66: Detection-Skills'
+    Title Case names, and secskills' unquoted ``verified:`` dates. Pinned, so
+    the counts move only with the corrector. Read off ``/health``, because a
+    plugin's ``corrected`` is the plugin layer's report of what it serves."""
+    triage = "790ebc6dbb64469d4aac6cbe7199c56e8bf157bf"
+    defense = "ca53957bcd8e3b83b5d4d190bb3ad008a4f15c84"
+    config = Config.model_validate(
+        {
+            "sources": [{"name": "github", "url": "git+https://github.com"}],
+            "plugins": [
+                {
+                    "name": "triage",
+                    "source": "github://CDESpace/Detection-Skills//skills/triage"
+                    f"?ref={triage}",
+                    "skills": ["."],
+                },
+                {
+                    "name": "defense",
+                    "source": "github://trilwu/secskills//secskills-defense/skills"
+                    f"?ref={defense}",
+                    "skills": ["."],
+                },
+            ],
+            "libraries": [
+                {"name": "triage", "plugins": ["triage"]},
+                {"name": "defense", "plugins": ["defense"]},
+            ],
+        }
+    )
+    health = await _health(KnowledgeBase(config, tmp_path / "cache"))
+
+    triaged, defended = health["plugins"]["triage"], health["plugins"]["defense"]
+    # Four Detection-Skills folders stay skipped: their names break the rule,
+    # which the corrector leaves alone (SKL-66).
+    assert health["libraries"]["triage"]["skills"] == 45, triaged.get("skipped")
+    assert health["libraries"]["defense"]["skills"] == 22, defended.get("skipped")
+    assert {
+        "from": "Cloud Stolen Credential First Use",
+        "to": "cloud-stolen-credential-first-use",
+    } in [row.get("name") for row in triaged["corrected"]]
+    assert {"key": "verified", "from": "2026-07-26", "to": "2026-07-26"} in [
+        value for row in defended["corrected"] for value in row.get("values", ())
+    ]
 
 
 @pytest.mark.unit

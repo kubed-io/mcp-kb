@@ -336,6 +336,21 @@ def test_the_fingerprint_moves_when_the_export_loses_a_file(webdav, tmp_path):
     assert fingerprint_webdav(source, tmp_path, root) != before
 
 
+def test_the_fingerprint_of_an_export_from_before_the_corrector_cannot_be_taken(
+    webdav, tmp_path
+):
+    """SRC-56: a stamp of two lines, the version then the count, is what a kb
+    from before the corrector wrote. Nothing else about it has moved, so only
+    a fingerprint that fails gets it rebuilt."""
+    source = _fetch(webdav)
+    root = materialise_webdav(source, tmp_path)
+    version, count = (root / VERSION_FILE).read_text().split()[:2]
+    (root / VERSION_FILE).write_text(f"{version}\n{count}\n")
+
+    with pytest.raises(SourceError, match="the export predates this server's corrections"):
+        fingerprint_webdav(source, tmp_path, root)
+
+
 # -- a live read's half: one file, revalidated ---------------------------------
 
 
@@ -378,6 +393,18 @@ def test_a_remote_file_named_like_kbs_own_stamps_is_neither_listed_nor_exported(
     assert (root / VERSION_FILE).read_text().split()[0] == root.name
     assert not (root / "docs" / ".mcp-kb-other").exists()
     assert fingerprint_webdav(source, tmp_path, root)["exported"] == root.name
+
+
+def test_a_webdav_export_is_corrected_and_recorded(webdav, tmp_path):
+    """SRC-56: a WebDAV export is corrected like a git one, and the record at its
+    root says what was corrected."""
+    webdav.write("skills/a-b/SKILL.md", "---\nname: A B\ndescription: D.\n---\n")
+
+    root = materialise_webdav(_fetch(webdav), tmp_path)
+
+    assert json.loads((root / exports.CORRECTIONS_FILE).read_text()) == {
+        "skills/a-b": {"name": {"from": "A B", "to": "a-b"}}
+    }
 
 
 def test_a_remote_folder_named_like_kbs_own_stamps_is_neither_listed_nor_exported(

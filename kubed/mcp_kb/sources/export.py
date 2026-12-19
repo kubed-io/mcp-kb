@@ -41,13 +41,18 @@ ETags. From there the mechanism is identical, and the four rules it keeps are:
 from __future__ import annotations
 
 import contextlib
+import json
+import os
 import re
 import shutil
+import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from ..catalogue import conform
+from ..catalogue.conform import Correction
 from .errors import SourceError
 
 # A directory under a source's home that is not an export -- one being built,
@@ -60,6 +65,57 @@ DISCARD_PREFIX = ".discard-"
 # it comes from: a name like a stamp would otherwise be revalidated over kb's own,
 # or sit where it is written.
 RESERVED = ".mcp-kb-"
+
+# What the corrector changed in an export, written at its root by ``ensure``
+# when it changed anything (SRC-56). Reserved like every name kb writes, so an
+# upstream file can never pose as it.
+CORRECTIONS_FILE = RESERVED + "corrections.json"
+
+
+def corrections(root: Path) -> dict[str, Correction]:
+    """The record of what was corrected in the export at ``root``.
+
+    ``{}`` when there is none, which is what an export with nothing to correct
+    holds, and when it does not parse: the record describes the tree, and the
+    tree is what is served whatever the record says.
+    """
+    try:
+        record = json.loads((root / CORRECTIONS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return record if isinstance(record, dict) else {}
+
+
+def record_correction(root: Path, folder: str, row: Correction | None) -> None:
+    """Set ``folder``'s row in the export's record, or drop it when ``row`` is None.
+
+    What a live download calls once it has replaced a ``SKILL.md`` (SRC-56):
+    the record says what the tree being served holds, so a fix upstream takes
+    its row with it, and a record left empty is deleted, as ``ensure`` writes
+    none for a tree with nothing corrected. Written through ``.work/`` and a
+    replace, as the download itself is, so a reader never sees half a record.
+    No lock: only the single-flight revalidation pass downloads into an export.
+    """
+    record = corrections(root)
+    if row is None:
+        record.pop(folder, None)
+    else:
+        record[folder] = row
+    target = root / CORRECTIONS_FILE
+    if not record:
+        target.unlink(missing_ok=True)
+        return
+    handle, name = tempfile.mkstemp(dir=workspace(root.parent), prefix=WORK_PREFIX)
+    os.close(handle)
+    tmp = Path(name)
+    try:
+        tmp.write_text(
+            json.dumps(record, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        tmp.replace(target)
+    finally:
+        tmp.unlink(missing_ok=True)
+
 
 # Where a file being written *into* an export is staged. A sibling of the
 # exports rather than a child of one, and named so that neither the version
@@ -133,6 +189,21 @@ class Exports:
         shutil.rmtree(tmp, ignore_errors=True)
         try:
             build(tmp)
+            # Corrected here, in a tree no reader can see yet, so a skill is
+            # never served half corrected, and every backend that copies a
+            # tree is corrected alike (SRC-56). A file:// fetch never comes
+            # through here: it is served in place, and kb writes nothing into
+            # an operator's own tree.
+            record = conform.tree(tmp)
+            # Before the stamp, so the count includes it: the record is part
+            # of the export like any file the backend wrote, and losing it
+            # makes the tree incomplete. Only when something was corrected, so
+            # a tree with nothing to correct holds upstream's files alone.
+            if record:
+                (tmp / CORRECTIONS_FILE).write_text(
+                    json.dumps(record, indent=1, sort_keys=True) + "\n",
+                    encoding="utf-8",
+                )
         except SourceError:
             shutil.rmtree(tmp, ignore_errors=True)
             raise
@@ -148,9 +219,10 @@ class Exports:
         tmp.mkdir(parents=True, exist_ok=True)
         # The version, not the directory's name: a repair published at
         # <version>.1 still holds <version>, and that is what the next pass
-        # compares against.
+        # compares against. The corrector's revision goes last, so an export
+        # made under another rule is not whole to this server (SRC-56).
         (tmp / self.stamp).write_text(
-            f"{version}\n{self.count(tmp)}\n", encoding="utf-8"
+            f"{version}\n{self.count(tmp)}\n{conform.REVISION}\n", encoding="utf-8"
         )
         # dest was free when it was chosen and nothing else allocates in this
         # home, so the rename creates it rather than replacing anything.
@@ -188,18 +260,43 @@ class Exports:
         return dest
 
     def complete(self, dest: Path, version: str) -> bool:
-        """Whether ``dest`` is an export of ``version`` with all of it present."""
-        return self.exported(dest) == (version, self.count(dest))
+        """Whether ``dest`` is an export of ``version`` with all of it present.
+
+        Corrected by this server's rule, too: an export an older kb wrote, or
+        one made under an older ``conform.REVISION``, holds the version's files
+        but not what this server serves of them, so it is rebuilt beside.
+        """
+        return (
+            self.exported(dest) == (version, self.count(dest))
+            and self.revision(dest) == conform.REVISION
+        )
 
     def exported(self, dest: Path) -> tuple[str, int] | None:
         """The version and file count the export at ``dest`` claims, or None."""
+        lines = self._stamp(dest)
         try:
-            version, _, count = (
-                (dest / self.stamp).read_text(encoding="utf-8").partition("\n")
-            )
-            return version.strip(), int(count)
-        except (OSError, ValueError):
+            return lines[0].strip(), int(lines[1])
+        except (IndexError, ValueError):
             return None
+
+    def revision(self, dest: Path) -> int | None:
+        """The corrector's revision the export at ``dest`` was made under.
+
+        None for a stamp without one, which is what a kb from before the
+        corrector wrote, and for one that does not parse.
+        """
+        lines = self._stamp(dest)
+        try:
+            return int(lines[2])
+        except (IndexError, ValueError):
+            return None
+
+    def _stamp(self, dest: Path) -> list[str]:
+        """The stamp's lines, none when there is no stamp to read."""
+        try:
+            return (dest / self.stamp).read_text(encoding="utf-8").splitlines()
+        except (OSError, ValueError):
+            return []
 
     def count(self, dest: Path) -> int:
         """Regular files in the export at ``dest``, its own stamp apart."""
