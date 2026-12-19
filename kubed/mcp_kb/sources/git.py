@@ -57,7 +57,7 @@ from ..catalogue import conform
 from ..config import ConfigError
 from ..plugins import Fetch
 from .errors import AccessRefused, SourceError
-from .export import RESERVED, Exports
+from .export import RESERVED, UNREADABLE_RECORD, Exports, read_record
 
 # Written at the root of an export: the commit it holds, then how many files it
 # took. Hidden, so harvest.py's dot-file rule keeps it out of every listing by
@@ -97,6 +97,8 @@ def fingerprint_git(fetch: Fetch, cache: Path, root: Path) -> dict:
     # cannot be taken has moved, and the first pass rebuilds it (SRC-56).
     if exports.revision(root) != conform.REVISION:
         raise SourceError(f"{fetch.key}: the export predates this server's corrections")
+    if read_record(root) is None:
+        raise SourceError(f"{fetch.key}: {UNREADABLE_RECORD}")
     return {
         "commit": exported[0],
         "files": exports.count(root),

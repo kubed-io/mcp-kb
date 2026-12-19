@@ -64,7 +64,7 @@ installer's, against whatever image tag it chooses.
 | `kubed/mcp_kb/catalogue/` | what is served, and how it is found, addressed and persisted |
 | ⤷ `harvest.py` | what counts as a skill (`skill_dirs`, the folders Claude Code and kubed-mcp read), a prompt or a library file, a plugin's rule files (`rule_files`), and a plugin's globs for the prompts and library files |
 | ⤷ `skills.py` | the domain — `Skill`, `SkillIndex`, and the scoping rules. Imports no FastMCP |
-| ⤷ `conform.py` | what kb corrects in a third-party `SKILL.md` it exports — `name_for`, `correct`, `tree`, `REVISION` — and the naming rule. Imports no FastMCP |
+| ⤷ `conform.py` | what kb corrects in a third-party `SKILL.md` it exports — `name_for`, `served_folder`, `correct`, `tree`, `REVISION` — and the naming rule. Imports no FastMCP |
 | ⤷ `uris.py` | the `skill://` address space — `Catalogue`, the grammar |
 | ⤷ `agents.py` | `ServedAgent`, what the plugin layer serves of one agent file. Imports no FastMCP |
 | ⤷ `rules.py` | `ServedRule`, what kb records of a rule the plugin layer serves. Imports no FastMCP |
@@ -78,7 +78,7 @@ installer's, against whatever image tag it chooses.
 | ⤷ `refresh.py` | when a fetch is due to be looked at again, bounded to the shortest configured interval, and what a failure does to the last good one |
 | `kubed/mcp_kb/sources/` | where bytes come from, one `Fetch` at a time — a loader per source in `__init__.py`, over `file.py`, `git.py`, `webdav.py`, the shared per-version `export.py`, `errors.py`, and `live.py`, because revalidation is a source concern; and `ServedTrees`, the one loader kubed-mcp is handed, which answers a plugin's address with the tree kb is serving for it and never fetches |
 | `kubed/mcp_kb/mcp/` | what an agent sees |
-| ⤷ `skills.py` | `SkillServing` — the skills, agents, prompts and rules, served by kubed-mcp's plugin layer: `publish` adds every plugin with a skill, an agent, a prompt or a rule file to a plugin set each generation, its `commands` exactly kb's prompt files (`entry_for`), `view` is kb's scope, `rewrite` its one rewriter (a command's body included), `read_command` kb's dialect reader, `agent_meta` adds kb's `_meta` key, the parity guard narrows the catalogue to what is served, and the live re-read; `QuietSelection`, the log filter that drops the layer's own line for each skip kb reports, and for a file kb left out |
+| ⤷ `skills.py` | `SkillServing` — the skills, agents, prompts and rules, served by kubed-mcp's plugin layer: `publish` adds every plugin with a skill, an agent, a prompt or a rule file to a plugin set each generation, its `commands` exactly kb's prompt files (`entry_for`), `view` is kb's scope, `rewrite` its one rewriter (a command's body included), `read_command` kb's dialect reader, `agent_meta` adds kb's `_meta` key, the parity guard narrows the catalogue to what is served, and the live re-read; `QuietSelection`, the log filter that drops the layer's own line for each skip kb reports, for a file kb left out, and its note that an upstream skill path kb translated is no folder |
 | ⤷ `resources.py` | the resources, which are the interface, and the middleware — `NameTheFileToRead`, `LabelKbReads` |
 | ⤷ `tools.py`, `prompts.py` | `prompts.py` `MCPFilePrompt` and `adapt`, the `Prompt` kb's reader hands the plugin layer; `tools.py` names kubed-mcp's resource pair (DLV-6) and the delivery inputs for the wiki, and defines no tool |
 | ⤷ `request.py`, `scope.py` | what the current request says about itself, and the `Scope` it becomes |
@@ -120,7 +120,15 @@ names with a prefix, and these names are the agent's API.
   before the rewriter runs. A change to what is corrected bumps
   `conform.REVISION`, which rebuilds every export at its next pass. A `file://`
   tree is never written, and its `.mcp-kb-corrections.json` is never read: it
-  is an operator's folder, served in place.
+  is an operator's folder, served in place. A folder `conform.tree` renames (SKL-68) is
+  recorded in the export's `.mcp-kb-corrections.json`, and an upstream path
+  reaches the served tree only through `export.served_path`: in `plugin_root`,
+  `with_manifest`'s declared skills and the live pass. `export.folder_map` is
+  the one reader of the record's renames, reached through `SourceLoader.moves` and the live
+  pass; `FileLoader.moves` reads nothing.
+  kubed-mcp reads `plugin.json` itself, so a translated skills path reaches it
+  through the entry (`Plugin.moved_skills`), and `QuietSelection` drops its
+  "is not a folder" note for one.
 - **A new prompt dialect** → one module in `catalogue/prompts/` with a `NAME`, a
   `parse(meta, body) -> Parsed` and a `substitute(body, values)`, registered in
   `DIALECTS`, plus its signal in `detect.py` and its literal in

@@ -95,7 +95,8 @@ def no_ttl(monkeypatch):
     monkeypatch.setattr(live, "TTL_SECONDS", 0.0)
 
 
-def _knowledge_base(webdav, tmp_path, cache="live"):
+def _knowledge_base(webdav, tmp_path, cache="live", extra=None):
+    """``extra`` is one more plugin, and a library of its own to serve it."""
     config = Config.model_validate(
         {
             "sources": [
@@ -112,9 +113,13 @@ def _knowledge_base(webdav, tmp_path, cache="live"):
                     "source": KEY,
                     "prompts": ["prompts/*.md"],
                     "files": ["docs/**/*"],
-                }
+                },
+                *([extra] if extra else []),
             ],
-            "libraries": [{"name": "notes", "plugins": ["notes"]}],
+            "libraries": [
+                {"name": "notes", "plugins": ["notes"]},
+                *([{"name": extra["name"], "plugins": [extra["name"]]}] if extra else []),
+            ],
         }
     )
     return KnowledgeBase(config, tmp_path / "cache")
@@ -158,6 +163,38 @@ def test_a_live_edit_that_breaks_the_name_is_served_corrected(webdav, tmp_path):
     record = knowledge_base.served_tree(KEY) / CORRECTIONS_FILE
     assert json.loads(record.read_text()) == {
         "skills/x": {"name": {"from": "X Edited Upstream", "to": "x"}}
+    }
+
+
+DEEP = "---\nname: MFA Deepdive\ndescription: Deep.\n---\n\nfirst\n"
+RENAMED = "skill://notes/mfa-deepdive/SKILL.md"
+
+
+def test_a_live_edit_in_a_renamed_folder_is_served_where_it_is(webdav, tmp_path):
+    webdav.write("skills/MFA Deepdive/SKILL.md", DEEP)
+    webdav.write("skills/MFA Deepdive/notes.md", "kept\n")
+    deep = {"name": "deep", "source": f"{KEY}//skills/MFA Deepdive", "skills": ["."]}
+    knowledge_base = _knowledge_base(webdav, tmp_path, extra=deep)
+    assert read_served(knowledge_base, RENAMED).startswith("---\nname: mfa-deepdive\n")
+    assert knowledge_base.snapshot.live.wait(5)
+
+    webdav.write(
+        "skills/MFA Deepdive/SKILL.md",
+        DEEP.replace("MFA Deepdive", "MFA Deep Dive").replace("first", "edited upstream, and longer"),
+    )
+    landed(knowledge_base)
+
+    text = read_served(knowledge_base, RENAMED)
+    assert text.startswith("---\nname: mfa-deepdive\n") and "edited upstream, and longer" in text
+    assert "edited upstream, and longer" in read_served(
+        knowledge_base, "skill://deep/mfa-deepdive/SKILL.md"
+    )
+    tree = knowledge_base.served_tree(KEY)
+    assert not (tree / "skills/MFA Deepdive").exists()
+    assert knowledge_base.snapshot.stats(KEY)["fetched"] == 1, "nothing unchanged was fetched"
+    assert json.loads((tree / CORRECTIONS_FILE).read_text())["skills/mfa-deepdive"] == {
+        "folder": {"from": "skills/MFA Deepdive", "to": "skills/mfa-deepdive"},
+        "name": {"from": "MFA Deep Dive", "to": "mfa-deepdive"},
     }
 
 
@@ -1009,11 +1046,11 @@ def test_a_retired_revalidator_stops_between_files_and_ignores_kicks(
     downloads = []
     real = live.download
 
-    def download(fetch, root, rel, fs):
+    def download(fetch, root, rel, fs, to=None):
         downloads.append(rel)
         if len(downloads) == 1:
             revalidator.retire()
-        return real(fetch, root, rel, fs)
+        return real(fetch, root, rel, fs, to=to)
 
     monkeypatch.setattr(live, "download", download)
 
@@ -1062,11 +1099,11 @@ def test_a_pass_that_raises_releases_the_flag(webdav, tmp_path, monkeypatch):
     real = live.download
     failed = []
 
-    def download(*args):
+    def download(*args, **kwargs):
         if not failed:
             failed.append(args[2])
             raise OSError("No space left on device")
-        return real(*args)
+        return real(*args, **kwargs)
 
     monkeypatch.setattr(live, "download", download)
 
@@ -1117,7 +1154,7 @@ def test_a_failed_download_names_its_file_once(webdav, tmp_path, monkeypatch, ca
     kb = _knowledge_base(webdav, tmp_path)
     webdav.skill("x", "edited in nextcloud, and rather longer than before")
 
-    def refused(fetch, root, rel, fs):
+    def refused(fetch, root, rel, fs, to=None):
         raise SourceError(f"{KEY}: fetch of skills/x/SKILL.md failed: HTTP 500")
 
     monkeypatch.setattr(live, "download", refused)
@@ -1136,7 +1173,7 @@ def test_a_full_disk_names_no_cache_path(webdav, tmp_path, monkeypatch, caplog):
     webdav.skill("x", "edited in nextcloud, and rather longer than before")
     staged = str(tmp_path / "cache" / "src" / "notes-kb" / ".work" / "kb-tmp")
 
-    def full(fetch, root, rel, fs):
+    def full(fetch, root, rel, fs, to=None):
         raise OSError(28, "No space left on device", staged)
 
     monkeypatch.setattr(live, "download", full)

@@ -97,6 +97,11 @@ _FROM_TO = {
     "to": _field("string", "What the server serves in its place."),
 }
 
+_FOLDER_FROM_TO = {
+    "from": _field("string", "The folder's name upstream."),
+    "to": _field("string", "The folder's name the server serves."),
+}
+
 CORRECTED = {
     "type": "array",
     "description": (
@@ -117,6 +122,15 @@ CORRECTED = {
                 "The skill directory, relative to the plugin root; `.` for a "
                 "plugin that is the skill.",
             ),
+            "folder": {
+                "type": "object",
+                "description": (
+                    "Present when the skill's folder was renamed: its upstream "
+                    "and its served name."
+                ),
+                "required": ["from", "to"],
+                "properties": _FOLDER_FROM_TO,
+            },
             "name": {
                 "type": "object",
                 "description": "Present when the skill's `name` was corrected.",

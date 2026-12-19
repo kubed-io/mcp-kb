@@ -351,6 +351,16 @@ def test_the_fingerprint_of_an_export_from_before_the_corrector_cannot_be_taken(
         fingerprint_webdav(source, tmp_path, root)
 
 
+def test_a_webdav_export_with_a_corrupt_record_cannot_be_fingerprinted(webdav, tmp_path):
+    webdav.write("skills/a-b/SKILL.md", "---\nname: A B\ndescription: D.\n---\n")
+    source = _fetch(webdav)
+    root = materialise_webdav(source, tmp_path)
+    (root / exports.CORRECTIONS_FILE).write_text("{")
+
+    with pytest.raises(SourceError, match="does not read"):
+        fingerprint_webdav(source, tmp_path, root)
+
+
 # -- a live read's half: one file, revalidated ---------------------------------
 
 
@@ -446,6 +456,28 @@ def test_download_replaces_the_local_copy_rather_than_rewriting_it(webdav, tmp_p
 
     assert "first" in held, "a reader holding the old file must read the old file"
     assert "edited in nextcloud" in _body(root)
+
+
+def test_download_of_a_skill_refuses_an_unreadable_record_before_fetching(webdav, tmp_path):
+    """SRC-56: the file would be replaced and its record not, so nothing is
+    fetched, nothing is replaced and no temp file is left."""
+    rel = "skills/a-b/SKILL.md"
+    webdav.write(rel, "---\nname: A B\ndescription: D.\n---\n")
+    source = _fetch(webdav)
+    root = materialise_webdav(source, tmp_path)
+    (root / exports.CORRECTIONS_FILE).write_text("{")
+    before = (root / rel).read_bytes()
+    webdav.write(rel, "---\nname: C D\ndescription: Longer than before.\n---\n")
+
+    with pytest.raises(SourceError, match="does not read"):
+        download(source, root, rel, client(source))
+    with pytest.raises(SourceError, match="does not read"):
+        download(source, root, rel, client(source), to="skills/renamed/SKILL.md")
+
+    assert not (root / "skills/renamed").exists()
+    assert (root / rel).read_bytes() == before
+    assert (root / exports.CORRECTIONS_FILE).read_text() == "{"
+    assert list(exports.workspace(root.parent).iterdir()) == []
 
 
 def test_download_stages_its_file_outside_the_export(webdav, tmp_path):

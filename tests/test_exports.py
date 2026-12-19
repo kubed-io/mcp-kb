@@ -22,6 +22,7 @@ from pathlib import Path
 import pytest
 
 from kubed.mcp_kb.catalogue.conform import REVISION
+from kubed.mcp_kb.sources.errors import SourceError
 from kubed.mcp_kb.sources.export import (
     CORRECTIONS_FILE,
     DISCARD_PREFIX,
@@ -29,7 +30,12 @@ from kubed.mcp_kb.sources.export import (
     WORK_DIR,
     Exports,
     discard,
+    folder_map,
+    read_record,
+    record_correction,
+    served_path,
     workspace,
+    write_record,
 )
 
 pytestmark = pytest.mark.unit
@@ -138,6 +144,62 @@ def test_an_export_with_nothing_to_correct_has_no_record(tmp_path):
     root = _exports(tmp_path).ensure(V, _named("a-b"))
     assert not (root / CORRECTIONS_FILE).exists()
     assert (root / STAMP).read_text().splitlines() == [V, "1", str(REVISION)]
+
+
+def test_a_corrupt_corrections_record_makes_the_export_incomplete(tmp_path):
+    exports = _exports(tmp_path)
+    root = exports.ensure(V, _named("A B"))
+    (root / CORRECTIONS_FILE).write_text("{not json")
+    assert not exports.complete(root, V)
+    assert exports.ensure(V, _named("A B")) == tmp_path / f"{V}.1"
+
+
+def test_the_live_writer_keeps_a_renamed_folder_and_refuses_a_corrupt_record(tmp_path):
+    root = _exports(tmp_path).ensure(V, _named("a-b"))
+    moved = {"from": "s/A B", "to": "s/a-b"}
+    write_record(root, {"s/a-b": {"folder": moved, "name": {"from": "A B", "to": "a-b"}}})
+
+    record_correction(root, "s/a-b", None)
+    assert read_record(root) == {"s/a-b": {"folder": moved}}
+    record_correction(root, "s/a-b", {"name": {"from": "Edited", "to": "a-b"}})
+    assert read_record(root) == {
+        "s/a-b": {"folder": moved, "name": {"from": "Edited", "to": "a-b"}}
+    }
+
+    write_record(root, {"s/c-d": {"skipped": "a collision"}})
+    record_correction(root, "s/c-d", None)
+    assert read_record(root) == {"s/c-d": {"skipped": "a collision"}}
+    record_correction(root, "s/c-d", {"name": {"from": "C D", "to": "c-d"}})
+    assert read_record(root) == {
+        "s/c-d": {"skipped": "a collision", "name": {"from": "C D", "to": "c-d"}}
+    }
+
+    (root / CORRECTIONS_FILE).write_text("[]")
+    with pytest.raises(SourceError, match="does not read"):
+        record_correction(root, "s/a-b", None)
+    assert (root / CORRECTIONS_FILE).read_text() == "[]"
+
+
+def test_a_served_path_is_translated_on_whole_segments():
+    moves = {"skills/MFA Deepdive": "skills/mfa-deepdive"}
+    assert served_path(moves, "skills/MFA Deepdive") == "skills/mfa-deepdive"
+    assert served_path(moves, "skills/MFA Deepdive/references/a.md") == (
+        "skills/mfa-deepdive/references/a.md"
+    )
+    assert served_path(moves, "skills/MFA Deepdive2/a.md") == "skills/MFA Deepdive2/a.md"
+    assert served_path(moves, "skills") == "skills"
+    assert served_path({}, "x/y") == "x/y"
+
+
+def test_a_folder_map_keeps_only_a_rename_within_one_directory(tmp_path):
+    root = _exports(tmp_path).ensure(V, _named("a-b"))
+    write_record(root, {
+        "s/a-b": {"folder": {"from": "s/A B", "to": "s/a-b"}},
+        "x": {"folder": {"from": "../x", "to": "x"}},
+        "y/z": {"folder": {"from": "w/Z", "to": "y/z"}},
+        "q": {"folder": "q"},
+    })
+    assert folder_map(root) == {"s/A B": "s/a-b"}
 
 
 @pytest.mark.parametrize("stamp", [f"{V}\n1\n", f"{V}\n1\n{REVISION - 1}\n"])

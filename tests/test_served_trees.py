@@ -20,7 +20,9 @@ from tests.test_git_source import _config, origin  # noqa: F401 - a fixture
 
 
 def _loader(knowledge_base):
-    return ServedTrees(("file", "lab"), knowledge_base.served_tree)
+    return ServedTrees(
+        ("file", "lab"), knowledge_base.served_tree, knowledge_base.served_moves
+    )
 
 
 def _file_config(tree):
@@ -60,11 +62,11 @@ def test_it_answers_the_tree_kb_serves(origin, tmp_path, monkeypatch):  # noqa: 
     key = f"lab://{origin.path.name}?ref=main"
     record = git._fetches[key]
     assert _loader(git).materialise(f"{key.split('?')[0]}//docs?ref=main") == (
-        plugin_root(Path(record.root), "docs")
+        plugin_root(Path(record.root), "docs", {})
     )
     file_record = local._fetches[f"file://{plain}"]
     assert _loader(local).materialise(f"file://{plain}") == plugin_root(
-        Path(file_record.root), ""
+        Path(file_record.root), "", {}
     )
     assert calls == []
 
@@ -120,9 +122,13 @@ def test_it_replaces_local_loader(tmp_path):
 
     assert isinstance(loader, ServedTrees)
     record = knowledge_base._fetches[f"file://{plain}"]
-    assert loader.materialise(f"file://{plain}") == plugin_root(Path(record.root), "")
+    assert loader.materialise(f"file://{plain}") == plugin_root(Path(record.root), "", {})
     with pytest.raises(ValueError, match="file"):
-        mcp.add_loader(ServedTrees(("file",), knowledge_base.served_tree))
+        mcp.add_loader(
+            ServedTrees(
+                ("file",), knowledge_base.served_tree, knowledge_base.served_moves
+            )
+        )
 
 
 @pytest.mark.unit
@@ -154,7 +160,7 @@ def test_it_answers_while_the_publisher_holds_the_lock(tmp_path):
 
     assert not worker.is_alive(), "served_tree waited on the lock"
     record = knowledge_base._fetches[f"file://{plain}"]
-    assert got == [plugin_root(Path(record.root), "")]
+    assert got == [plugin_root(Path(record.root), "", {})]
 
 
 @pytest.mark.unit
@@ -162,9 +168,11 @@ def test_kubed_mcp_drives_it_end_to_end(tmp_path):
     plain = _skill_tree(tmp_path)
     knowledge_base = KnowledgeBase(_file_config(plain), tmp_path / "c")
     mcp = QuickMCP("t")
-    mcp.add_loader(ServedTrees(("file",), knowledge_base.served_tree))
+    mcp.add_loader(
+        ServedTrees(("file",), knowledge_base.served_tree, knowledge_base.served_moves)
+    )
 
     plugin = mcp.add_plugin(f"file://{plain}")
 
     record = knowledge_base._fetches[f"file://{plain}"]
-    assert plugin.root == plugin_root(Path(record.root), "")
+    assert plugin.root == plugin_root(Path(record.root), "", {})
