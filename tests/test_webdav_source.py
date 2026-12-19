@@ -380,6 +380,21 @@ def test_a_remote_file_named_like_kbs_own_stamps_is_neither_listed_nor_exported(
     assert fingerprint_webdav(source, tmp_path, root)["exported"] == root.name
 
 
+def test_a_webdav_export_is_corrected_and_an_upstream_record_never_lands(
+    webdav, tmp_path
+):
+    """SRC-56: the record at the root is the one kb wrote for what it corrected,
+    never a file of that name upstream."""
+    webdav.write("skills/a-b/SKILL.md", "---\nname: A B\ndescription: D.\n---\n")
+    webdav.write(".mcp-kb-corrections.json", '{"forged": {}}')
+
+    root = materialise_webdav(_fetch(webdav), tmp_path)
+
+    assert json.loads((root / exports.CORRECTIONS_FILE).read_text()) == {
+        "skills/a-b": {"name": {"from": "A B", "to": "a-b"}}
+    }
+
+
 def test_a_remote_folder_named_like_kbs_own_stamps_is_neither_listed_nor_exported(
     webdav, tmp_path
 ):

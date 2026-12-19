@@ -1,0 +1,182 @@
+"""A third-party ``SKILL.md`` exported from git is served corrected (SKL-66, SRC-56).
+
+Through the real harvest-and-serve path: a repository committed in ``tmp_path``,
+fetched as ``git+file://``, exported into the cache and served by kubed-mcp's
+plugin layer. What FastMCP refused before the corrector is read here as a
+client reads it, and what the corrector must leave alone is read byte for byte,
+on disk and through the server.
+"""
+
+import json
+
+import pygit2
+import pytest
+from fastmcp import Client
+
+from kubed.mcp_kb import KnowledgeBase
+from kubed.mcp_kb.config import Config
+from kubed.mcp_kb.sources.export import CORRECTIONS_FILE
+from kubed.mcp_kb.sources.git import COMMIT_FILE
+from tests.conftest import read_served, server_of
+from tests.test_skills_extension import _sha, request
+from tests.test_skipped import _health, _skipped
+
+pytestmark = pytest.mark.unit
+
+SIGNATURE = pygit2.Signature("Test", "test@example.com", 1700000000, 0)
+
+TITLE = b"---\nname: Cloud Stolen Credential First Use\ndescription: Triage stolen keys.\n---\n\r\n# Triage\r\n"
+VALID = b"---\nname: ok\ndescription: Already valid.\n---\n\nKept exactly.\n"
+NESTED = b"---\nname: Template Example\ndescription: A template.\ncreated: 2026-01-01\n---\n"
+TREE = {
+    "skills/cloud-stolen-credential-first-use/SKILL.md": TITLE,
+    "skills/dated/SKILL.md": b"---\nname: dated\ndescription: Dated.\nverified: 2026-07-26\n---\n\nBody.\n",
+    "skills/ok/SKILL.md": VALID,
+    "skills/ok/examples/t/SKILL.md": NESTED,
+    "skills/MFA Deepdive/SKILL.md": b"---\nname: MFA Deepdive\ndescription: D.\n---\n",
+    "skills/nan/SKILL.md": b"---\nname: nan\ndescription: D.\nscore: .nan\n---\n",
+    "skills/keyed/SKILL.md": b"---\nname: Keyed Skill\ndescription: D.\n1: one\n---\n",
+    "skills/both/SKILL.md": b"---\nname: Both Broken\ndescription: D.\nverified: 2026-07-26\nscore: .nan\n---\n",
+    "skills/solo/SKILL.md": b"---\nname: solo-skill\ndescription: D.\n---\n",
+    "skills/title-root/SKILL.md": b"---\nname: Title Root\ndescription: D.\n---\n",
+}
+
+CORRECTED = "skill://triage/cloud-stolen-credential-first-use"
+
+
+@pytest.fixture
+def repo(tmp_path_factory):
+    """``TREE`` committed to ``main``, fetched as ``git+file://``."""
+    root = tmp_path_factory.mktemp("upstream")
+    repository = pygit2.init_repository(str(root), bare=False, initial_head="main")
+    for rel, data in TREE.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(data)
+    repository.index.add_all()
+    repository.index.write()
+    repository.create_commit(
+        "refs/heads/main", SIGNATURE, SIGNATURE, "one", repository.index.write_tree(), []
+    )
+    return root
+
+
+def _kb(repo, tmp_path) -> KnowledgeBase:
+    """Three plugins on one fetch, each the main plugin of a library of its name.
+
+    ``triage`` is the whole repository; ``solo`` and ``titled`` are each one
+    skill, rooted at a folder below the fetch's root.
+    """
+    plugins = [
+        {"name": "triage", "source": f"lab://{repo.name}"},
+        {"name": "solo", "source": f"lab://{repo.name}//skills/solo", "skills": ["."]},
+        {
+            "name": "titled",
+            "source": f"lab://{repo.name}//skills/title-root",
+            "skills": ["."],
+        },
+    ]
+    config = Config.model_validate(
+        {
+            "sources": [{"name": "lab", "url": f"git+file://{repo.parent}"}],
+            "plugins": plugins,
+            "libraries": [{"name": p["name"], "plugins": [p["name"]]} for p in plugins],
+        }
+    )
+    return KnowledgeBase(config, tmp_path / "cache")
+
+
+def _key(kb) -> str:
+    return next(p.fetch.key for p in kb.snapshot.plugins if p.id == "triage")
+
+
+async def test_a_git_skill_is_served_corrected_and_a_valid_one_byte_for_byte(
+    repo, tmp_path
+):
+    kb = _kb(repo, tmp_path)
+
+    assert read_served(kb, f"{CORRECTED}/SKILL.md").startswith(
+        "---\nname: cloud-stolen-credential-first-use\n"
+        "description: Triage stolen keys.\n---\n"
+    )
+    assert "verified: '2026-07-26'" in read_served(kb, "skill://triage/dated/SKILL.md")
+    tree = kb.served_tree(_key(kb))
+    assert (tree / "skills/ok/SKILL.md").read_bytes() == VALID
+    assert read_served(kb, "skill://triage/ok/SKILL.md") == VALID.decode()
+    assert (tree / "skills/ok/examples/t/SKILL.md").read_bytes() == NESTED
+    for folder in ("MFA Deepdive", "nan", "keyed", "both", "solo"):
+        assert read_served(kb, f"skill://triage/{folder}/SKILL.md") is None, folder
+
+    skipped = _skipped(await _health(kb), "triage")
+    assert "breaks the Agent Skills naming rule" in skipped["skills/MFA Deepdive"]
+    assert skipped["skills/solo"] == "name 'solo-skill' differs from its directory 'solo'"
+
+
+def test_a_plugin_that_is_one_skill_keeps_a_valid_name_byte_for_byte_and_corrects_a_broken_one(
+    repo, tmp_path
+):
+    kb = _kb(repo, tmp_path)
+
+    # A valid name is never changed (SKL-66): the bytes on disk are upstream's.
+    # kubed-mcp still refuses the plugin-root skill whose name differs from its
+    # folder; test_skipped covers that refusal.
+    tree = kb.served_tree(_key(kb))
+    assert (tree / "skills/solo/SKILL.md").read_bytes() == TREE["skills/solo/SKILL.md"]
+    assert read_served(kb, "skill://titled/title-root/SKILL.md").startswith(
+        "---\nname: title-root\n"
+    )
+
+
+async def test_the_manifest_the_entry_and_the_read_agree_on_a_corrected_skill(
+    repo, tmp_path
+):
+    kb = _kb(repo, tmp_path)
+    async with Client(server_of(kb)) as client:
+        entry = (await request(client, "skills/get", uri=f"{CORRECTED}/SKILL.md"))[
+            "skill"
+        ]
+        manifest = json.loads(
+            (await client.read_resource(f"{CORRECTED}/_manifest"))[0].text
+        )
+        text = (await client.read_resource(f"{CORRECTED}/SKILL.md"))[0].text
+
+    assert entry["frontmatter"]["name"] == "cloud-stolen-credential-first-use"
+    assert manifest["skill"] == "cloud-stolen-credential-first-use"
+    digest = next(
+        r["digest"] for r in entry["resources"] if r["uri"] == f"{CORRECTED}/SKILL.md"
+    )
+    hashed = next(f["hash"] for f in manifest["files"] if f["path"] == "SKILL.md")
+    assert digest == _sha(text) == hashed
+
+
+def test_an_export_from_before_the_corrector_is_rebuilt_by_the_first_pass(
+    repo, tmp_path
+):
+    """Boot reuses ``index.json``'s tree as it stands (SRC-37), and the first
+    pass, finding its revision is not this server's, rebuilds it beside (SRC-56)."""
+    kb = _kb(repo, tmp_path)
+    key = _key(kb)
+    old = kb.served_tree(key)
+    commit = str(pygit2.Repository(str(repo)).head.target)
+
+    # What v0.1.x wrote at the same commit: the file as upstream has it, no
+    # record, a two-line stamp counting what is there, and an index whose
+    # fingerprint took that same count. Only the revision tells the two apart.
+    (old / "skills/cloud-stolen-credential-first-use/SKILL.md").write_bytes(TITLE)
+    (old / CORRECTIONS_FILE).unlink()
+    count = sum(1 for p in old.rglob("*") if p.is_file() and p.name != COMMIT_FILE)
+    (old / COMMIT_FILE).write_text(f"{commit}\n{count}\n")
+    index = tmp_path / "cache" / "index.json"
+    stored = json.loads(index.read_text())
+    stored["fetches"][key]["fingerprint"]["files"] = count
+    index.write_text(json.dumps(stored))
+
+    kb = _kb(repo, tmp_path)
+    assert kb.served_tree(key) == old
+    assert read_served(kb, f"{CORRECTED}/SKILL.md") is None
+
+    kb.refresh()
+
+    assert kb.served_tree(key) == old.with_name(f"{commit}.1")
+    assert read_served(kb, f"{CORRECTED}/SKILL.md").startswith(
+        "---\nname: cloud-stolen-credential-first-use\n"
+    )

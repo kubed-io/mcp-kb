@@ -325,6 +325,48 @@ def test_an_entry_named_like_a_kb_stamp_is_left_out_of_the_export(tmp_path):
 
 
 @pytest.mark.unit
+def test_an_upstream_corrections_record_is_left_out_of_the_export(tmp_path):
+    """SRC-56: the record is kb's, so one committed upstream never lands where
+    kb writes its own, valid skill or not."""
+    root = tmp_path / "origin"
+    repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
+    TREE, BLOB = pygit2.GIT_FILEMODE_TREE, pygit2.GIT_FILEMODE_BLOB
+    tree = partial(_tree, repo)
+
+    skill = repo.create_blob(b"---\nname: x\ndescription: A.\n---\n\nbody\n")
+    forged = repo.create_blob(b'{"forged": {}}\n')
+    top = tree(
+        ("skills", tree(("x", tree(("SKILL.md", skill, BLOB)), TREE)), TREE),
+        (exports.CORRECTIONS_FILE, forged, BLOB),
+    )
+    repo.create_commit("refs/heads/main", SIGNATURE, SIGNATURE, "one", top, [])
+    origin = SimpleNamespace(path=root, repo=repo)
+
+    export = materialise_git(_fetch(origin), tmp_path / "fetch")
+
+    assert not (export / exports.CORRECTIONS_FILE).exists()
+
+
+@pytest.mark.unit
+def test_a_skill_md_at_the_export_root_is_not_corrected(tmp_path):
+    """SKL-66: a ``SKILL.md`` at the root of the fetch's tree has no folder of
+    its own to be named after, so it is exported as upstream has it."""
+    # Here rather than at the top: test_corrections reaches this module through
+    # test_skills_extension and test_plugin_serving.
+    from tests.test_corrections import TITLE
+
+    root = tmp_path / "origin"
+    repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
+    top = _tree(repo, ("SKILL.md", repo.create_blob(TITLE), pygit2.GIT_FILEMODE_BLOB))
+    repo.create_commit("refs/heads/main", SIGNATURE, SIGNATURE, "one", top, [])
+    origin = SimpleNamespace(path=root, repo=repo)
+
+    export = materialise_git(_fetch(origin), tmp_path / "fetch")
+
+    assert (export / "SKILL.md").read_bytes() == TITLE
+
+
+@pytest.mark.unit
 def test_a_plugin_rooted_at_a_submodule_fails_alone(submodules, tmp_path):
     knowledge_base = KnowledgeBase(
         _config(submodules, subdir="vendored"), tmp_path / "cache"

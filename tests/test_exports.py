@@ -11,6 +11,7 @@ Each of these is a *property*, and each of them survived the suite as a mutant
 before this file existed.
 """
 
+import json
 import os
 import re
 import shutil
@@ -20,7 +21,9 @@ from pathlib import Path
 
 import pytest
 
+from kubed.mcp_kb.catalogue.conform import REVISION
 from kubed.mcp_kb.sources.export import (
+    CORRECTIONS_FILE,
     DISCARD_PREFIX,
     GRACE_SECONDS,
     WORK_DIR,
@@ -108,6 +111,42 @@ def test_a_second_repair_takes_the_next_free_name(tmp_path):
     (first / "skills" / "extra.md").write_text("x")
 
     assert exports.ensure(V, _build("third")) == tmp_path / f"{V}.2"
+
+
+# -- the corrector (SRC-56) ----------------------------------------------------
+
+
+def _named(name):
+    def build(tmp):
+        (tmp / "s" / "a-b").mkdir(parents=True)
+        (tmp / "s" / "a-b" / "SKILL.md").write_bytes(
+            f"---\nname: {name}\ndescription: D.\n---\n".encode()
+        )
+
+    return build
+
+
+def test_an_export_is_corrected_and_its_record_counted(tmp_path):
+    root = _exports(tmp_path).ensure(V, _named("A B"))
+    assert json.loads((root / CORRECTIONS_FILE).read_text()) == {
+        "s/a-b": {"name": {"from": "A B", "to": "a-b"}}
+    }
+    assert (root / STAMP).read_text().splitlines() == [V, "2", str(REVISION)]
+
+
+def test_an_export_with_nothing_to_correct_has_no_record(tmp_path):
+    root = _exports(tmp_path).ensure(V, _named("a-b"))
+    assert not (root / CORRECTIONS_FILE).exists()
+    assert (root / STAMP).read_text().splitlines() == [V, "1", str(REVISION)]
+
+
+@pytest.mark.parametrize("stamp", [f"{V}\n1\n", f"{V}\n1\n{REVISION - 1}\n"])
+def test_an_export_of_another_revision_is_rebuilt_beside_it(tmp_path, stamp):
+    exports = _exports(tmp_path)
+    root = exports.ensure(V, _build("first"))
+    (root / STAMP).write_text(stamp)  # what v0.1.x, or an older corrector, wrote
+    assert exports.ensure(V, _build("second")) == tmp_path / f"{V}.1"
+    assert (root / "skills" / "SKILL.md").read_text() == "first", "the old tree stands"
 
 
 def test_a_reader_holding_an_export_is_never_interrupted_by_a_rebuild(tmp_path):

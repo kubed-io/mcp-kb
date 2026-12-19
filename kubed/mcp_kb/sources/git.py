@@ -53,6 +53,7 @@ from pathlib import Path, PureWindowsPath
 
 import pygit2
 
+from ..catalogue import conform
 from ..config import ConfigError
 from ..plugins import Fetch
 from .errors import AccessRefused, SourceError
@@ -91,6 +92,11 @@ def fingerprint_git(fetch: Fetch, cache: Path, root: Path) -> dict:
     exported = exports.exported(root)
     if exported is None:
         raise SourceError(f"{fetch.key}: nothing exported under the cache")
+    # An export an older kb wrote, or one made under an older rule, stands at
+    # the same version, so nothing else here would move: a fingerprint that
+    # cannot be taken has moved, and the first pass rebuilds it (SRC-56).
+    if exports.revision(root) != conform.REVISION:
+        raise SourceError(f"{fetch.key}: the export predates this server's corrections")
     return {
         "commit": exported[0],
         "files": exports.count(root),

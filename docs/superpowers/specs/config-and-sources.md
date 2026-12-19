@@ -341,6 +341,15 @@ it, at `<version>.1`, then `.2`, and so on.
 rest are deleted once their mtime is 15 minutes old. Leftover `.tmp-` and `.discard-` directories
 go too, and `.work/` files 15 minutes old.
 
+**SRC-56.** A git or WebDAV export is corrected (SKL-66) after it is built and before its stamp
+is written. What was corrected is recorded at the export's root in `.mcp-kb-corrections.json`,
+keyed by each corrected `SKILL.md`'s folder relative to the export root. The record is written
+only when something was corrected, and it counts towards the export's files (SRC-32). An upstream
+file or folder of that name is left out, as SRC-14 and SRC-16 say. The stamp also holds the
+corrector's revision. An export whose revision is not the running server's is incomplete
+(SRC-28), and its fingerprint cannot be taken, so it has moved (SRC-31). The first background
+pass after an upgrade rebuilds it at `<version>.1`.
+
 **SRC-30.** `<cache>/index.json` holds the fetch records of the served snapshot: each fetch's
 key, status, root, fingerprint, `built` and error. It holds no plugin: a plugin is harvested from
 its tree on disk (SRC-37). It is written atomically at boot and after every rebuild. When it
