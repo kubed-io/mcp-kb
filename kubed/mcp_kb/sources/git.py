@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import re
 import shutil
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pygit2
 
@@ -341,7 +341,13 @@ def _write_tree(
     dest.mkdir(parents=True, exist_ok=True)
     for entry in tree:
         name = entry.name
-        if name in ("", ".", "..") or "/" in name or "\0" in name:
+        windows = PureWindowsPath(name)
+        if (
+            not name.strip(". ")
+            or "\0" in name
+            or windows.anchor
+            or windows.parts != (name,)
+        ):
             raise SourceError(f"{fetch.key}: the tree holds an entry named {name!r}")
         if name.startswith(RESERVED):
             continue

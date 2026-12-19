@@ -252,7 +252,8 @@ cloned again.
 exported as a regular file whose text is the link target. A submodule entry (a gitlink) is skipped:
 its content is not in the repository, so its path is absent from the export. An entry whose name
 starts `.mcp-kb-` (kb's own stamps), a file or a folder and everything under it, is left out of the
-export. An entry named `.` or `..`, or holding `/` or NUL, fails the fetch with
+export. An entry that is not one plain name on every platform (made only of dots and spaces, holding
+`/`, `\` or NUL, or starting with a drive such as `C:`) fails the fetch with
 `the tree holds an entry named '<name>'`.
 
 **SRC-15.** A git error reporting an authentication replay or an authentication requirement is an

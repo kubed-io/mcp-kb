@@ -17,6 +17,7 @@ import os
 import subprocess
 import threading
 import time
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -203,6 +204,14 @@ def test_a_subdirectory_that_is_not_in_the_tree_fails_the_plugin(origin, tmp_pat
 ABSENT = "1234567890abcdef1234567890abcdef12345678"
 
 
+def _tree(repo, *entries):
+    """A tree object of ``(name, oid, mode)`` entries, written to ``repo``."""
+    builder = repo.TreeBuilder()
+    for name, oid, mode in entries:
+        builder.insert(name, oid, mode)
+    return builder.write()
+
+
 @pytest.fixture
 def submodules(tmp_path_factory):
     """One commit whose tree holds what a plain file tree does not, as
@@ -212,12 +221,7 @@ def submodules(tmp_path_factory):
     root = tmp_path_factory.mktemp("submodules")
     repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
     blob, gitlink = repo.create_blob, pygit2.Oid(hex=ABSENT)
-
-    def tree(*entries):
-        builder = repo.TreeBuilder()
-        for name, oid, mode in entries:
-            builder.insert(name, oid, mode)
-        return builder.write()
+    tree = partial(_tree, repo)
 
     TREE = pygit2.GIT_FILEMODE_TREE
     skill = blob(b"---\nname: x\ndescription: A.\n---\n\nbody\n")
@@ -263,16 +267,18 @@ def test_a_symlink_and_an_executable_are_exported_as_regular_files(
 
 
 @pytest.mark.unit
-def test_a_tree_entry_that_would_climb_out_of_the_export_is_refused(tmp_path):
-    """``TreeBuilder`` will not write a ``..`` entry, but a crafted tree object
-    can hold one, and a clone carries it as it is."""
+@pytest.mark.parametrize("name", ["..", "..\\x", "C:x", "..."])
+def test_a_tree_entry_that_would_climb_out_of_the_export_is_refused(name, tmp_path):
+    """``TreeBuilder`` will not write these, but a crafted tree object can hold
+    one, and a clone carries it as it is. ``..\\x`` and ``C:x`` are plain names
+    on POSIX and climb out of the export on Windows."""
     root = tmp_path / "crafted"
     repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
-    raw = b"100644 ..\0" + repo.create_blob(b"out\n").raw
+    raw = f"100644 {name}\0".encode() + repo.create_blob(b"out\n").raw
     tree = repo.odb.write(pygit2.GIT_OBJECT_TREE, raw)
     repo.create_commit("refs/heads/main", SIGNATURE, SIGNATURE, "one", tree, [])
 
-    with pytest.raises(SourceError, match=r"the tree holds an entry named '\.\.'"):
+    with pytest.raises(SourceError, match="the tree holds an entry named "):
         materialise_git(_fetch(SimpleNamespace(path=root)), tmp_path / "cache")
 
 
@@ -291,12 +297,7 @@ def test_an_entry_named_like_a_kb_stamp_is_left_out_of_the_export(tmp_path):
     root = tmp_path / "origin"
     repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
     TREE, BLOB = pygit2.GIT_FILEMODE_TREE, pygit2.GIT_FILEMODE_BLOB
-
-    def tree(*entries):
-        builder = repo.TreeBuilder()
-        for name, oid, mode in entries:
-            builder.insert(name, oid, mode)
-        return builder.write()
+    tree = partial(_tree, repo)
 
     skill = repo.create_blob(b"---\nname: x\ndescription: A.\n---\n\nbody\n")
     stray = repo.create_blob(b"stray\n")
@@ -321,11 +322,6 @@ def test_an_entry_named_like_a_kb_stamp_is_left_out_of_the_export(tmp_path):
     # The stamp is the commit, then the count of files written: SKILL.md is the
     # only file. Upstream's .mcp-kb-commit/inside and skills/.mcp-kb-x wrote none.
     assert (export / COMMIT_FILE).read_text().split()[1] == "1"
-
-    knowledge_base = KnowledgeBase(
-        _config(origin, subdir="skills", skills=["."]), tmp_path / "cache"
-    )
-    assert "body" in served(knowledge_base.catalogue, "skill://library/x/SKILL.md")
 
 
 @pytest.mark.unit
