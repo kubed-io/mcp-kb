@@ -55,6 +55,12 @@ from .errors import SourceError
 WORK_PREFIX = ".tmp-"
 DISCARD_PREFIX = ".discard-"
 
+# Every file kb writes into an export starts with this, and no upstream file or
+# folder that does is ever listed, recorded, copied or written, whichever backend
+# it comes from: a name like a stamp would otherwise be revalidated over kb's own,
+# or sit where it is written.
+RESERVED = ".mcp-kb-"
+
 # Where a file being written *into* an export is staged. A sibling of the
 # exports rather than a child of one, and named so that neither the version
 # pattern nor the leftover prefixes claim it: the collector empties it of stale

@@ -51,15 +51,10 @@ from webdav4.fsspec import WebdavFileSystem
 from ..config import ConfigError
 from ..plugins import Fetch
 from .errors import AccessRefused, SourceError
-from .export import WORK_PREFIX, Exports, workspace
+from .export import RESERVED, WORK_PREFIX, Exports, workspace
 
 if TYPE_CHECKING:
     from httpx import URL
-
-# Every file kb writes into an export starts with this, and no upstream file or
-# folder that does is ever listed, recorded or copied: a remote name like a
-# stamp would otherwise be revalidated over kb's own, or sit where it is written.
-RESERVED = ".mcp-kb-"
 
 # Written at the root of an export: what every file's ETag was when it was
 # copied, which is what a live read revalidates against. Hidden, so harvest.py's

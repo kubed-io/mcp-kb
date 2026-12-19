@@ -38,6 +38,8 @@ nothing, but the same tree behind ``file://`` is harvested with the link
 resolved and then excluded by the containment guard, so the two backends serve
 it differently. A submodule (a gitlink) is left out: its content is another
 repository's commit, which this clone does not have, so its path is absent.
+An entry named like kb's own stamps (``.mcp-kb-``), at any depth, is left out
+too.
 
 Read-only throughout: a fetch is fetched from and never pushed to, and the
 working copy that would let anything write back is never created.
@@ -54,7 +56,7 @@ import pygit2
 from ..config import ConfigError
 from ..plugins import Fetch
 from .errors import AccessRefused, SourceError
-from .export import Exports
+from .export import RESERVED, Exports
 
 # Written at the root of an export: the commit it holds, then how many files it
 # took. Hidden, so harvest.py's dot-file rule keeps it out of every listing by
@@ -331,7 +333,7 @@ _BLOBS = frozenset(
 def _write_tree(
     fetch: Fetch, repo: pygit2.Repository, tree: pygit2.Tree, dest: Path
 ) -> None:
-    """``tree`` written under ``dest``, a gitlink skipped (SRC-14).
+    """``tree`` written to ``dest``, gitlinks and ``RESERVED`` names skipped (SRC-14).
 
     A gitlink's id is never looked up: it names a commit of the submodule's
     repository, which is not in this one.
@@ -341,6 +343,8 @@ def _write_tree(
         name = entry.name
         if name in ("", ".", "..") or "/" in name or "\0" in name:
             raise SourceError(f"{fetch.key}: the tree holds an entry named {name!r}")
+        if name.startswith(RESERVED):
+            continue
         mode = entry.filemode
         if mode == pygit2.GIT_FILEMODE_TREE:
             _write_tree(fetch, repo, repo[entry.id], dest / name)

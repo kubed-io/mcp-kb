@@ -287,6 +287,48 @@ def test_a_plugin_holding_a_submodule_serves_the_rest(submodules, tmp_path):
 
 
 @pytest.mark.unit
+def test_an_entry_named_like_a_kb_stamp_is_left_out_of_the_export(tmp_path):
+    root = tmp_path / "origin"
+    repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
+    TREE, BLOB = pygit2.GIT_FILEMODE_TREE, pygit2.GIT_FILEMODE_BLOB
+
+    def tree(*entries):
+        builder = repo.TreeBuilder()
+        for name, oid, mode in entries:
+            builder.insert(name, oid, mode)
+        return builder.write()
+
+    skill = repo.create_blob(b"---\nname: x\ndescription: A.\n---\n\nbody\n")
+    stray = repo.create_blob(b"stray\n")
+    top = tree(
+        (
+            "skills",
+            tree(
+                ("x", tree(("SKILL.md", skill, BLOB)), TREE),
+                (".mcp-kb-x", stray, BLOB),
+            ),
+            TREE,
+        ),
+        (COMMIT_FILE, tree(("inside", stray, BLOB)), TREE),
+    )
+    repo.create_commit("refs/heads/main", SIGNATURE, SIGNATURE, "one", top, [])
+    origin = SimpleNamespace(path=root, repo=repo)
+
+    export = materialise_git(_fetch(origin), tmp_path / "fetch")
+
+    assert (export / COMMIT_FILE).is_file()
+    assert not (export / "skills" / ".mcp-kb-x").exists()
+    # The stamp is the commit, then the count of files written: SKILL.md is the
+    # only file. Upstream's .mcp-kb-commit/inside and skills/.mcp-kb-x wrote none.
+    assert (export / COMMIT_FILE).read_text().split()[1] == "1"
+
+    knowledge_base = KnowledgeBase(
+        _config(origin, subdir="skills", skills=["."]), tmp_path / "cache"
+    )
+    assert "body" in served(knowledge_base.catalogue, "skill://library/x/SKILL.md")
+
+
+@pytest.mark.unit
 def test_a_plugin_rooted_at_a_submodule_fails_alone(submodules, tmp_path):
     knowledge_base = KnowledgeBase(
         _config(submodules, subdir="vendored"), tmp_path / "cache"
