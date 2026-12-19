@@ -355,8 +355,8 @@ incomplete (SRC-28), and its fingerprint cannot be taken, so it has moved (SRC-3
 background pass rebuilds it at `<version>.1`.
 A `SKILL.md` a live revalidation downloads (SRC-21) is corrected the same way before it replaces
 the local copy. Its entry in the record is replaced, or dropped when nothing is corrected any
-more, but a renamed folder's two paths, and a collision's reason, stay. A live download that finds the record unreadable
-fails as SRC-23 says, and writes nothing.
+more, but a renamed folder's two paths, and a collision's reason, stay. A live download that
+finds the record unreadable fails as SRC-23 says, and writes nothing.
 
 **SRC-57.** Every path an operator or a publisher writes names the upstream tree, whatever
 SKL-68 renamed: a `//subdir`, the `skills` folders of a manifest, a marketplace entry or a

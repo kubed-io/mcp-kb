@@ -554,7 +554,9 @@ def build_plugin(plugin: Plugin, root: Path, *, globs: Globs) -> Harvest:
     """Harvest one plugin out of its tree: its skills and the files it serves.
 
     ``root`` is the plugin root -- the fetch root joined with the plugin's
-    subdirectory -- and ``globs`` is already resolved (``effective_globs``).
+    subdirectory -- and ``globs`` is already resolved by ``with_manifest``,
+    which, given the fetch's ``moves``, also translates the declared skill
+    paths to their served folders (``effective_globs`` is its untranslated form).
     Prompt files are recorded by path and never parsed here: the plugin layer
     reads them through kb's command reader as the plugin is added (PRM-18).
     Agent files are recorded by path too, and the plugin layer is the one

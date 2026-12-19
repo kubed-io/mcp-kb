@@ -471,7 +471,10 @@ def test_download_of_a_skill_refuses_an_unreadable_record_before_fetching(webdav
 
     with pytest.raises(SourceError, match="does not read"):
         download(source, root, rel, client(source))
+    with pytest.raises(SourceError, match="does not read"):
+        download(source, root, rel, client(source), to="skills/renamed/SKILL.md")
 
+    assert not (root / "skills/renamed").exists()
     assert (root / rel).read_bytes() == before
     assert (root / exports.CORRECTIONS_FILE).read_text() == "{"
     assert list(exports.workspace(root.parent).iterdir()) == []

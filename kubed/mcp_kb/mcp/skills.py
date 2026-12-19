@@ -169,11 +169,13 @@ _QUIET: Mapping[str, Mapping[str, int]] = {
 # drops it only for an upstream path kb translated (SRC-57), never by template.
 _NOTE_LINE = "plugin %s: %s"
 _NOT_A_FOLDER = "skills entry '{}' is not a folder in the plugin"
-# The ``(plugin name, note)`` pairs of the plugin being added now, one
-# ``_NOT_A_FOLDER`` per upstream skill folder kb translated. A context, as
+# The notes of the plugin being added now, one ``_NOT_A_FOLDER`` per upstream
+# skill folder kb translated. Matched on the note alone, never the plugin name
+# the layer logs it under, which is its own and differs from the entry's when
+# the entry's name is not one it accepts. A context, as
 # ``_ENTERING`` is: the layer logs inside ``PluginSet.add``, on the thread and in
 # the context that adds, so another publish's or another server's never drops it.
-_MOVED_NOTES: ContextVar[frozenset[tuple[str, str]]] = ContextVar(
+_MOVED_NOTES: ContextVar[frozenset[str]] = ContextVar(
     "kb_moved_notes", default=frozenset()
 )
 
@@ -338,9 +340,9 @@ class QuietSelection(logging.Filter):
     folder in the plugin, for exactly the upstream paths kb translated to a
     folder the export renamed (``moved_skills``, SRC-57). kb serves that folder
     and hands the layer its served path, so the note is false; it would repeat
-    at every add. It is dropped only while that plugin is added, for its name
-    and its paths (``_MOVED_NOTES``); every other line of ``"plugin %s: %s"``
-    is logged.
+    at every add. It is dropped only while that plugin is added, and for its
+    paths alone (``_MOVED_NOTES``), whatever name the layer logs it under; every
+    other line of ``"plugin %s: %s"`` is logged.
 
     Two kinds of skip are now said by nobody. A file kb did not select that the
     layer skips before kb's reader sees it -- at an index's name, with an
@@ -360,7 +362,8 @@ class QuietSelection(logging.Filter):
             record.name == "kubed.mcp.plugins"
             and msg == _NOTE_LINE
             and isinstance(args, tuple)
-            and args in _MOVED_NOTES.get()
+            and len(args) == 2
+            and args[1] in _MOVED_NOTES.get()
         ):
             return False
         arity = _QUIET.get(record.name, {}).get(msg)
@@ -618,13 +621,8 @@ class SkillServing:
                     commands,
                 )
             entry = entry_for(plugin, commands)
-            # The name the layer logs: the entry's, which every entry kb hands
-            # it holds, a declared plugin's or a marketplace entry's (``NAME``).
-            name = entry.get("name")
             moved = _MOVED_NOTES.set(
-                frozenset(
-                    (name, _NOT_A_FOLDER.format(was)) for was, _ in plugin.moved_skills
-                )
+                frozenset(_NOT_A_FOLDER.format(was) for was, _ in plugin.moved_skills)
             )
             try:
                 served = staged.add(plugin.address, namespace=key[0], manifest=entry)

@@ -214,7 +214,6 @@ def download(
     """
     to = rel if to is None else to
     target = _inside(fetch, root, to)
-    target.parent.mkdir(parents=True, exist_ok=True)
     path = PurePosixPath(to)
     # Asked of the export, not of the staged file: whether a SKILL.md is a
     # skill's to correct depends on the folders above it (SKL-66).
@@ -223,6 +222,7 @@ def download(
         # Before anything is staged or fetched: the file would be replaced and
         # its record not, and the next pass rebuilds the export whole (SRC-56).
         raise SourceError(f"{fetch.key}: {UNREADABLE_RECORD}")
+    target.parent.mkdir(parents=True, exist_ok=True)
     # Staged beside the export, never inside it: a download killed part way
     # through would otherwise leave a file the export's own count includes and
     # the collector cannot reach, which makes a whole tree look truncated for

@@ -64,7 +64,7 @@ installer's, against whatever image tag it chooses.
 | `kubed/mcp_kb/catalogue/` | what is served, and how it is found, addressed and persisted |
 | ⤷ `harvest.py` | what counts as a skill (`skill_dirs`, the folders Claude Code and kubed-mcp read), a prompt or a library file, a plugin's rule files (`rule_files`), and a plugin's globs for the prompts and library files |
 | ⤷ `skills.py` | the domain — `Skill`, `SkillIndex`, and the scoping rules. Imports no FastMCP |
-| ⤷ `conform.py` | what kb corrects in a third-party `SKILL.md` it exports — `name_for`, `correct`, `tree`, `REVISION` — and the naming rule. Imports no FastMCP |
+| ⤷ `conform.py` | what kb corrects in a third-party `SKILL.md` it exports — `name_for`, `served_folder`, `correct`, `tree`, `REVISION` — and the naming rule. Imports no FastMCP |
 | ⤷ `uris.py` | the `skill://` address space — `Catalogue`, the grammar |
 | ⤷ `agents.py` | `ServedAgent`, what the plugin layer serves of one agent file. Imports no FastMCP |
 | ⤷ `rules.py` | `ServedRule`, what kb records of a rule the plugin layer serves. Imports no FastMCP |
@@ -120,7 +120,15 @@ names with a prefix, and these names are the agent's API.
   before the rewriter runs. A change to what is corrected bumps
   `conform.REVISION`, which rebuilds every export at its next pass. A `file://`
   tree is never written, and its `.mcp-kb-corrections.json` is never read: it
-  is an operator's folder, served in place.
+  is an operator's folder, served in place. A folder `conform.tree` renames (SKL-68) is
+  recorded in the export's `.mcp-kb-corrections.json`, and an upstream path
+  reaches the served tree only through `export.served_path`: in `plugin_root`,
+  `with_manifest`'s declared skills and the live pass. `export.folder_map` is
+  the one reader of the record's renames, reached through `SourceLoader.moves` and the live
+  pass; `FileLoader.moves` reads nothing.
+  kubed-mcp reads `plugin.json` itself, so a translated skills path reaches it
+  through the entry (`Plugin.moved_skills`), and `QuietSelection` drops its
+  "is not a folder" note for one.
 - **A new prompt dialect** → one module in `catalogue/prompts/` with a `NAME`, a
   `parse(meta, body) -> Parsed` and a `substitute(body, values)`, registered in
   `DIALECTS`, plus its signal in `detect.py` and its literal in

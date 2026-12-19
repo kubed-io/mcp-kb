@@ -1044,9 +1044,10 @@ async def test_the_pinned_third_party_sources_serve_corrected(tmp_path):
     health = await _health(KnowledgeBase(config, tmp_path / "cache"))
 
     triaged, defended = health["plugins"]["triage"], health["plugins"]["defense"]
-    # Four Detection-Skills folders stay skipped: their names break the rule,
-    # which the corrector leaves alone (SKL-66).
-    assert health["libraries"]["triage"]["skills"] == 45, triaged.get("skipped")
+    # Four Detection-Skills folders break the rule and are now served renamed
+    # (SKL-68), so they join the 45.
+    assert health["libraries"]["triage"]["skills"] == 49, triaged.get("skipped")
+    assert sum("folder" in row for row in triaged["corrected"]) == 4
     assert health["libraries"]["defense"]["skills"] == 22, defended.get("skipped")
     assert {
         "from": "Cloud Stolen Credential First Use",

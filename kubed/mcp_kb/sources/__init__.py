@@ -95,7 +95,8 @@ class SourceLoader(ABC):
 
     def moves(self, fetch_root: Path) -> dict[str, str]:
         """``{upstream: served}`` for each folder the export at ``fetch_root``
-        renamed: the one reader of the record for translation (SRC-57)."""
+        renamed: ``export.folder_map`` is the one reader of the record's
+        renames, reached here and in the live pass (SRC-57)."""
         return folder_map(fetch_root)
 
     def fingerprint(self, fetch: Fetch, root: Path) -> dict:
