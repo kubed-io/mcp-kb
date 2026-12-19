@@ -38,6 +38,7 @@ from kubed.mcp_kb.config import BasicAuth, Config, EnvRef
 from kubed.mcp_kb.plugins import Fetch
 from kubed.mcp_kb.sources import live
 from kubed.mcp_kb.sources.errors import SourceError
+from kubed.mcp_kb.sources.export import CORRECTIONS_FILE
 from tests.conftest import (
     DEEP_YAML,
     ext_request,
@@ -137,6 +138,44 @@ def test_an_edit_upstream_is_visible_on_the_next_read_without_a_refresh(
         "the first request after the pass"
     )
     assert knowledge_base.generation == 0, "no refresh happened; the read did the work"
+
+
+BROKEN = "---\nname: X Edited Upstream\ndescription: Edited.\n---\n\nedited in nextcloud, and longer\n"
+
+
+def test_a_live_edit_that_breaks_the_name_is_served_corrected(webdav, tmp_path):
+    """SRC-56: a downloaded ``SKILL.md`` is corrected before it replaces the
+    local copy, and its row is recorded at the export's root."""
+    knowledge_base = _knowledge_base(webdav, tmp_path)
+    assert "first" in read_served(knowledge_base, URI)
+    assert knowledge_base.snapshot.live.wait(5)
+
+    webdav.write("skills/x/SKILL.md", BROKEN)
+    landed(knowledge_base)
+
+    text = read_served(knowledge_base, URI)
+    assert text.startswith("---\nname: x\n") and "edited in nextcloud" in text
+    record = knowledge_base.served_tree(KEY) / CORRECTIONS_FILE
+    assert json.loads(record.read_text()) == {
+        "skills/x": {"name": {"from": "X Edited Upstream", "to": "x"}}
+    }
+
+
+def test_a_live_fix_upstream_drops_its_row(webdav, tmp_path):
+    """SRC-56: a download with nothing left to correct drops its folder's row,
+    and the record goes once it is empty."""
+    webdav.write("skills/x/SKILL.md", BROKEN)
+    knowledge_base = _knowledge_base(webdav, tmp_path)
+    record = knowledge_base.served_tree(KEY) / CORRECTIONS_FILE
+    assert "skills/x" in json.loads(record.read_text())
+    assert read_served(knowledge_base, URI) is not None
+    assert knowledge_base.snapshot.live.wait(5)
+
+    webdav.write("skills/x/SKILL.md", EDITED + "\nand longer still\n")
+    landed(knowledge_base)
+
+    assert "and longer still" in read_served(knowledge_base, URI)
+    assert not record.exists()
 
 
 def test_the_rereading_read_builds_the_set_it_reread(webdav, tmp_path):

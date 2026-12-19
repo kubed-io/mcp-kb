@@ -349,6 +349,9 @@ file or folder of that name is left out, as SRC-14 and SRC-16 say. The stamp als
 corrector's revision. An export whose revision is not the running server's is incomplete
 (SRC-28), and its fingerprint cannot be taken, so it has moved (SRC-31). The first background
 pass after an upgrade rebuilds it at `<version>.1`.
+A `SKILL.md` a live revalidation downloads (SRC-21) is corrected the same way before it replaces
+the local copy, and its row in the record is replaced, or dropped when nothing is corrected any
+more. The record is deleted once it is empty.
 
 **SRC-30.** `<cache>/index.json` holds the fetch records of the served snapshot: each fetch's
 key, status, root, fingerprint, `built` and error. It holds no plugin: a plugin is harvested from

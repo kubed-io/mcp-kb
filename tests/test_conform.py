@@ -1,5 +1,7 @@
 """Correcting a third-party SKILL.md: the name rule's outcomes, YAML dates, and the tree walk."""
 
+from pathlib import PurePosixPath
+
 import pytest
 import yaml
 
@@ -95,3 +97,11 @@ def test_a_tree_corrects_each_outermost_skill_below_its_root(tmp_path):
         assert (tmp_path / rel).read_bytes() == files[rel], rel
     assert b"name: a-b\n" in (tmp_path / "skills/a-b/SKILL.md").read_bytes()
     assert conform.tree(tmp_path / "absent") == {}
+
+
+def test_a_skill_file_not_on_disk_yet_applies_and_a_folder_in_its_place_does_not(tmp_path):
+    """A live download may land a ``SKILL.md`` the export lost (SRC-56)."""
+    rel = PurePosixPath("s/a/SKILL.md")
+    assert conform.applies(tmp_path, rel) is True
+    (tmp_path / "s/a/SKILL.md").mkdir(parents=True)
+    assert conform.applies(tmp_path, rel) is False

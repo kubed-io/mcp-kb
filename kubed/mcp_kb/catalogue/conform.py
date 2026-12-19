@@ -138,8 +138,11 @@ def correct(raw: bytes, folder: str) -> tuple[bytes, Correction | None]:
 def applies(root: Path, rel: PurePosixPath) -> bool:
     """Whether the file at ``rel`` below ``root`` is a ``SKILL.md`` to correct.
 
-    It is a regular file, not a link, in a folder of its own: an export-root
-    ``SKILL.md`` has no folder name to fall back on. A hidden path is left out
+    It is in a folder of its own: an export-root ``SKILL.md`` has no folder
+    name to fall back on. A path already there must be a regular file, not a
+    link; one not there yet applies, because a live download may land a
+    ``SKILL.md`` the export lost, and it is corrected before it lands
+    (SRC-56). A hidden path is left out
     as it is everywhere (SKL-3), and so is a ``SKILL.md`` inside another skill's
     folder, which is one of that skill's files (SKL-1) and which a correction
     would change for no skill's sake.
@@ -149,7 +152,7 @@ def applies(root: Path, rel: PurePosixPath) -> bool:
     if harvest.hidden(Path(*rel.parts)):
         return False
     path = root / rel
-    if path.is_symlink() or not path.is_file():
+    if path.is_symlink() or (path.exists() and not path.is_file()):
         return False
     return not any(
         (root / parent / harvest.MAIN_FILE).is_file() for parent in rel.parents[1:-1]

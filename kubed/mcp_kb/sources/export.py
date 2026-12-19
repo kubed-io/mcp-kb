@@ -42,8 +42,10 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import re
 import shutil
+import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -82,6 +84,37 @@ def corrections(root: Path) -> dict[str, Correction]:
     except (OSError, ValueError):
         return {}
     return record if isinstance(record, dict) else {}
+
+
+def record_correction(root: Path, folder: str, row: Correction | None) -> None:
+    """Set ``folder``'s row in the export's record, or drop it when ``row`` is None.
+
+    What a live download calls once it has replaced a ``SKILL.md`` (SRC-56):
+    the record says what the tree being served holds, so a fix upstream takes
+    its row with it, and a record left empty is deleted, as ``ensure`` writes
+    none for a tree with nothing corrected. Written through ``.work/`` and a
+    replace, as the download itself is, so a reader never sees half a record.
+    No lock: only the single-flight revalidation pass downloads into an export.
+    """
+    record = corrections(root)
+    if row is None:
+        record.pop(folder, None)
+    else:
+        record[folder] = row
+    target = root / CORRECTIONS_FILE
+    if not record:
+        target.unlink(missing_ok=True)
+        return
+    handle, name = tempfile.mkstemp(dir=workspace(root.parent), prefix=WORK_PREFIX)
+    os.close(handle)
+    tmp = Path(name)
+    try:
+        tmp.write_text(
+            json.dumps(record, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        tmp.replace(target)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 # Where a file being written *into* an export is staged. A sibling of the

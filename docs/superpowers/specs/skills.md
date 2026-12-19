@@ -377,6 +377,7 @@ as it is served. From that request on, a skill's files, its `_manifest`, its ext
 the plugin's agents and prompts describe the new bytes. So an edit is served once a revalidation
 has seen it: about 2 seconds and one revalidation behind under steady traffic, and one request
 behind on a quiet server. A request that arrives while a refresh is publishing re-reads nothing.
+A `SKILL.md` a revalidation downloads is corrected first (SRC-56).
 
 **SKL-38.** A fetch revalidated within the last 2 seconds, counted from when that revalidation
 ended, is not revalidated again. One revalidation request times out after 1 second. A
