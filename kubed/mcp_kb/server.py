@@ -37,6 +37,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import tempfile
 import threading
 import time
 from collections.abc import AsyncIterator, Callable, Iterable
@@ -65,11 +66,29 @@ from .catalogue.uris import Catalogue
 from .config import Config
 from .plugins import Fetch, Plugin, declared_plugins, marketplace_fetches
 from .plugins.marketplace import find_marketplace, read_marketplace
-from .sources import SourceLoader, loaders, not_in, plugin_root
+from .sources import CacheUnwritable, SourceLoader, loaders, not_in, plugin_root
 
 log = logging.getLogger(__name__)
 
 INDEX_FILE = "index.json"
+
+
+def _require_writable(config: Config, cache: Path) -> None:
+    """Refuse a cache a git or WebDAV source cannot be fetched into (SRC-55).
+
+    A write is the test the fetches will face: the folder may not exist yet,
+    and ``os.access`` does not see NFS root squash or a security module. A
+    config with only ``file://`` sources is not checked: its fetches never
+    write here (SRC-55).
+    """
+    if not any(s.backend in ("git", "webdav") for s in config.sources):
+        return
+    try:
+        cache.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=cache):
+            pass
+    except OSError as exc:
+        raise CacheUnwritable(cache, exc.strerror or str(exc)) from exc
 
 
 class KnowledgeBase:
@@ -83,6 +102,7 @@ class KnowledgeBase:
         self.config = config
         self.cache = cache
         self.index_path = cache / INDEX_FILE
+        _require_writable(config, cache)
         self.loaders = loaders(config, cache)
         # Every write of the records, the harvests and self.snapshot happens
         # under this, so two refreshes triggered at once still swap in a single
@@ -219,7 +239,8 @@ class KnowledgeBase:
             if not _serving(record):
                 errors[name] = record.error or "the marketplace could not be fetched"
                 continue
-            root = plugin_root(Path(record.root or ""), address.subdir)
+            tree = Path(record.root or "")
+            root = plugin_root(tree, address.subdir, self._loader(fetch).moves(tree))
             if root is None:
                 errors[name] = not_in(address.subdir, fetch.key)
                 continue
@@ -295,12 +316,14 @@ class KnowledgeBase:
         """
         if not _serving(fetch):
             return plugin, failed_plugin(plugin, fetch.error or "the fetch failed")
-        root = plugin_root(Path(fetch.root or ""), plugin.subdir)
+        tree = Path(fetch.root or "")
+        moves = self._loader(plugin.fetch).moves(tree)
+        root = plugin_root(tree, plugin.subdir, moves)
         if root is None:
             refusal = not_in(plugin.subdir, plugin.fetch.key)
             return plugin, failed_plugin(plugin, refusal)
         try:
-            plugin, globs = with_manifest(plugin, root)
+            plugin, globs = with_manifest(plugin, root, moves)
         except ValueError as exc:
             # An OSError behind the read quotes the cache path; /health is
             # published, so the root comes back out of it here as everywhere.
@@ -470,6 +493,18 @@ class KnowledgeBase:
         if record is None or not _serving(record):
             return None
         return Path(record.root or "")
+
+    def served_moves(self, key: str) -> dict[str, str]:
+        """The folders the tree served for fetch ``key`` renamed, ``{upstream:
+        served}``: ``{}`` when nothing is served, or the tree renamed none.
+
+        Read through the fetch's loader, so a ``file://`` tree's record is never
+        read (SRC-57). Takes no lock, for the reason ``served_tree`` takes none.
+        """
+        tree = self.served_tree(key)
+        if tree is None:
+            return {}
+        return self.loaders[key.partition("://")[0]].moves(tree)
 
     async def refresh_async(self, **kwargs) -> list[str]:
         """``refresh`` off the event loop, because all of it blocks."""

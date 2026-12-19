@@ -249,7 +249,12 @@ cloned again.
 | anything else | a branch of that name, else a tag | `ref '<ref>' not found` |
 
 **SRC-14.** The commit's tree is exported to `<cache>/src/<slug>/<commit>`. A symlink in it is
-exported as a regular file whose text is the link target.
+exported as a regular file whose text is the link target. A submodule entry (a gitlink) is skipped:
+its content is not in the repository, so its path is absent from the export. An entry whose name
+starts `.mcp-kb-` (kb's own stamps), a file or a folder and everything under it, is left out of the
+export. An entry that is not one plain name on every platform (made only of dots and spaces, holding
+`/`, `\` or NUL, or starting with a drive such as `C:`) fails the fetch with
+`the tree holds an entry named '<name>'`.
 
 **SRC-15.** A git error reporting an authentication replay or an authentication requirement is an
 access refusal ([SRC-41](#startup)).
@@ -336,6 +341,37 @@ it, at `<version>.1`, then `.2`, and so on.
 rest are deleted once their mtime is 15 minutes old. Leftover `.tmp-` and `.discard-` directories
 go too, and `.work/` files 15 minutes old.
 
+**SRC-56.** A git or WebDAV export is corrected (SKL-66, SKL-68) after it is built and before
+its stamp is written. What was corrected is recorded at the export's root in
+`.mcp-kb-corrections.json`, keyed by each corrected `SKILL.md`'s served folder relative to the
+export root. A renamed folder's entry holds its upstream and served paths. A folder SKL-68 left
+for a collision is keyed by its upstream path and holds the reason. The record is written only
+when it holds an entry, and it counts towards the export's files (SRC-32). It has one writer, at
+an export's build and at a live download alike: the whole record, through a temporary file and
+a rename, deleted once it is empty. An upstream file or folder of that name is left out, as
+SRC-14 and SRC-16 say. The stamp also holds the corrector's revision. An export whose revision is
+not the running server's, or whose record is there but does not read as a JSON object, is
+incomplete (SRC-28), and its fingerprint cannot be taken, so it has moved (SRC-31). The next
+background pass rebuilds it at `<version>.1`.
+A `SKILL.md` a live revalidation downloads (SRC-21) is corrected the same way before it replaces
+the local copy. Its entry in the record is replaced, or dropped when nothing is corrected any
+more, but a renamed folder's two paths, and a collision's reason, stay. A live download that
+finds the record unreadable fails as SRC-23 says, and writes nothing.
+
+**SRC-57.** Every path an operator or a publisher writes names the upstream tree, whatever
+SKL-68 renamed: a `//subdir`, the `skills` folders of a manifest, a marketplace entry or a
+declared plugin, and a live fetch's ETag record. kb translates each to the served tree through
+the record's paths (SRC-56), segment by segment, in four places:
+- a `//subdir` that names a renamed folder or passes through one;
+- a declared `skills` folder, which kb then also hands the plugin layer in its served form;
+- the file a live revalidation downloads;
+- the local copy that revalidation checks for.
+
+An error naming a `//subdir` quotes it as written. A `file://` fetch is never translated, and its
+`.mcp-kb-corrections.json` is never read. `files:` and `prompts:` globs, and the plugin-root
+fallback (SKL-30), match the served tree as it is: a path naming a renamed folder by its upstream
+name finds nothing.
+
 **SRC-30.** `<cache>/index.json` holds the fetch records of the served snapshot: each fetch's
 key, status, root, fingerprint, `built` and error. It holds no plugin: a plugin is harvested from
 its tree on disk (SRC-37). It is written atomically at boot and after every rebuild. When it
@@ -388,10 +424,15 @@ else.
 **SRC-41.** A fetch built at boot whose server refuses its credentials exits the process with code
 3 and the error on stderr. A fetch kept from the index is not built and cannot.
 
+**SRC-55.** When a declared source's backend is `git` or `webdav` and the cache directory cannot be
+created or written, `mcp-kb serve` exits with code 2 before fetching anything, the folder, the
+reason and `CACHE_DIR` on stderr. A config with no git or webdav source does not check it, and
+SRC-30's warning covers an index that cannot be written later.
+
 | Exit code | Cause |
 |---|---|
 | 0 | `mcp-kb schema`, or a normal stop |
-| 2 | the config is unreadable, not YAML or invalid; or a bad command-line argument, or `CONFIG` is set |
+| 2 | the config is unreadable, not YAML or invalid; or a bad command-line argument, or `CONFIG` is set; or the cache folder of a git or WebDAV source cannot be written ([SRC-55](#startup)) |
 | 3 | a fetch built at boot had its credentials refused |
 
 ## Refresh

@@ -164,6 +164,20 @@ _QUIET: Mapping[str, Mapping[str, int]] = {
         "skill at %s is not a valid Agent Skill, so it is not served: %s": 2,
     },
 }
+# The plugin layer's line for each note it keeps of a plugin, and the note it
+# keeps for a declared skill folder that is not in the tree. ``QuietSelection``
+# drops it only for an upstream path kb translated (SRC-57), never by template.
+_NOTE_LINE = "plugin %s: %s"
+_NOT_A_FOLDER = "skills entry '{}' is not a folder in the plugin"
+# The notes of the plugin being added now, one ``_NOT_A_FOLDER`` per upstream
+# skill folder kb translated. Matched on the note alone, never the plugin name
+# the layer logs it under, which is its own and differs from the entry's when
+# the entry's name is not one it accepts. A context, as
+# ``_ENTERING`` is: the layer logs inside ``PluginSet.add``, on the thread and in
+# the context that adds, so another publish's or another server's never drops it.
+_MOVED_NOTES: ContextVar[frozenset[str]] = ContextVar(
+    "kb_moved_notes", default=frozenset()
+)
 
 _ENTRY = f"/{MAIN_FILE}"
 # kubed-mcp's reason for an agent whose rename is taken (PLUG-64).
@@ -275,6 +289,11 @@ def entry_for(
     nothing left to decide -- kb never adds a plugin whose entry names
     components beside a ``plugin.json`` (LIB-31) -- so it is dropped, and the
     conventions reach the layer beside a ``plugin.json`` too.
+
+    A declared skill folder that names one the export renamed is appended to
+    the entry's ``skills``, once, as the served tree holds it (``moved_skills``,
+    SRC-57): the layer reads ``plugin.json`` off disk, and its upstream path
+    names no folder there. ``strict`` is dropped then too, for the same reason.
     """
     if plugin.manifest_entry is not None:
         entry = dict(plugin.manifest_entry)
@@ -284,12 +303,23 @@ def entry_for(
             entry["skills"] = list(plugin.globs.skills)
     if not plugin.claude_format:
         entry["agents"] = []
+    drop_strict = False
+    if plugin.moved_skills:
+        listed = entry.get("skills")
+        skills = [listed] if isinstance(listed, str) else list(listed or [])
+        added = list(
+            dict.fromkeys(now for _, now in plugin.moved_skills if now not in skills)
+        )
+        if added:
+            entry["skills"] = [*skills, *added]
+            drop_strict = True
     if commands is not None:
         entry["commands"] = [
             "./" if path == "." else f"./{path}" for path in commands.entries
         ]
-        if entry.get("strict") is False:
-            del entry["strict"]
+        drop_strict = True
+    if drop_strict and entry.get("strict") is False:
+        del entry["strict"]
     return entry
 
 
@@ -306,6 +336,14 @@ class QuietSelection(logging.Filter):
     matched on its template and the number of its args, and each such skip
     logs one line, kb's. The skip is still in the layer's own record.
 
+    One note is dropped by its args too: that a declared skill folder is not a
+    folder in the plugin, for exactly the upstream paths kb translated to a
+    folder the export renamed (``moved_skills``, SRC-57). kb serves that folder
+    and hands the layer its served path, so the note is false; it would repeat
+    at every add. It is dropped only while that plugin is added, and for its
+    paths alone (``_MOVED_NOTES``), whatever name the layer logs it under; every
+    other line of ``"plugin %s: %s"`` is logged.
+
     Two kinds of skip are now said by nobody. A file kb did not select that the
     layer skips before kb's reader sees it -- at an index's name, with an
     unusable name, or unreadable -- is left out on purpose, as ``NOT_SELECTED``
@@ -320,6 +358,14 @@ class QuietSelection(logging.Filter):
         msg, args = record.msg, record.args
         if not isinstance(msg, str):
             return True
+        if (
+            record.name == "kubed.mcp.plugins"
+            and msg == _NOTE_LINE
+            and isinstance(args, tuple)
+            and len(args) == 2
+            and args[1] in _MOVED_NOTES.get()
+        ):
+            return False
         arity = _QUIET.get(record.name, {}).get(msg)
         return not (
             arity is not None and isinstance(args, tuple) and len(args) == arity
@@ -574,11 +620,14 @@ class SkillServing:
                     self._root_of(plugin),
                     commands,
                 )
-            served = staged.add(
-                plugin.address,
-                namespace=key[0],
-                manifest=entry_for(plugin, commands),
+            entry = entry_for(plugin, commands)
+            moved = _MOVED_NOTES.set(
+                frozenset(_NOT_A_FOLDER.format(was) for was, _ in plugin.moved_skills)
             )
+            try:
+                served = staged.add(plugin.address, namespace=key[0], manifest=entry)
+            finally:
+                _MOVED_NOTES.reset(moved)
             return served, False
         except (PluginError, ValueError) as exc:
             self._prompt_reads.pop(key, None)
@@ -665,8 +714,11 @@ class SkillServing:
 
     def _root_of(self, plugin: Plugin) -> Path | None:
         """The folder ``plugin`` is served from now, or None."""
-        tree = self._knowledge_base.served_tree(plugin.fetch.key)
-        return None if tree is None else plugin_root(tree, plugin.subdir)
+        key = plugin.fetch.key
+        tree = self._knowledge_base.served_tree(key)
+        if tree is None:
+            return None
+        return plugin_root(tree, plugin.subdir, self._knowledge_base.served_moves(key))
 
     def _watch(
         self,
@@ -733,7 +785,8 @@ class SkillServing:
             roots += [(Path(read_from), False), (tree, True)]
         served = self._knowledge_base.served_tree(plugin.fetch.key)
         if served is not None:
-            root = plugin_root(served, plugin.subdir)
+            moves = self._knowledge_base.served_moves(plugin.fetch.key)
+            root = plugin_root(served, plugin.subdir, moves)
             roots += [] if root is None else [(root, False)]
             roots.append((served, True))
         return sorted(roots, key=lambda pair: len(str(pair[0])), reverse=True)
@@ -819,6 +872,9 @@ class SkillServing:
         plugin_skills: dict[str, tuple[int, list[dict[str, str]]]] = {}
         plugin_prompts: dict[str, tuple[int, list[dict[str, str]]]] = {}
         plugin_agents: dict[str, tuple[int, list[dict[str, str]]]] = {}
+        # Each plugin's ``corrected`` rows for the skills both kb and the layer
+        # serve, from the first library that adds it (SKL-67).
+        plugin_corrected: dict[str, list[dict]] = {}
         for lib, plugin, served in added:
             served_prompts, skipped = self._prompts_of(
                 plugin, served, reads, snapshot.commands.get(plugin.id), noted
@@ -835,6 +891,13 @@ class SkillServing:
             # A folder with a row is said by ``log_changes``, with its reason.
             listed = {row["path"] for row in skill_rows}
             folders = self._folders(plugin, found.get((lib.name, plugin.id)))
+            both = {folders.get(address) for address in mine & theirs}
+            if plugin.id not in plugin_corrected:
+                plugin_corrected[plugin.id] = [
+                    row
+                    for row in snapshot.corrections.get(plugin.id, ())
+                    if row["path"] in both
+                ]
             for address in sorted(mine - theirs):
                 gone.append(address)
                 if folders.get(address) in listed:
@@ -924,6 +987,11 @@ class SkillServing:
                 entry["skipped"] = skipped
             else:
                 entry.pop("skipped", None)
+            # Corrected and then refused is not corrected: it is not served.
+            if plugin_corrected.get(pid):
+                entry["corrected"] = plugin_corrected[pid]
+            else:
+                entry.pop("corrected", None)
             status_plugins[pid] = entry
         return replace(
             snapshot,

@@ -38,6 +38,7 @@ from kubed.mcp_kb.config import BasicAuth, Config, EnvRef
 from kubed.mcp_kb.plugins import Fetch
 from kubed.mcp_kb.sources import live
 from kubed.mcp_kb.sources.errors import SourceError
+from kubed.mcp_kb.sources.export import CORRECTIONS_FILE
 from tests.conftest import (
     DEEP_YAML,
     ext_request,
@@ -94,7 +95,8 @@ def no_ttl(monkeypatch):
     monkeypatch.setattr(live, "TTL_SECONDS", 0.0)
 
 
-def _knowledge_base(webdav, tmp_path, cache="live"):
+def _knowledge_base(webdav, tmp_path, cache="live", extra=None):
+    """``extra`` is one more plugin, and a library of its own to serve it."""
     config = Config.model_validate(
         {
             "sources": [
@@ -111,9 +113,13 @@ def _knowledge_base(webdav, tmp_path, cache="live"):
                     "source": KEY,
                     "prompts": ["prompts/*.md"],
                     "files": ["docs/**/*"],
-                }
+                },
+                *([extra] if extra else []),
             ],
-            "libraries": [{"name": "notes", "plugins": ["notes"]}],
+            "libraries": [
+                {"name": "notes", "plugins": ["notes"]},
+                *([{"name": extra["name"], "plugins": [extra["name"]]}] if extra else []),
+            ],
         }
     )
     return KnowledgeBase(config, tmp_path / "cache")
@@ -137,6 +143,76 @@ def test_an_edit_upstream_is_visible_on_the_next_read_without_a_refresh(
         "the first request after the pass"
     )
     assert knowledge_base.generation == 0, "no refresh happened; the read did the work"
+
+
+BROKEN = "---\nname: X Edited Upstream\ndescription: Edited.\n---\n\nedited in nextcloud, and longer\n"
+
+
+def test_a_live_edit_that_breaks_the_name_is_served_corrected(webdav, tmp_path):
+    """SRC-56: a downloaded ``SKILL.md`` is corrected before it replaces the
+    local copy, and its row is recorded at the export's root."""
+    knowledge_base = _knowledge_base(webdav, tmp_path)
+    assert "first" in read_served(knowledge_base, URI)
+    assert knowledge_base.snapshot.live.wait(5)
+
+    webdav.write("skills/x/SKILL.md", BROKEN)
+    landed(knowledge_base)
+
+    text = read_served(knowledge_base, URI)
+    assert text.startswith("---\nname: x\n") and "edited in nextcloud" in text
+    record = knowledge_base.served_tree(KEY) / CORRECTIONS_FILE
+    assert json.loads(record.read_text()) == {
+        "skills/x": {"name": {"from": "X Edited Upstream", "to": "x"}}
+    }
+
+
+DEEP = "---\nname: MFA Deepdive\ndescription: Deep.\n---\n\nfirst\n"
+RENAMED = "skill://notes/mfa-deepdive/SKILL.md"
+
+
+def test_a_live_edit_in_a_renamed_folder_is_served_where_it_is(webdav, tmp_path):
+    webdav.write("skills/MFA Deepdive/SKILL.md", DEEP)
+    webdav.write("skills/MFA Deepdive/notes.md", "kept\n")
+    deep = {"name": "deep", "source": f"{KEY}//skills/MFA Deepdive", "skills": ["."]}
+    knowledge_base = _knowledge_base(webdav, tmp_path, extra=deep)
+    assert read_served(knowledge_base, RENAMED).startswith("---\nname: mfa-deepdive\n")
+    assert knowledge_base.snapshot.live.wait(5)
+
+    webdav.write(
+        "skills/MFA Deepdive/SKILL.md",
+        DEEP.replace("MFA Deepdive", "MFA Deep Dive").replace("first", "edited upstream, and longer"),
+    )
+    landed(knowledge_base)
+
+    text = read_served(knowledge_base, RENAMED)
+    assert text.startswith("---\nname: mfa-deepdive\n") and "edited upstream, and longer" in text
+    assert "edited upstream, and longer" in read_served(
+        knowledge_base, "skill://deep/mfa-deepdive/SKILL.md"
+    )
+    tree = knowledge_base.served_tree(KEY)
+    assert not (tree / "skills/MFA Deepdive").exists()
+    assert knowledge_base.snapshot.stats(KEY)["fetched"] == 1, "nothing unchanged was fetched"
+    assert json.loads((tree / CORRECTIONS_FILE).read_text())["skills/mfa-deepdive"] == {
+        "folder": {"from": "skills/MFA Deepdive", "to": "skills/mfa-deepdive"},
+        "name": {"from": "MFA Deep Dive", "to": "mfa-deepdive"},
+    }
+
+
+def test_a_live_fix_upstream_drops_its_row(webdav, tmp_path):
+    """SRC-56: a download with nothing left to correct drops its folder's row,
+    and the record goes once it is empty."""
+    webdav.write("skills/x/SKILL.md", BROKEN)
+    knowledge_base = _knowledge_base(webdav, tmp_path)
+    record = knowledge_base.served_tree(KEY) / CORRECTIONS_FILE
+    assert "skills/x" in json.loads(record.read_text())
+    assert read_served(knowledge_base, URI) is not None
+    assert knowledge_base.snapshot.live.wait(5)
+
+    webdav.write("skills/x/SKILL.md", EDITED + "\nand longer still\n")
+    landed(knowledge_base)
+
+    assert "and longer still" in read_served(knowledge_base, URI)
+    assert not record.exists()
 
 
 def test_the_rereading_read_builds_the_set_it_reread(webdav, tmp_path):
@@ -606,6 +682,8 @@ def test_a_failed_revalidation_says_nothing_about_the_credentials(
 ):
     knowledge_base = _knowledge_base(webdav, tmp_path)
     read_served(knowledge_base, URI)
+    # The pass in flight, which must not be the one that meets the stopped server.
+    assert knowledge_base.snapshot.live.wait(5)
     webdav.stop()
 
     with caplog.at_level("WARNING"):
@@ -622,6 +700,8 @@ def test_a_failed_revalidation_names_the_source_once(webdav, tmp_path, caplog):
     `notes://kb: revalidating … failed: notes://kb: …` reads as two fetches."""
     knowledge_base = _knowledge_base(webdav, tmp_path)
     read_served(knowledge_base, URI)
+    # The pass in flight, which must not be the one that meets the stopped server.
+    assert knowledge_base.snapshot.live.wait(5)
     webdav.stop()
 
     with caplog.at_level("WARNING"):
@@ -681,6 +761,8 @@ async def test_health_says_a_live_source_is_cooling_after_a_failure(
     from "we stopped asking"."""
     knowledge_base = _knowledge_base(webdav, tmp_path)
     read_served(knowledge_base, URI)
+    # The pass in flight, which must not be the one that meets the wedged server.
+    assert knowledge_base.snapshot.live.wait(5)
     monkeypatch.setattr(live, "remote_etags", _wedged)
     landed(knowledge_base)
 
@@ -964,11 +1046,11 @@ def test_a_retired_revalidator_stops_between_files_and_ignores_kicks(
     downloads = []
     real = live.download
 
-    def download(fetch, root, rel, fs):
+    def download(fetch, root, rel, fs, to=None):
         downloads.append(rel)
         if len(downloads) == 1:
             revalidator.retire()
-        return real(fetch, root, rel, fs)
+        return real(fetch, root, rel, fs, to=to)
 
     monkeypatch.setattr(live, "download", download)
 
@@ -1017,11 +1099,11 @@ def test_a_pass_that_raises_releases_the_flag(webdav, tmp_path, monkeypatch):
     real = live.download
     failed = []
 
-    def download(*args):
+    def download(*args, **kwargs):
         if not failed:
             failed.append(args[2])
             raise OSError("No space left on device")
-        return real(*args)
+        return real(*args, **kwargs)
 
     monkeypatch.setattr(live, "download", download)
 
@@ -1072,7 +1154,7 @@ def test_a_failed_download_names_its_file_once(webdav, tmp_path, monkeypatch, ca
     kb = _knowledge_base(webdav, tmp_path)
     webdav.skill("x", "edited in nextcloud, and rather longer than before")
 
-    def refused(fetch, root, rel, fs):
+    def refused(fetch, root, rel, fs, to=None):
         raise SourceError(f"{KEY}: fetch of skills/x/SKILL.md failed: HTTP 500")
 
     monkeypatch.setattr(live, "download", refused)
@@ -1091,7 +1173,7 @@ def test_a_full_disk_names_no_cache_path(webdav, tmp_path, monkeypatch, caplog):
     webdav.skill("x", "edited in nextcloud, and rather longer than before")
     staged = str(tmp_path / "cache" / "src" / "notes-kb" / ".work" / "kb-tmp")
 
-    def full(fetch, root, rel, fs):
+    def full(fetch, root, rel, fs, to=None):
         raise OSError(28, "No space left on device", staged)
 
     monkeypatch.setattr(live, "download", full)
@@ -1285,6 +1367,8 @@ def test_a_live_agent_edit_reads_after_trust(webdav, tmp_path, clock, caplog):
         return await ext_request(client, "agents/get", name=name)
 
     assert run_client(knowledge_base, served)["instructions"] == "Help first."
+    # The boot publish's pass, which must not be the one that sees the edit.
+    assert knowledge_base.snapshot.live.wait(5)
 
     def edit(text: str):
         webdav.write("agents/helper.md", text)
@@ -1401,6 +1485,8 @@ def test_a_live_agent_saved_with_an_unusable_name_keeps_its_name(
         return {card["name"] for card in listed}
 
     assert run_client(knowledge_base, names) == {"notes_helper"}
+    # The boot publish's pass, which must not be the one that sees the edit.
+    assert knowledge_base.snapshot.live.wait(5)
 
     webdav.write(
         "agents/helper.md",
@@ -1449,6 +1535,8 @@ def test_a_live_edit_taking_a_twins_name_serves_the_first_in_path_order(
         return {card["name"] for card in listed}
 
     assert run_client(knowledge_base, names) == {"notes_alpha", "notes_helper"}
+    # The boot publish's pass, which must not be the one that sees the edit.
+    assert knowledge_base.snapshot.live.wait(5)
 
     webdav.write(
         "agents/alpha.md",
@@ -1494,6 +1582,8 @@ def test_a_live_watch_stamps_the_agents_the_manifest_lists(webdav, tmp_path, clo
 
     assert run_client(knowledge_base, twice)[1]["instructions"] == "Role first."
     generation = mcp.generation
+    # The boot publish's pass, which must not be the one that sees the edit.
+    assert knowledge_base.snapshot.live.wait(5)
 
     webdav.write(
         "agents/old.md",
@@ -1983,10 +2073,20 @@ def landed(kb) -> None:
 
     Waiting on the pass in flight alone is not enough: it may have listed
     before the test's edit, and then brings nothing down. So: wait for it,
-    kick one, and wait for that one too (D12)."""
+    kick one, and wait for that one too (D12). The kick must start a pass. One
+    that does not means the pass in flight ended after the clock moved, so it
+    stamped the fetch fresh; or it failed and cooled the fetch; or the
+    revalidator is retired. Fail there, loudly, rather than return having
+    waited on a pass that never saw the edit."""
     revalidator = kb.snapshot.live
     assert revalidator.wait(5)
+    before = revalidator._thread
     revalidator.revalidate(kb.index.get("notes/x").path.parent)
+    assert revalidator._thread is not before, (
+        "no pass started: the pass in flight ended after the clock moved, failed "
+        "and cooled the fetch, or the revalidator is retired; wait for it "
+        "(knowledge_base.snapshot.live.wait(5)) before the edit or the failure"
+    )
     assert revalidator.wait(5)
 
 
