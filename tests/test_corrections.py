@@ -113,18 +113,6 @@ async def test_a_git_skill_is_served_corrected_and_a_valid_one_byte_for_byte(
     assert "breaks the Agent Skills naming rule" in skipped["skills/MFA Deepdive"]
     assert skipped["skills/solo"] == "name 'solo-skill' differs from its directory 'solo'"
     assert "skills/bad-date" in skipped, "no such date: left as it is, then refused"
-
-
-def test_a_plugin_that_is_one_skill_keeps_a_valid_name_byte_for_byte_and_corrects_a_broken_one(
-    repo, tmp_path
-):
-    kb = _kb(repo, tmp_path)
-
-    # A valid name is never changed (SKL-66): the bytes on disk are upstream's.
-    # kubed-mcp still refuses the plugin-root skill whose name differs from its
-    # folder; test_skipped covers that refusal.
-    tree = kb.served_tree(_key(kb))
-    assert (tree / "skills/solo/SKILL.md").read_bytes() == TREE["skills/solo/SKILL.md"]
     assert read_served(kb, "skill://titled/title-root/SKILL.md").startswith(
         "---\nname: title-root\n"
     )

@@ -80,6 +80,7 @@ def test_a_date_name_is_converted_and_then_keeps_the_rule():
         (b"---\nname: Title Case\n---\nB\xff\n", "title-case"),            # not UTF-8
         (b"---\nname: Title Case\nverified: 2026-02-30\n---\nB\n", "title-case"),  # no such date
         (DEEP, "title-case"),                                               # overflows the stack
+        (b"---\r\nname: Title Case\r\n---\r\nB\r\n", "title-case"),         # CRLF delimiters
     ],
 )
 def test_what_is_not_corrected_is_left_byte_for_byte(raw, folder):

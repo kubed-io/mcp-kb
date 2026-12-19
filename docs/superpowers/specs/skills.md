@@ -60,6 +60,7 @@ serves the corrected file:
   - one below a folder, other than the tree's root, that holds a `SKILL.md` of its own;
   - one that is not UTF-8;
   - one whose frontmatter does not parse, is not a mapping, or has a key that is not a string;
+  - one whose frontmatter's `---` delimiter lines end in CRLF;
   - every file of a `file://` fetch, which is served in place (SRC-20).
 
 **SKL-67.** Each skill SKL-66 corrected that the plugin layer serves is a row under its
