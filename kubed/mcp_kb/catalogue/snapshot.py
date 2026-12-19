@@ -51,10 +51,11 @@ from ..sources import AccessRefused, SourceError, SourceLoader
 from ..sources.live import Revalidator, is_live
 from . import harvest
 from .agents import ServedAgent
+from .conform import naming_problem
 from .index import FetchRecord, now
 from .prompts import FilePrompt
 from .rules import ServedRule
-from .skills import LibraryFiles, Skill, SkillIndex, load_skills, naming_problem
+from .skills import LibraryFiles, Skill, SkillIndex, load_skills
 from .uris import RESERVED_NAMES, SCHEME, Catalogue, LibraryText, _count, uri_for
 
 log = logging.getLogger(__name__)

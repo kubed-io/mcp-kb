@@ -19,7 +19,6 @@ to copy them onto.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -31,24 +30,11 @@ import yaml
 from ..mcp.scope import EVERYTHING, Scope
 from . import harvest
 
+# The naming rule lives in conform.py; it stays importable from here.
+from .conform import NAME, NAME_MAX, naming_problem  # noqa: F401
+
 if TYPE_CHECKING:
     from ..plugins import Plugin
-
-# The Agent Skills naming rule: lowercase letters, digits and single hyphens,
-# neither first nor last. It is also what keeps a name one URI segment.
-NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-NAME_MAX = 64
-
-
-def naming_problem(name: str) -> str | None:
-    """Why ``name`` breaks the Agent Skills naming rule, or None when it keeps it."""
-    if len(name) <= NAME_MAX and NAME.fullmatch(name):
-        return None
-    return (
-        f"name {name!r} breaks the Agent Skills naming rule: 1-{NAME_MAX}"
-        " lowercase letters, digits and single hyphens, not first or last"
-    )
-
 
 @dataclass(frozen=True)
 class Skill:
