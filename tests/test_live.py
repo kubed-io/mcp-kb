@@ -606,6 +606,8 @@ def test_a_failed_revalidation_says_nothing_about_the_credentials(
 ):
     knowledge_base = _knowledge_base(webdav, tmp_path)
     read_served(knowledge_base, URI)
+    # The pass in flight, which must not be the one that meets the stopped server.
+    assert knowledge_base.snapshot.live.wait(5)
     webdav.stop()
 
     with caplog.at_level("WARNING"):
@@ -622,6 +624,8 @@ def test_a_failed_revalidation_names_the_source_once(webdav, tmp_path, caplog):
     `notes://kb: revalidating … failed: notes://kb: …` reads as two fetches."""
     knowledge_base = _knowledge_base(webdav, tmp_path)
     read_served(knowledge_base, URI)
+    # The pass in flight, which must not be the one that meets the stopped server.
+    assert knowledge_base.snapshot.live.wait(5)
     webdav.stop()
 
     with caplog.at_level("WARNING"):
@@ -681,6 +685,8 @@ async def test_health_says_a_live_source_is_cooling_after_a_failure(
     from "we stopped asking"."""
     knowledge_base = _knowledge_base(webdav, tmp_path)
     read_served(knowledge_base, URI)
+    # The pass in flight, which must not be the one that meets the wedged server.
+    assert knowledge_base.snapshot.live.wait(5)
     monkeypatch.setattr(live, "remote_etags", _wedged)
     landed(knowledge_base)
 
@@ -1285,6 +1291,8 @@ def test_a_live_agent_edit_reads_after_trust(webdav, tmp_path, clock, caplog):
         return await ext_request(client, "agents/get", name=name)
 
     assert run_client(knowledge_base, served)["instructions"] == "Help first."
+    # The boot publish's pass, which must not be the one that sees the edit.
+    assert knowledge_base.snapshot.live.wait(5)
 
     def edit(text: str):
         webdav.write("agents/helper.md", text)
@@ -1401,6 +1409,8 @@ def test_a_live_agent_saved_with_an_unusable_name_keeps_its_name(
         return {card["name"] for card in listed}
 
     assert run_client(knowledge_base, names) == {"notes_helper"}
+    # The boot publish's pass, which must not be the one that sees the edit.
+    assert knowledge_base.snapshot.live.wait(5)
 
     webdav.write(
         "agents/helper.md",
@@ -1449,6 +1459,8 @@ def test_a_live_edit_taking_a_twins_name_serves_the_first_in_path_order(
         return {card["name"] for card in listed}
 
     assert run_client(knowledge_base, names) == {"notes_alpha", "notes_helper"}
+    # The boot publish's pass, which must not be the one that sees the edit.
+    assert knowledge_base.snapshot.live.wait(5)
 
     webdav.write(
         "agents/alpha.md",
@@ -1494,6 +1506,8 @@ def test_a_live_watch_stamps_the_agents_the_manifest_lists(webdav, tmp_path, clo
 
     assert run_client(knowledge_base, twice)[1]["instructions"] == "Role first."
     generation = mcp.generation
+    # The boot publish's pass, which must not be the one that sees the edit.
+    assert knowledge_base.snapshot.live.wait(5)
 
     webdav.write(
         "agents/old.md",
@@ -1983,10 +1997,20 @@ def landed(kb) -> None:
 
     Waiting on the pass in flight alone is not enough: it may have listed
     before the test's edit, and then brings nothing down. So: wait for it,
-    kick one, and wait for that one too (D12)."""
+    kick one, and wait for that one too (D12). The kick must start a pass. One
+    that does not means the pass in flight ended after the clock moved, so it
+    stamped the fetch fresh; or it failed and cooled the fetch; or the
+    revalidator is retired. Fail there, loudly, rather than return having
+    waited on a pass that never saw the edit."""
     revalidator = kb.snapshot.live
     assert revalidator.wait(5)
+    before = revalidator._thread
     revalidator.revalidate(kb.index.get("notes/x").path.parent)
+    assert revalidator._thread is not before, (
+        "no pass started: the pass in flight ended after the clock moved, failed "
+        "and cooled the fetch, or the revalidator is retired; wait for it "
+        "(knowledge_base.snapshot.live.wait(5)) before the edit or the failure"
+    )
     assert revalidator.wait(5)
 
 
