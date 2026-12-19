@@ -72,11 +72,13 @@ def create_app(
     )
 
     # kubed-mcp is handed kb's own address, never a cache path: the trees it
-    # reads are the ones kb serves, the last good one included.
+    # reads are the ones kb serves, the last good one included, and a subdir
+    # is translated through the folders that tree renamed, as kb's is (SRC-57).
     mcp.add_loader(
         ServedTrees(
             (*BUILTIN_SCHEMES, *(source.name for source in config.sources)),
             knowledge_base.served_tree,
+            knowledge_base.served_moves,
         )
     )
 

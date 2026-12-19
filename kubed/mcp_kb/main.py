@@ -23,7 +23,7 @@ from collections.abc import Sequence
 from .app import create_app
 from .config import ConfigError, load, schema
 from .server import KnowledgeBase
-from .sources import AccessRefused
+from .sources import AccessRefused, CacheUnwritable
 
 COMMANDS = ("serve", "schema")
 """The words ``mcp-kb`` takes in front: anything else is served, every token
@@ -154,6 +154,9 @@ def main(argv: list[str] | None = None) -> None:
     configure_logging(config.logging.level)
     try:
         knowledge_base = KnowledgeBase(config, config.cache_dir)
+    except CacheUnwritable as exc:
+        print(f"mcp-kb: {exc}", file=sys.stderr)
+        raise SystemExit(2) from exc
     except AccessRefused as exc:
         # Exit rather than serve without it: see KnowledgeBase._cold_start.
         print(f"mcp-kb: {exc}", file=sys.stderr)

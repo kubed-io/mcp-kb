@@ -48,11 +48,12 @@ import logging
 import threading
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..plugins import Fetch
+from .export import folder_map, served_path
 from .webdav import client, download, recorded_etags, remote_etags
 
 if TYPE_CHECKING:
@@ -102,6 +103,8 @@ class _Live:
     fetch: Fetch
     root: Path
     etags: dict[str, str]
+    # Upstream folder -> served folder, as the export was built (SRC-57).
+    moves: dict[str, str] = field(default_factory=dict)
     fs: WebdavFileSystem | None = None
     revalidated: int = 0
     fetched: int = 0
@@ -129,7 +132,12 @@ class Revalidator:
         cooldown: float | None = None,
     ):
         self._fetches = [
-            _Live(fetch=fetch, root=root.resolve(), etags=recorded_etags(root))
+            _Live(
+                fetch=fetch,
+                root=root.resolve(),
+                etags=recorded_etags(root),
+                moves=folder_map(root),
+            )
             for fetch, root in fetches
         ]
         # Read from the module rather than defaulted in the signature, so the
@@ -259,8 +267,9 @@ class Revalidator:
                 if etag is None:
                     continue
                 live.revalidated += 1
-                if etag != live.etags[rel] or not (live.root / rel).is_file():
-                    download(live.fetch, live.root, rel, fs)
+                served = served_path(live.moves, rel)
+                if etag != live.etags[rel] or not (live.root / served).is_file():
+                    download(live.fetch, live.root, rel, fs, to=served)
                     live.etags[rel] = etag
                     live.fetched += 1
         except Exception as exc:  # noqa: BLE001 - a flaky server is not a failed read

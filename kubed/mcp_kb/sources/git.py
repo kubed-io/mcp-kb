@@ -30,11 +30,16 @@ Three things this module is careful about, each for a reason:
   nothing that lands under the cache, in a log line or in an error carries the
   secret.
 
-One backend-visible difference worth knowing: a symlink in a repository is
-exported as a regular file holding the link's target as its text, because
-fsspec's ``GitFileSystem`` does not recreate links. It escapes nothing, but the
-same tree behind ``file://`` is harvested with the link resolved and then
-excluded by the containment guard, so the two backends serve it differently.
+The export is this module's own walk of the commit's tree, and it writes
+what a plain directory can hold and nothing else. A folder is a folder and a
+file is a file, an executable one included, written without its exec bit. A
+symlink is a regular file holding the link's target as its text: it escapes
+nothing, but the same tree behind ``file://`` is harvested with the link
+resolved and then excluded by the containment guard, so the two backends serve
+it differently. A submodule (a gitlink) is left out: its content is another
+repository's commit, which this clone does not have, so its path is absent.
+An entry named like kb's own stamps (``.mcp-kb-``), at any depth, is left out
+too.
 
 Read-only throughout: a fetch is fetched from and never pushed to, and the
 working copy that would let anything write back is never created.
@@ -44,15 +49,15 @@ from __future__ import annotations
 
 import re
 import shutil
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 import pygit2
-from fsspec.implementations.git import GitFileSystem
 
+from ..catalogue import conform
 from ..config import ConfigError
 from ..plugins import Fetch
 from .errors import AccessRefused, SourceError
-from .export import Exports
+from .export import RESERVED, UNREADABLE_RECORD, Exports, read_record
 
 # Written at the root of an export: the commit it holds, then how many files it
 # took. Hidden, so harvest.py's dot-file rule keeps it out of every listing by
@@ -87,6 +92,13 @@ def fingerprint_git(fetch: Fetch, cache: Path, root: Path) -> dict:
     exported = exports.exported(root)
     if exported is None:
         raise SourceError(f"{fetch.key}: nothing exported under the cache")
+    # An export an older kb wrote, or one made under an older rule, stands at
+    # the same version, so nothing else here would move: a fingerprint that
+    # cannot be taken has moved, and the first pass rebuilds it (SRC-56).
+    if exports.revision(root) != conform.REVISION:
+        raise SourceError(f"{fetch.key}: the export predates this server's corrections")
+    if read_record(root) is None:
+        raise SourceError(f"{fetch.key}: {UNREADABLE_RECORD}")
     return {
         "commit": exported[0],
         "files": exports.count(root),
@@ -309,7 +321,46 @@ def _export(fetch: Fetch, cache: Path, bare: str, commit: str) -> Path:
     """``commit``'s tree at ``<cache>/src/<slug>/<commit>``, renamed in whole."""
 
     def build(tmp: Path) -> None:
-        fs = GitFileSystem(path=bare, ref=commit, skip_instance_cache=True)
-        fs.get("", str(tmp), recursive=True)
+        repo = pygit2.Repository(bare)
+        _write_tree(fetch, repo, repo[commit].peel(pygit2.Tree), tmp)
 
     return _exports(fetch, cache).ensure(commit, build)
+
+
+# A blob's modes: a file, an executable and a symlink are each written as a
+# regular file holding the blob's bytes (SRC-14).
+_BLOBS = frozenset(
+    {
+        pygit2.GIT_FILEMODE_BLOB,
+        pygit2.GIT_FILEMODE_BLOB_EXECUTABLE,
+        pygit2.GIT_FILEMODE_LINK,
+    }
+)
+
+
+def _write_tree(
+    fetch: Fetch, repo: pygit2.Repository, tree: pygit2.Tree, dest: Path
+) -> None:
+    """``tree`` written to ``dest``, gitlinks and ``RESERVED`` names skipped (SRC-14).
+
+    A gitlink's id is never looked up: it names a commit of the submodule's
+    repository, which is not in this one.
+    """
+    dest.mkdir(parents=True, exist_ok=True)
+    for entry in tree:
+        name = entry.name
+        windows = PureWindowsPath(name)
+        if (
+            not name.strip(". ")
+            or "\0" in name
+            or windows.anchor
+            or windows.parts != (name,)
+        ):
+            raise SourceError(f"{fetch.key}: the tree holds an entry named {name!r}")
+        if name.startswith(RESERVED):
+            continue
+        mode = entry.filemode
+        if mode == pygit2.GIT_FILEMODE_TREE:
+            _write_tree(fetch, repo, repo[entry.id], dest / name)
+        elif mode in _BLOBS:
+            (dest / name).write_bytes(repo[entry.id].data)

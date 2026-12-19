@@ -17,6 +17,7 @@ import os
 import subprocess
 import threading
 import time
+from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from types import SimpleNamespace
@@ -38,6 +39,7 @@ from kubed.mcp_kb.sources.git import (
     resolve,
 )
 from tests.conftest import served
+from tests.test_skipped import _health
 
 SIGNATURE = pygit2.Signature("Test", "test@example.com", 1700000000, 0)
 
@@ -195,6 +197,144 @@ def test_a_subdirectory_that_is_not_in_the_tree_fails_the_plugin(origin, tmp_pat
     assert plugin["status"] == "failed"
     assert plugin["error"] == f"nowhere is not a directory in {_key(origin)}"
     assert knowledge_base.status["fetches"][_key(origin)]["status"] == "ok"
+
+
+# -- what a tree holds besides folders and files (SRC-14) -------------------------
+
+# A commit none of these repositories has: a submodule's content lives elsewhere.
+ABSENT = "1234567890abcdef1234567890abcdef12345678"
+
+
+def _tree(repo, *entries):
+    """A tree object of ``(name, oid, mode)`` entries, written to ``repo``."""
+    builder = repo.TreeBuilder()
+    for name, oid, mode in entries:
+        builder.insert(name, oid, mode)
+    return builder.write()
+
+
+@pytest.fixture
+def submodules(tmp_path_factory):
+    """One commit whose tree holds what a plain file tree does not, as
+    ``git+file:///…``: two submodules (``vendored`` at the top, ``skills/linked``
+    beside the skill), a symlink, and an executable.
+    """
+    root = tmp_path_factory.mktemp("submodules")
+    repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
+    blob, gitlink = repo.create_blob, pygit2.Oid(hex=ABSENT)
+    tree = partial(_tree, repo)
+
+    TREE = pygit2.GIT_FILEMODE_TREE
+    skill = blob(b"---\nname: x\ndescription: A.\n---\n\nbody\n")
+    skills = tree(
+        ("x", tree(("SKILL.md", skill, pygit2.GIT_FILEMODE_BLOB)), TREE),
+        ("linked", gitlink, pygit2.GIT_FILEMODE_COMMIT),
+    )
+    top = tree(
+        ("skills", skills, TREE),
+        ("vendored", gitlink, pygit2.GIT_FILEMODE_COMMIT),
+        (".gitmodules", blob(b'[submodule "vendored"]\n'), pygit2.GIT_FILEMODE_BLOB),
+        ("guide", blob(b"skills/x/SKILL.md"), pygit2.GIT_FILEMODE_LINK),
+        ("run.sh", blob(b"#!/bin/sh\necho hi\n"), pygit2.GIT_FILEMODE_BLOB_EXECUTABLE),
+    )
+    repo.create_commit("refs/heads/main", SIGNATURE, SIGNATURE, "one", top, [])
+    return SimpleNamespace(path=root, repo=repo)
+
+
+@pytest.mark.unit
+def test_a_submodule_is_left_out_of_the_export_and_the_rest_is_written(
+    submodules, tmp_path
+):
+    root = materialise_git(_fetch(submodules), tmp_path)
+
+    assert (root / "skills" / "x" / "SKILL.md").read_text().endswith("body\n")
+    assert not (root / "vendored").exists()
+    assert not (root / "skills" / "linked").exists()
+    # .gitmodules, SKILL.md, guide and run.sh: the two submodules wrote nothing.
+    assert (root / COMMIT_FILE).read_text().split()[1] == "4"
+
+
+@pytest.mark.unit
+def test_a_symlink_and_an_executable_are_exported_as_regular_files(
+    submodules, tmp_path
+):
+    root = materialise_git(_fetch(submodules), tmp_path)
+
+    guide, script = root / "guide", root / "run.sh"
+    assert not guide.is_symlink()
+    assert guide.read_text() == "skills/x/SKILL.md"
+    assert script.read_bytes() == b"#!/bin/sh\necho hi\n"
+    assert script.stat().st_mode & 0o111 == 0
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("name", ["..", "..\\x", "C:x", "..."])
+def test_a_tree_entry_that_would_climb_out_of_the_export_is_refused(name, tmp_path):
+    """``TreeBuilder`` will not write these, but a crafted tree object can hold
+    one, and a clone carries it as it is. ``..\\x`` and ``C:x`` are plain names
+    on POSIX and climb out of the export on Windows."""
+    root = tmp_path / "crafted"
+    repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
+    raw = f"100644 {name}\0".encode() + repo.create_blob(b"out\n").raw
+    tree = repo.odb.write(pygit2.GIT_OBJECT_TREE, raw)
+    repo.create_commit("refs/heads/main", SIGNATURE, SIGNATURE, "one", tree, [])
+
+    with pytest.raises(SourceError, match="the tree holds an entry named "):
+        materialise_git(_fetch(SimpleNamespace(path=root)), tmp_path / "cache")
+
+
+@pytest.mark.unit
+def test_a_plugin_holding_a_submodule_serves_the_rest(submodules, tmp_path):
+    knowledge_base = KnowledgeBase(
+        _config(submodules, subdir="skills", skills=["."]), tmp_path / "cache"
+    )
+
+    assert knowledge_base.status["plugins"]["library"]["status"] == "ok"
+    assert "body" in served(knowledge_base.catalogue, "skill://library/x/SKILL.md")
+
+
+@pytest.mark.unit
+def test_an_entry_named_like_a_kb_stamp_is_left_out_of_the_export(tmp_path):
+    root = tmp_path / "origin"
+    repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
+    TREE, BLOB = pygit2.GIT_FILEMODE_TREE, pygit2.GIT_FILEMODE_BLOB
+    tree = partial(_tree, repo)
+
+    skill = repo.create_blob(b"---\nname: x\ndescription: A.\n---\n\nbody\n")
+    stray = repo.create_blob(b"stray\n")
+    top = tree(
+        (
+            "skills",
+            tree(
+                ("x", tree(("SKILL.md", skill, BLOB)), TREE),
+                (".mcp-kb-x", stray, BLOB),
+            ),
+            TREE,
+        ),
+        (COMMIT_FILE, tree(("inside", stray, BLOB)), TREE),
+    )
+    repo.create_commit("refs/heads/main", SIGNATURE, SIGNATURE, "one", top, [])
+    origin = SimpleNamespace(path=root, repo=repo)
+
+    export = materialise_git(_fetch(origin), tmp_path / "fetch")
+
+    assert (export / COMMIT_FILE).is_file()
+    assert not (export / "skills" / ".mcp-kb-x").exists()
+    # The stamp is the commit, then the count of files written: SKILL.md is the
+    # only file. Upstream's .mcp-kb-commit/inside and skills/.mcp-kb-x wrote none.
+    assert (export / COMMIT_FILE).read_text().split()[1] == "1"
+
+
+@pytest.mark.unit
+def test_a_plugin_rooted_at_a_submodule_fails_alone(submodules, tmp_path):
+    knowledge_base = KnowledgeBase(
+        _config(submodules, subdir="vendored"), tmp_path / "cache"
+    )
+
+    plugin = knowledge_base.status["plugins"]["library"]
+    assert plugin["status"] == "failed"
+    assert plugin["error"] == f"vendored is not a directory in {_key(submodules)}"
+    assert knowledge_base.status["fetches"][_key(submodules)]["status"] == "ok"
 
 
 @pytest.mark.unit
@@ -865,6 +1005,57 @@ def test_a_github_source_against_the_real_thing(tmp_path):
 
     assert older != root
     assert fingerprint_git(old, tmp_path, older)["commit"] == old.ref
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(
+    not os.environ.get("MCP_KB_NETWORK"), reason="needs GitHub over the network"
+)
+async def test_the_pinned_third_party_sources_serve_corrected(tmp_path):
+    """Two repositories whose skills kb skipped before SKL-66: Detection-Skills'
+    Title Case names, and secskills' unquoted ``verified:`` dates. Pinned, so
+    the counts move only with the corrector. Read off ``/health``, because a
+    plugin's ``corrected`` is the plugin layer's report of what it serves."""
+    triage = "790ebc6dbb64469d4aac6cbe7199c56e8bf157bf"
+    defense = "ca53957bcd8e3b83b5d4d190bb3ad008a4f15c84"
+    config = Config.model_validate(
+        {
+            "sources": [{"name": "github", "url": "git+https://github.com"}],
+            "plugins": [
+                {
+                    "name": "triage",
+                    "source": "github://CDESpace/Detection-Skills//skills/triage"
+                    f"?ref={triage}",
+                    "skills": ["."],
+                },
+                {
+                    "name": "defense",
+                    "source": "github://trilwu/secskills//secskills-defense/skills"
+                    f"?ref={defense}",
+                    "skills": ["."],
+                },
+            ],
+            "libraries": [
+                {"name": "triage", "plugins": ["triage"]},
+                {"name": "defense", "plugins": ["defense"]},
+            ],
+        }
+    )
+    health = await _health(KnowledgeBase(config, tmp_path / "cache"))
+
+    triaged, defended = health["plugins"]["triage"], health["plugins"]["defense"]
+    # Four Detection-Skills folders break the rule and are now served renamed
+    # (SKL-68), so they join the 45.
+    assert health["libraries"]["triage"]["skills"] == 49, triaged.get("skipped")
+    assert sum("folder" in row for row in triaged["corrected"]) == 4
+    assert health["libraries"]["defense"]["skills"] == 22, defended.get("skipped")
+    assert {
+        "from": "Cloud Stolen Credential First Use",
+        "to": "cloud-stolen-credential-first-use",
+    } in [row.get("name") for row in triaged["corrected"]]
+    assert {"key": "verified", "from": "2026-07-26", "to": "2026-07-26"} in [
+        value for row in defended["corrected"] for value in row.get("values", ())
+    ]
 
 
 @pytest.mark.unit

@@ -70,7 +70,7 @@ kb's rows (PLG-18), then the plugin layer's rows for its skill folders, prompt f
 files, one row per path, each path plugin-relative and no reason naming a cache path. A
 `SKILL.md` deeper than a skill folder is no row. A plugin whose root is its one skill may have a
 reason that names that folder's own name, which for a git fetch is the export's version folder.
-Its `built` is when this generation harvested it.
+Its `built` is when this generation harvested it. Its `corrected` is SKL-67's.
 
 **HTTP-10.** A `cache: live` fetch's counters (`revalidated`, `fetched`, `cooling`) are read when
 `/health` is called, not when the snapshot was built.
@@ -140,6 +140,9 @@ describes them.
 `info.license` is MIT.
 
 **HTTP-21.** The document declares `security: []`.
+
+**HTTP-50.** The document's one server is `http://localhost:8000`, the Quick start's address. It
+names no deployment's address.
 
 **HTTP-22.** `openapi.yaml` in the repository is a generated copy for linting and is not committed.
 

@@ -41,25 +41,29 @@ import re
 import shutil
 import tempfile
 from collections.abc import Iterator
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 from urllib.parse import quote, urlsplit
 
 from webdav4.client import Client, ClientError, HTTPError
 from webdav4.fsspec import WebdavFileSystem
 
+from ..catalogue import conform
 from ..config import ConfigError
 from ..plugins import Fetch
 from .errors import AccessRefused, SourceError
-from .export import WORK_PREFIX, Exports, workspace
+from .export import (
+    RESERVED,
+    UNREADABLE_RECORD,
+    WORK_PREFIX,
+    Exports,
+    read_record,
+    record_correction,
+    workspace,
+)
 
 if TYPE_CHECKING:
     from httpx import URL
-
-# Every file kb writes into an export starts with this, and no upstream file or
-# folder that does is ever listed, recorded or copied: a remote name like a
-# stamp would otherwise be revalidated over kb's own, or sit where it is written.
-RESERVED = ".mcp-kb-"
 
 # Written at the root of an export: what every file's ETag was when it was
 # copied, which is what a live read revalidates against. Hidden, so harvest.py's
@@ -174,6 +178,13 @@ def fingerprint_webdav(fetch: Fetch, cache: Path, root: Path) -> dict:
     exported = exports.exported(root)
     if exported is None:
         raise SourceError(f"{fetch.key}: nothing exported under the cache")
+    # An export an older kb wrote, or one made under an older rule, stands at
+    # the same version, so nothing else here would move: a fingerprint that
+    # cannot be taken has moved, and the first pass rebuilds it (SRC-56).
+    if exports.revision(root) != conform.REVISION:
+        raise SourceError(f"{fetch.key}: the export predates this server's corrections")
+    if read_record(root) is None:
+        raise SourceError(f"{fetch.key}: {UNREADABLE_RECORD}")
     etags = remote_etags(fetch, client(fetch))
     return {
         "exported": exported[0],
@@ -183,13 +194,34 @@ def fingerprint_webdav(fetch: Fetch, cache: Path, root: Path) -> dict:
     }
 
 
-def download(fetch: Fetch, root: Path, rel: str, fs: WebdavFileSystem) -> None:
+def download(
+    fetch: Fetch,
+    root: Path,
+    rel: str,
+    fs: WebdavFileSystem,
+    *,
+    to: str | None = None,
+) -> None:
     """Download one file over its local copy, atomically.
+
+    ``rel`` is the upstream path fetched; ``to`` is where the export holds it,
+    ``rel`` unless SKL-68 renamed a folder above it. A skill's ``SKILL.md`` is
+    corrected before it replaces the local copy, and the export's record of
+    corrections follows it (SRC-56). Nothing here renames a folder.
 
     Raises ``SourceError`` (``AccessRefused`` for a 401 or a 403) and refuses a
     ``rel`` that leaves ``root``.
     """
-    target = _inside(fetch, root, rel)
+    to = rel if to is None else to
+    target = _inside(fetch, root, to)
+    path = PurePosixPath(to)
+    # Asked of the export, not of the staged file: whether a SKILL.md is a
+    # skill's to correct depends on the folders above it (SKL-66).
+    skill = conform.applies(root, path)
+    if skill and read_record(root) is None:
+        # Before anything is staged or fetched: the file would be replaced and
+        # its record not, and the next pass rebuilds the export whole (SRC-56).
+        raise SourceError(f"{fetch.key}: {UNREADABLE_RECORD}")
     target.parent.mkdir(parents=True, exist_ok=True)
     # Staged beside the export, never inside it: a download killed part way
     # through would otherwise leave a file the export's own count includes and
@@ -198,14 +230,26 @@ def download(fetch: Fetch, root: Path, rel: str, fs: WebdavFileSystem) -> None:
     handle, name = tempfile.mkstemp(dir=workspace(root.parent), prefix=WORK_PREFIX)
     os.close(handle)
     tmp = Path(name)
+    row = None
     try:
         with _reporting(fetch, f"fetch of {rel}"):
             fs.get_file(rel, str(tmp))
+        if skill:
+            # Corrected while it is still staged, so no reader ever sees the
+            # name FastMCP would refuse, exactly as an export is (SRC-56).
+            raw = tmp.read_bytes()
+            out, row = conform.correct(raw, path.parent.name)
+            if out != raw:
+                tmp.write_bytes(out)
         # Atomic: a reader that already opened the old file reads the old file
         # to its end, and no reader ever sees a half-written one.
         tmp.replace(target)
     finally:
         tmp.unlink(missing_ok=True)
+    if skill:
+        # After the replace, so the record never names a correction the tree
+        # does not hold yet; a fix upstream drops the folder's row (SRC-56).
+        record_correction(root, path.parent.as_posix(), row)
 
 
 # -- the folder ----------------------------------------------------------------

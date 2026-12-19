@@ -39,7 +39,68 @@ counts as absent.
 digits and single hyphens, no hyphen first or last. It MUST equal its directory's name, unless the
 skill is the plugin root itself. A skill that breaks either, or whose address a skill the plugin
 claimed earlier (SKL-1) already has, is skipped as in PLG-18. Overlapping skills of two plugins in
-one library are a conflict, as in [plugins-and-libraries.md](plugins-and-libraries.md).
+one library are a conflict, as in [plugins-and-libraries.md](plugins-and-libraries.md). A skill
+exported from a git or WebDAV source is first corrected as SKL-66 says and served from a
+renamed folder as SKL-68 says, so what is skipped there is what neither could correct.
+
+**SKL-66.** kb corrects the `SKILL.md` it exports from a git or WebDAV source (SRC-56), and
+serves the corrected file:
+- A frontmatter `name` that is a string and differs from the name of the folder holding the
+  `SKILL.md` becomes that folder's name, when the folder's name keeps the rule, whether the
+  `name` kept the rule or not. An absent `name` is SKL-5's. A folder whose name breaks the rule
+  is SKL-68's.
+- A YAML date or date-time anywhere in the frontmatter, in a mapping or a list, becomes its
+  ISO 8601 string (`2026-07-26`, `2026-07-26T10:00:00`).
+- Nothing else is corrected. NaN, infinity, `!!binary` and `!!set` values are served as written,
+  and refused as before.
+- A file with nothing to correct is served byte for byte. A corrected file has its frontmatter
+  written again as plain YAML, its keys in their order, and its body byte for byte.
+- Some files are never corrected:
+  - a `SKILL.md` at the root of the fetch's tree;
+  - one under a hidden path (SKL-3);
+  - one below a folder, other than the tree's root, that holds a `SKILL.md` of its own;
+  - one that is not UTF-8;
+  - one whose frontmatter does not parse, is not a mapping, or has a key that is not a string;
+  - one whose frontmatter's `---` delimiter lines end in CRLF;
+  - one that starts with a UTF-8 byte-order mark;
+  - every file of a `file://` fetch, which is served in place (SRC-20).
+
+**SKL-67.** Each skill SKL-66 corrected that the plugin layer serves is a row under its
+plugin's `corrected` in `/health`. Its `path` is the skill's folder relative to the plugin root,
+`.` for a plugin that is the skill. It has `name: {from, to}` when its name was corrected,
+`folder: {from, to}`, the folder's upstream and served names, when SKL-68 renamed it, and
+`values: [{key, from, to}]` for its converted values, `key` being the dotted path to the value
+(`metadata.verified`, a list item by its index). `corrected` is absent when empty. Rows are read
+when the catalogue is built, so a live correction (SRC-56) shows from the next refresh. Each row
+is logged once, at `INFO`, when it first appears:
+`plugin <id> corrects '<path>': folder '<from>' to '<to>', name '<from>' to '<to>', <key> '<from>' to '<to>'`.
+
+**SKL-68.** A skill exported from a git or WebDAV source whose folder's name breaks the naming
+rule is served from that folder renamed in kb's copy (SRC-56), and its `name` becomes the new
+folder's name:
+- The new name is derived from the frontmatter `name` when it is a string, else from the
+  folder's name when `name` is absent: lower-cased, each run of characters other than
+  `a`-`z` and `0`-`9` made one `-`, `-` trimmed from both ends, and cut to 64 characters with no
+  `-` left last. `name: MFA Deepdive` in `MFA Deepdive/` is served from `mfa-deepdive/`.
+- The folder is not renamed when nothing is left (a name of CJK characters alone), when `name`
+  is there and is not a string (null included), when the `SKILL.md` is one SKL-66 never corrects or has no
+  frontmatter, or when the file corrected under the new name would not carry it. The skill is
+  then skipped as SKL-6 says.
+- Only the skill's own folder is renamed, never a folder above it. Its files move with it, so a
+  relative link inside it still resolves.
+- A new name that an entry in the same directory already has, a skill, a folder or a file, is a
+  collision, and so is one that two renamed folders of one directory both derive. The entry
+  already there keeps its name, and among renamed folders the first in path order does. The
+  other folder is not renamed, and its skill is skipped with
+  `folder '<folder>' corrects to '<name>', which is already there` or
+  `folder '<folder>' corrects to '<name>', which folder '<first>' corrects to`.
+- A renamed skill whose name a skill in another directory of its plugin already has is skipped
+  as SKL-6 says: the first claimed (SKL-1) serves.
+- The folder is derived again each time the export is built, so a skill's address moves only
+  when its upstream `name` or folder does. A live download (SRC-21) renames nothing: it corrects
+  the `SKILL.md` under the folder it is served from, so a `name` edited upstream becomes that
+  folder's name until the next build.
+- A `file://` fetch is never renamed (SKL-66).
 
 ## Addresses
 
@@ -356,6 +417,7 @@ as it is served. From that request on, a skill's files, its `_manifest`, its ext
 the plugin's agents and prompts describe the new bytes. So an edit is served once a revalidation
 has seen it: about 2 seconds and one revalidation behind under steady traffic, and one request
 behind on a quiet server. A request that arrives while a refresh is publishing re-reads nothing.
+A `SKILL.md` a revalidation downloads is corrected first (SRC-56).
 
 **SKL-38.** A fetch revalidated within the last 2 seconds, counted from when that revalidation
 ended, is not revalidated again. One revalidation request times out after 1 second. A

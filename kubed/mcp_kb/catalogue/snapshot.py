@@ -48,13 +48,15 @@ from ..plugins.manifest import (
 )
 from ..plugins.select import select
 from ..sources import AccessRefused, SourceError, SourceLoader
+from ..sources.export import corrections, served_path
 from ..sources.live import Revalidator, is_live
 from . import harvest
 from .agents import ServedAgent
+from .conform import naming_problem
 from .index import FetchRecord, now
 from .prompts import FilePrompt
 from .rules import ServedRule
-from .skills import LibraryFiles, Skill, SkillIndex, load_skills, naming_problem
+from .skills import LibraryFiles, Skill, SkillIndex, load_skills
 from .uris import RESERVED_NAMES, SCHEME, Catalogue, LibraryText, _count, uri_for
 
 log = logging.getLogger(__name__)
@@ -190,6 +192,12 @@ class Snapshot:
     URI, filled in when the set is published, and ``rule_files`` each harvested
     plugin's rule files by plugin id: what kb found, which a live plugin's watch
     stamps (SKL-65).
+
+    ``corrections`` is each harvested plugin's corrected skills by plugin id,
+    one ``/health`` row each, for every skill kb admitted: the plugin layer's
+    publisher keeps the rows of the skills it serves as the plugin's
+    ``corrected`` (SKL-67). Kept out of ``status`` until then, so a skill
+    corrected and then refused is never listed or logged.
     """
 
     generation: int
@@ -215,6 +223,7 @@ class Snapshot:
     rules: tuple[ServedRule, ...] = ()
     rule_files: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     skill_dirs: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    corrections: Mapping[str, tuple[dict, ...]] = field(default_factory=dict)
 
     def visible_agents(self, scope: Scope = EVERYTHING) -> list[ServedAgent]:
         """The agents served that ``scope`` admits, in name order (AGT-15)."""
@@ -319,7 +328,9 @@ def build_fetch(
     )
 
 
-def with_manifest(plugin: Plugin, root: Path) -> tuple[Plugin, Globs]:
+def with_manifest(
+    plugin: Plugin, root: Path, moves: Mapping[str, str] | None = None
+) -> tuple[Plugin, Globs]:
     """The plugin completed by its own manifest, and the globs it serves.
 
     A ``plugin.json`` is the publisher's word on the plugin, read once here.
@@ -345,6 +356,14 @@ def with_manifest(plugin: Plugin, root: Path) -> tuple[Plugin, Globs]:
     A manifest that does not parse raises, and so does a ``strict: false``
     entry that names components beside one (LIB-31): either is the plugin's
     failure, not a reason to guess.
+
+    Every declared skill folder names upstream's tree, and ``moves`` is the
+    folders the export renamed, ``{upstream: served}`` from the fetch's root
+    (SRC-57). Each is translated (``_served_skill``), so the globs name the
+    folder as the served tree holds it, and the completed plugin's
+    ``moved_skills`` are those that changed, each as ``(upstream, served)``,
+    for the plugin layer. ``None``
+    translates nothing.
     """
     manifest = read_manifest(root)
     entry = plugin.entry
@@ -359,10 +378,22 @@ def with_manifest(plugin: Plugin, root: Path) -> tuple[Plugin, Globs]:
     # The declared skill folders, as kubed-mcp merges them; `skills: []` in
     # the config is the one way to serve none (`()`), and no folder at all
     # leaves the scan of `skills/` (`None`).
+    moved: tuple[tuple[str, str], ...] = ()
     if config.skills == ():
         skills: tuple[str, ...] | None = ()
     else:
-        skills = _joined(found.skills, listed.skills, config.skills) or None
+        declared = _joined(found.skills, listed.skills, config.skills)
+        served = [_served_skill(path, plugin.subdir, moves or {}) for path in declared]
+        changed = zip(declared, served, strict=True)
+        # The upstream side as the plugin layer quotes it in its note.
+        moved = tuple(
+            dict.fromkeys(
+                (was.strip().removeprefix("./").rstrip("/"), f"./{now}")
+                for was, now in changed
+                if now != was
+            )
+        )
+        skills = _joined(tuple(served)) or None
 
     prompts = config.prompts
     commands: tuple[str, ...] = ()
@@ -401,6 +432,8 @@ def with_manifest(plugin: Plugin, root: Path) -> tuple[Plugin, Globs]:
         # Fetched content, and /health publishes it: no cache path, no userinfo.
         notes=tuple(dict.fromkeys(scrub(unrooted(note, root)) for note in notes)),
     )
+    if moved:
+        completed = replace(completed, moved_skills=moved)
     if manifest is not None:
         completed = replace(
             completed,
@@ -422,6 +455,31 @@ def with_manifest(plugin: Plugin, root: Path) -> tuple[Plugin, Globs]:
         command_files=command_files,
     )
     return completed, globs
+
+
+def _served_skill(path: str, subdir: str, moves: Mapping[str, str]) -> str:
+    """A declared skill folder, relative to the plugin root, as the served tree
+    holds it (SRC-57).
+
+    ``path`` is upstream's, ``./`` and a trailing ``/`` allowed, and relative to
+    the plugin at ``subdir``, which is upstream's too. It is joined to the
+    subdir, translated through ``moves`` and taken relative to the translated
+    subdir again, so a folder the export renamed is found whether the subdir or
+    the path names it. A path that holds ``..``, or that nothing renamed, comes
+    back exactly as written.
+    """
+    rel = path.removeprefix("./").rstrip("/")
+    rel = "" if rel == "." else rel
+    if not moves or rel.startswith("/") or ".." in PurePosixPath(rel).parts:
+        return path
+    base = served_path(moves, subdir)
+    full = served_path(moves, "/".join(part for part in (subdir, rel) if part))
+    try:
+        now = PurePosixPath(full).relative_to(base).as_posix() if base else full
+    except ValueError:
+        return path
+    now = "" if now == "." else now
+    return path if now == rel else now
 
 
 def _joined(*parts: tuple[str, ...] | None) -> tuple[str, ...]:
@@ -496,7 +554,9 @@ def build_plugin(plugin: Plugin, root: Path, *, globs: Globs) -> Harvest:
     """Harvest one plugin out of its tree: its skills and the files it serves.
 
     ``root`` is the plugin root -- the fetch root joined with the plugin's
-    subdirectory -- and ``globs`` is already resolved (``effective_globs``).
+    subdirectory -- and ``globs`` is already resolved by ``with_manifest``,
+    which, given the fetch's ``moves``, also translates the declared skill
+    paths to their served folders (``effective_globs`` is its untranslated form).
     Prompt files are recorded by path and never parsed here: the plugin layer
     reads them through kb's command reader as the plugin is added (PRM-18).
     Agent files are recorded by path too, and the plugin layer is the one
@@ -703,11 +763,27 @@ def build_snapshot(
 
     skills: list[Skill] = []
     resources = LibraryFiles(revalidate)
-    admitted = {
-        pid: _admit(harvest)
-        for pid, harvest in harvests.items()
-        if harvest.status == "ok" and harvest.root is not None
+    # Each servable tree's record, read once however many plugins share it: a
+    # rebuild reads it again, so a live correction shows from the next one.
+    # Never a file:// tree's: kb corrects none (SKL-66) and serves the folder in
+    # place, so a record there is the operator's file and says nothing of kb.
+    in_place = {p.fetch.key for p in plugins if p.fetch.backend == "file"}
+    records = {
+        key: corrections(Path(record.root))
+        for key, record in fetches.items()
+        if record.status in SERVABLE and record.root and key not in in_place
     }
+    admitted = {}
+    for pid, found in harvests.items():
+        if found.status != "ok" or found.root is None:
+            continue
+        plugin = by_id.get(pid)
+        record = None if plugin is None else records.get(plugin.fetch.key)
+        refused = {}
+        if record and plugin is not None:
+            fetch_root = Path(fetches[plugin.fetch.key].root)
+            refused = _refused(record, found.root, fetch_root)
+        admitted[pid] = _admit(found, refused)
     # Filled by the first library that serves each plugin: its own counts.
     served: dict[str, dict[str, int]] = {}
     shadowed: dict[str, list[dict[str, str]]] = {}
@@ -744,6 +820,15 @@ def build_snapshot(
     }
 
     commands = {pid: _commands(harvests[pid]) for pid in admitted}
+    corrected: dict[str, tuple[dict, ...]] = {}
+    for pid, kept in admitted.items():
+        plugin, root = by_id.get(pid), harvests[pid].root
+        record = None if plugin is None else records.get(plugin.fetch.key)
+        if record and root is not None:
+            fetch_root = Path(fetches[plugin.fetch.key].root)
+            rows = _corrected(kept.skills, root, fetch_root, record)
+            if rows:
+                corrected[pid] = tuple(rows)
     index = SkillIndex(skills)
     return Snapshot(
         generation=generation,
@@ -780,6 +865,7 @@ def build_snapshot(
         agent_files={pid: harvests[pid].agents for pid in admitted},
         rule_files={pid: harvests[pid].rules for pid in admitted},
         skill_dirs={pid: _skill_folders(harvests[pid]) for pid in admitted},
+        corrections=corrected,
     )
 
 
@@ -1001,6 +1087,10 @@ def log_changes(before: dict[str, dict], after: dict[str, dict]) -> None:
         for note in now_.get("notes", ()):
             if note not in noted:
                 log.warning("plugin %s: %s", pid, note)
+        said_before = was.get("corrected", ())
+        for row in now_.get("corrected", ()):
+            if row not in said_before:
+                log.info("plugin %s corrects %r: %s", pid, row["path"], _said(row))
 
     for name, now_ in after.get("libraries", {}).items():
         was = before.get("libraries", {}).get(name, {})
@@ -1040,6 +1130,18 @@ def log_changes(before: dict[str, dict], after: dict[str, dict]) -> None:
                 )
 
 
+def _said(row: Mapping) -> str:
+    """One ``corrected`` row as the log says it (SKL-67): folder, name, each value."""
+    pieces = []
+    if "folder" in row:
+        pieces.append(f"folder {row['folder']['from']!r} to {row['folder']['to']!r}")
+    if "name" in row:
+        pieces.append(f"name {row['name']['from']!r} to {row['name']['to']!r}")
+    for value in row.get("values", ()):
+        pieces.append(f"{value['key']} {value['from']!r} to {value['to']!r}")
+    return ", ".join(pieces)
+
+
 @dataclass(frozen=True)
 class _Admitted:
     """What of one plugin the address space has room for, library-independent."""
@@ -1049,7 +1151,9 @@ class _Admitted:
     skipped: list[dict[str, str]]
 
 
-def _admit(harvested: Harvest) -> _Admitted:
+def _admit(
+    harvested: Harvest, refused: Mapping[str, str] | None = None
+) -> _Admitted:
     """What of one plugin the address space has room for, and what it has not.
 
     Returns the skills and library files to serve, and a
@@ -1095,6 +1199,8 @@ def _admit(harvested: Harvest) -> _Admitted:
         if problem is None and skill.name in served:
             first = _relative(served[skill.name].path, root)
             problem = f"{skill.name} is already served by {first}"
+        # A folder the export left unrenamed for a collision says why (SKL-68).
+        problem = (refused or {}).get(where, problem)
         if problem is not None:
             skip(where, problem)
             continue
@@ -1160,6 +1266,72 @@ def _relative(path: Path, root: Path) -> str:
         if path.is_relative_to(base):
             return path.relative_to(base).as_posix()
     return path.name
+
+
+def _corrected(
+    skills: Sequence[Skill], root: Path, fetch_root: Path, record: Mapping[str, dict]
+) -> list[dict]:
+    """The ``/health`` rows of ``skills`` the export's ``record`` says were
+    corrected (SKL-67), in ``skills``' order.
+
+    The record is keyed by folder relative to the fetch's root, and a row's
+    ``path`` is relative to the plugin's, ``.`` for a plugin that is the skill.
+    Both spellings of either root may prefix a skill's folder, as ``_relative``
+    allows. The strings are upstream's, so each passes through ``scrub``:
+    ``/health`` is unauthenticated, and a name is no place for a credential to
+    be published from.
+
+    An entry not shaped as kb writes it gives no row rather than an error: the
+    tree is served whatever its record says, so a damaged record costs a row,
+    never the build.
+    """
+    rows = []
+    for skill in skills:
+        found = record.get(_relative(skill.path, fetch_root))
+        if not isinstance(found, dict):
+            continue
+        row: dict = {"path": _relative(skill.path, root)}
+        if (folder := _strings(found.get("folder"), ("from", "to"))) is not None:
+            row["folder"] = {k: PurePosixPath(v).name for k, v in folder.items()}
+        if (name := _strings(found.get("name"), ("from", "to"))) is not None:
+            row["name"] = name
+        values = found.get("values")
+        values = [
+            value
+            for item in (values if isinstance(values, list) else ())
+            if (value := _strings(item, ("key", "from", "to"))) is not None
+        ]
+        if values:
+            row["values"] = values
+        if len(row) > 1:
+            rows.append(row)
+    return rows
+
+
+def _refused(
+    record: Mapping[str, dict], root: Path, fetch_root: Path
+) -> dict[str, str]:
+    """The reason each folder the export left unrenamed gives, by its folder
+    relative to the plugin root (SKL-68): the record's ``skipped`` entries
+    inside the plugin, scrubbed, as ``/health`` is unauthenticated."""
+    refused = {}
+    for folder, found in record.items():
+        reason = found.get("skipped") if isinstance(found, dict) else None
+        if not isinstance(reason, str):
+            continue
+        path = fetch_root / folder
+        for base in (root, root.resolve()):
+            if path.is_relative_to(base):
+                refused[path.relative_to(base).as_posix()] = scrub(reason)
+                break
+    return refused
+
+
+def _strings(item: object, keys: tuple[str, ...]) -> dict | None:
+    """``item``'s ``keys``, scrubbed, when it is a dict holding a str at each."""
+    if isinstance(item, dict) and all(isinstance(item.get(k), str) for k in keys):
+        return {k: scrub(item[k]) for k in keys}
+    return None
 
 
 def _within(address: str, root: str) -> bool:

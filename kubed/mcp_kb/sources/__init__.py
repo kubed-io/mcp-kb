@@ -16,9 +16,10 @@ library or a credential.
 
 Each declared source, and the built-in ``file``, is read through a loader: a
 kubed-mcp ``PluginLoader`` answering the addresses whose scheme is the source's
-name. ``materialise(address)`` is the fetch's tree with the subdir inside it.
-Deciding when a fetch has moved and rebuilding it stays kb's: it fingerprints
-through the loader too.
+name. ``materialise(address)`` is the fetch's tree with the subdir inside it,
+the subdir translated through the folders the export renamed (``moves``,
+SRC-57). Deciding when a fetch has moved and rebuilding it stays kb's: it
+fingerprints through the loader too.
 
 A fetch that cannot be materialised is an error *value*, not an exception
 that escapes: one bad fetch must not take the others down, and ``/health``
@@ -28,7 +29,7 @@ reports it instead.
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -36,7 +37,8 @@ from ..catalogue.harvest import inside
 from ..config import BUILTIN_SCHEMES
 from ..plugins import Fetch, source_fetch
 from ..plugins.address import parse_address
-from .errors import AccessRefused, SourceError
+from .errors import AccessRefused, CacheUnwritable, SourceError
+from .export import folder_map, served_path
 from .file import fingerprint_file, materialise_file
 from .git import fingerprint_git, materialise_git
 from .webdav import fingerprint_webdav, materialise_webdav
@@ -46,6 +48,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AccessRefused",
+    "CacheUnwritable",
     "FileLoader",
     "GitLoader",
     "ServedTrees",
@@ -63,8 +66,9 @@ class SourceLoader(ABC):
 
     The source, with the credentials it declares, and the cache directory are
     given here; None is the built-in ``file://``. ``materialise(address)`` is
-    the folder the address names: its fetch's tree, then the subdir inside it.
-    A subclass names its backend's ``build`` and ``stamp``.
+    the folder the address names: its fetch's tree, then the subdir inside it,
+    as ``moves`` translates it. A subclass names its backend's ``build`` and
+    ``stamp``.
     """
 
     def __init__(self, source: SourceConfig | None, cache: Path) -> None:
@@ -83,10 +87,17 @@ class SourceLoader(ABC):
     def materialise(self, address: str) -> Path:
         parsed = parse_address(address)
         fetch = source_fetch(self.source, parsed)
-        root = plugin_root(self.build(fetch, self.cache), parsed.subdir)
+        tree = self.build(fetch, self.cache)
+        root = plugin_root(tree, parsed.subdir, self.moves(tree))
         if root is None:
             raise SourceError(not_in(parsed.subdir, fetch.key))
         return root
+
+    def moves(self, fetch_root: Path) -> dict[str, str]:
+        """``{upstream: served}`` for each folder the export at ``fetch_root``
+        renamed: ``export.folder_map`` is the one reader of the record's
+        renames, reached here and in the live pass (SRC-57)."""
+        return folder_map(fetch_root)
 
     def fingerprint(self, fetch: Fetch, root: Path) -> dict:
         """What the tree at ``root`` is, and what its remote is now."""
@@ -96,6 +107,11 @@ class SourceLoader(ABC):
 class FileLoader(SourceLoader):
     build = staticmethod(materialise_file)
     stamp = staticmethod(fingerprint_file)
+
+    def moves(self, fetch_root: Path) -> dict[str, str]:
+        """Nothing, and nothing read: a ``file://`` tree is the operator's,
+        served in place, and kb renames nothing in it (SRC-57)."""
+        return {}
 
 
 class GitLoader(SourceLoader):
@@ -128,29 +144,42 @@ class ServedTrees:
 
     The fetch memo and never a fetcher: it clones, exports and copies nothing.
     ``served`` answers a fetch key with the tree the knowledge base is serving
-    for it now (the last good one included), or None. kubed-mcp is handed kb's
-    own address and gets back that tree, never a cache path of its own making.
+    for it now (the last good one included), or None, and ``moves`` with the
+    folders that tree renamed, so an address's subdir is translated as kb's
+    own harvest translates it (SRC-57). kubed-mcp is handed kb's own address
+    and gets back that tree, never a cache path of its own making.
     """
 
     def __init__(
-        self, schemes: tuple[str, ...], served: Callable[[str], Path | None]
+        self,
+        schemes: tuple[str, ...],
+        served: Callable[[str], Path | None],
+        moves: Callable[[str], Mapping[str, str]],
     ) -> None:
         self.schemes = schemes
         self.served = served
+        self.moves = moves
 
     def materialise(self, address: str) -> Path:
         parsed = parse_address(address)
         tree = self.served(parsed.key)
         if tree is None:
             raise SourceError(f"{parsed.key} is not materialised")
-        root = plugin_root(tree, parsed.subdir)
+        root = plugin_root(tree, parsed.subdir, self.moves(parsed.key))
         if root is None:
             raise SourceError(not_in(parsed.subdir, parsed.key))
         return root
 
 
-def plugin_root(fetch_root: Path, subdir: str) -> Path | None:
+def plugin_root(
+    fetch_root: Path, subdir: str, moves: Mapping[str, str]
+) -> Path | None:
     """The plugin or marketplace root inside a materialised fetch, or None.
+
+    ``subdir`` is upstream's path, as an operator or a publisher wrote it, and
+    the root is where the served tree holds it: ``served_path`` translates it
+    through ``moves``, the folders the export renamed (SRC-57). Required, so
+    no caller can forget a renamed folder; ``{}`` for a tree with none.
 
     ``inside`` is the guard the harvest and every read use, and it belongs
     here too: a subdir that is a *symlink* out of the fetch makes ``is_dir()``
@@ -164,7 +193,7 @@ def plugin_root(fetch_root: Path, subdir: str) -> Path | None:
     target, because that is what a ``skill://`` address and an index row are
     built from; containment is decided on the resolved one and nothing else.
     """
-    root = fetch_root / subdir
+    root = fetch_root / served_path(moves, subdir)
     if inside(root, fetch_root.resolve()) is None or not root.is_dir():
         return None
     return root
@@ -172,6 +201,8 @@ def plugin_root(fetch_root: Path, subdir: str) -> Path | None:
 
 def not_in(subdir: str, key: str) -> str:
     """Why a root was refused: the subdir and the fetch, and no cache path.
+
+    ``subdir`` is quoted as the operator wrote it, never as it was translated.
 
     One message for both refusals, because from outside they are one thing --
     the fetch holds no directory this plugin or marketplace can be served

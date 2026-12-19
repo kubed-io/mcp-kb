@@ -481,7 +481,7 @@ A client that cannot read resources says so on the MCP URL, or in a header that
 beats the URL:
 
 ```
-http://mcp-kb.flow.svc.cluster.local:8000/mcp?resources=off
+http://localhost:8000/mcp?resources=off
 ```
 
 Prompt files are resources too. A tools-only client lists them with
