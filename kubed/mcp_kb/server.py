@@ -239,7 +239,8 @@ class KnowledgeBase:
             if not _serving(record):
                 errors[name] = record.error or "the marketplace could not be fetched"
                 continue
-            root = plugin_root(Path(record.root or ""), address.subdir)
+            tree = Path(record.root or "")
+            root = plugin_root(tree, address.subdir, self._loader(fetch).moves(tree))
             if root is None:
                 errors[name] = not_in(address.subdir, fetch.key)
                 continue
@@ -315,12 +316,14 @@ class KnowledgeBase:
         """
         if not _serving(fetch):
             return plugin, failed_plugin(plugin, fetch.error or "the fetch failed")
-        root = plugin_root(Path(fetch.root or ""), plugin.subdir)
+        tree = Path(fetch.root or "")
+        moves = self._loader(plugin.fetch).moves(tree)
+        root = plugin_root(tree, plugin.subdir, moves)
         if root is None:
             refusal = not_in(plugin.subdir, plugin.fetch.key)
             return plugin, failed_plugin(plugin, refusal)
         try:
-            plugin, globs = with_manifest(plugin, root)
+            plugin, globs = with_manifest(plugin, root, moves)
         except ValueError as exc:
             # An OSError behind the read quotes the cache path; /health is
             # published, so the root comes back out of it here as everywhere.
@@ -490,6 +493,18 @@ class KnowledgeBase:
         if record is None or not _serving(record):
             return None
         return Path(record.root or "")
+
+    def served_moves(self, key: str) -> dict[str, str]:
+        """The folders the tree served for fetch ``key`` renamed, ``{upstream:
+        served}``: ``{}`` when nothing is served, or the tree renamed none.
+
+        Read through the fetch's loader, so a ``file://`` tree's record is never
+        read (SRC-57). Takes no lock, for the reason ``served_tree`` takes none.
+        """
+        tree = self.served_tree(key)
+        if tree is None:
+            return {}
+        return self.loaders[key.partition("://")[0]].moves(tree)
 
     async def refresh_async(self, **kwargs) -> list[str]:
         """``refresh`` off the event loop, because all of it blocks."""

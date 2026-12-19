@@ -47,6 +47,9 @@ TREE = {
     "skills/solo/SKILL.md": b"---\nname: solo-skill\ndescription: D.\n---\n",
     "skills/title-root/SKILL.md": b"---\nname: Title Root\ndescription: D.\n---\n",
     "skills/bad-date/SKILL.md": b"---\nname: Bad Date\ndescription: D.\nverified: 2026-02-30\n---\n",
+    "pkg/.claude-plugin/plugin.json": b'{"name": "listed", "skills": ["./extra/C2 Beacon Investigation"]}',
+    "pkg/extra/C2 Beacon Investigation/SKILL.md": b"---\nname: C2 Beacon Investigation\ndescription: D.\n---\n",
+    "other/Lateral Movement Investigation/SKILL.md": b"---\nname: Lateral Movement Investigation\ndescription: D.\n---\n",
 }
 
 CORRECTED = "skill://triage/cloud-stolen-credential-first-use"
@@ -69,10 +72,13 @@ def repo(tmp_path_factory):
 
 
 def _kb(repo, tmp_path) -> KnowledgeBase:
-    """Three plugins on one fetch, each the main plugin of a library of its name.
+    """Six plugins on one fetch, each the main plugin of a library of its name.
 
     ``triage`` is the whole repository; ``solo`` and ``titled`` are each one
-    skill, rooted at a folder below the fetch's root.
+    skill, rooted at a folder below the fetch's root. The last three each name a
+    folder the export renames by its upstream path: ``deep`` as its ``//subdir``,
+    ``listed`` in its ``plugin.json``'s ``skills`` and ``picked`` in its own
+    ``skills:`` (SRC-57).
     """
     plugins = [
         {"name": "triage", "source": f"lab://{repo.name}", "skills": ["./extra"]},
@@ -81,6 +87,17 @@ def _kb(repo, tmp_path) -> KnowledgeBase:
             "name": "titled",
             "source": f"lab://{repo.name}//skills/title-root",
             "skills": ["."],
+        },
+        {
+            "name": "deep",
+            "source": f"lab://{repo.name}//skills/MFA Deepdive",
+            "skills": ["."],
+        },
+        {"name": "listed", "source": f"lab://{repo.name}//pkg"},
+        {
+            "name": "picked",
+            "source": f"lab://{repo.name}//other",
+            "skills": ["./Lateral Movement Investigation"],
         },
     ]
     config = Config.model_validate(
@@ -141,6 +158,39 @@ async def test_a_folder_that_breaks_the_rule_is_served_under_the_name_it_derives
     assert "breaks the Agent Skills naming rule" in skipped["skills/日本語"]
     assert "skills/O K" in skipped
     assert skipped["extra/mfa-deepdive"] == "mfa-deepdive is already served by skills/mfa-deepdive"
+
+
+async def test_an_upstream_path_finds_the_folder_it_names_renamed(
+    repo, tmp_path, caplog
+):
+    """A ``//subdir``, a ``plugin.json``'s ``skills`` and a declared ``skills:``
+    each name the upstream folder, and kb and the plugin layer both find it at
+    the folder the export renamed it to (SRC-57). The layer's note that the
+    upstream path is no folder is not logged, at any generation."""
+    caplog.set_level(logging.WARNING)
+    kb = _kb(repo, tmp_path)
+
+    assert read_served(kb, "skill://deep/mfa-deepdive/SKILL.md").startswith(
+        "---\nname: mfa-deepdive\n"
+    )
+    assert read_served(kb, "skill://deep/mfa-deepdive/references/notes.md") == "notes\n"
+    assert read_served(kb, "skill://listed/c2-beacon-investigation/SKILL.md").startswith(
+        "---\nname: c2-beacon-investigation\n"
+    )
+    assert read_served(
+        kb, "skill://picked/lateral-movement-investigation/SKILL.md"
+    ).startswith("---\nname: lateral-movement-investigation\n")
+
+    health = await _health(kb)
+    for pid in ("deep", "listed", "picked"):
+        assert health["plugins"][pid]["status"] == "ok", pid
+        assert health["plugins"][pid]["skills"] == 1, pid
+        assert "skipped" not in health["plugins"][pid], pid
+
+    kb.refresh(force=True)
+    assert read_served(kb, "skill://listed/c2-beacon-investigation/SKILL.md")
+    noted = [r.getMessage() for r in caplog.records if "is not a folder in" in r.getMessage()]
+    assert noted == []
 
 
 async def test_the_manifest_the_entry_and_the_read_agree_on_a_corrected_skill(
@@ -269,14 +319,34 @@ async def test_a_file_folders_record_is_the_operators_and_never_read(tmp_path):
     root = tmp_path / "src"
     (root / "skills/ok").mkdir(parents=True)
     (root / "skills/ok/SKILL.md").write_bytes(VALID)
-    (root / CORRECTIONS_FILE).write_text(json.dumps({"skills/ok": {"name": {"from": "Ok Skill", "to": "ok"}}}))
+    (root / "skills/real").mkdir()
+    (root / "skills/real/SKILL.md").write_bytes(
+        b"---\nname: real\ndescription: D.\n---\n"
+    )
+    (root / CORRECTIONS_FILE).write_text(
+        json.dumps(
+            {
+                "skills/ok": {"name": {"from": "Ok Skill", "to": "ok"}},
+                "skills/real": {"folder": {"from": "skills/Up", "to": "skills/real"}},
+            }
+        )
+    )
     config = Config.model_validate(
         {
-            "plugins": [{"name": "mine", "source": f"file://{root}"}],
-            "libraries": [{"name": "mine", "plugins": ["mine"]}],
+            "plugins": [
+                {"name": "mine", "source": f"file://{root}"},
+                {"name": "up", "source": f"file://{root}//skills/Up"},
+            ],
+            "libraries": [
+                {"name": "mine", "plugins": ["mine"]},
+                {"name": "up", "plugins": ["up"]},
+            ],
         }
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
 
-    assert "corrected" not in (await _health(kb))["plugins"]["mine"]
+    health = await _health(kb)
+    assert "corrected" not in health["plugins"]["mine"]
     assert read_served(kb, "skill://mine/ok/SKILL.md") == VALID.decode()
+    assert health["plugins"]["up"]["status"] == "failed"
+    assert health["plugins"]["up"]["error"].startswith("skills/Up is not a directory in")

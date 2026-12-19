@@ -48,7 +48,7 @@ from ..plugins.manifest import (
 )
 from ..plugins.select import select
 from ..sources import AccessRefused, SourceError, SourceLoader
-from ..sources.export import corrections
+from ..sources.export import corrections, served_path
 from ..sources.live import Revalidator, is_live
 from . import harvest
 from .agents import ServedAgent
@@ -328,7 +328,9 @@ def build_fetch(
     )
 
 
-def with_manifest(plugin: Plugin, root: Path) -> tuple[Plugin, Globs]:
+def with_manifest(
+    plugin: Plugin, root: Path, moves: Mapping[str, str] | None = None
+) -> tuple[Plugin, Globs]:
     """The plugin completed by its own manifest, and the globs it serves.
 
     A ``plugin.json`` is the publisher's word on the plugin, read once here.
@@ -354,6 +356,14 @@ def with_manifest(plugin: Plugin, root: Path) -> tuple[Plugin, Globs]:
     A manifest that does not parse raises, and so does a ``strict: false``
     entry that names components beside one (LIB-31): either is the plugin's
     failure, not a reason to guess.
+
+    Every declared skill folder names upstream's tree, and ``moves`` is the
+    folders the export renamed, ``{upstream: served}`` from the fetch's root
+    (SRC-57). Each is translated (``_served_skill``), so the globs name the
+    folder as the served tree holds it, and the completed plugin's
+    ``moved_skills`` are those that changed, each as ``(upstream, served)``,
+    for the plugin layer. ``None``
+    translates nothing.
     """
     manifest = read_manifest(root)
     entry = plugin.entry
@@ -368,10 +378,22 @@ def with_manifest(plugin: Plugin, root: Path) -> tuple[Plugin, Globs]:
     # The declared skill folders, as kubed-mcp merges them; `skills: []` in
     # the config is the one way to serve none (`()`), and no folder at all
     # leaves the scan of `skills/` (`None`).
+    moved: tuple[tuple[str, str], ...] = ()
     if config.skills == ():
         skills: tuple[str, ...] | None = ()
     else:
-        skills = _joined(found.skills, listed.skills, config.skills) or None
+        declared = _joined(found.skills, listed.skills, config.skills)
+        served = [_served_skill(path, plugin.subdir, moves or {}) for path in declared]
+        changed = zip(declared, served, strict=True)
+        # The upstream side as the plugin layer quotes it in its note.
+        moved = tuple(
+            dict.fromkeys(
+                (was.strip().removeprefix("./").rstrip("/"), f"./{now}")
+                for was, now in changed
+                if now != was
+            )
+        )
+        skills = _joined(tuple(served)) or None
 
     prompts = config.prompts
     commands: tuple[str, ...] = ()
@@ -410,6 +432,8 @@ def with_manifest(plugin: Plugin, root: Path) -> tuple[Plugin, Globs]:
         # Fetched content, and /health publishes it: no cache path, no userinfo.
         notes=tuple(dict.fromkeys(scrub(unrooted(note, root)) for note in notes)),
     )
+    if moved:
+        completed = replace(completed, moved_skills=moved)
     if manifest is not None:
         completed = replace(
             completed,
@@ -431,6 +455,31 @@ def with_manifest(plugin: Plugin, root: Path) -> tuple[Plugin, Globs]:
         command_files=command_files,
     )
     return completed, globs
+
+
+def _served_skill(path: str, subdir: str, moves: Mapping[str, str]) -> str:
+    """A declared skill folder, relative to the plugin root, as the served tree
+    holds it (SRC-57).
+
+    ``path`` is upstream's, ``./`` and a trailing ``/`` allowed, and relative to
+    the plugin at ``subdir``, which is upstream's too. It is joined to the
+    subdir, translated through ``moves`` and taken relative to the translated
+    subdir again, so a folder the export renamed is found whether the subdir or
+    the path names it. A path that holds ``..``, or that nothing renamed, comes
+    back exactly as written.
+    """
+    rel = path.removeprefix("./").rstrip("/")
+    rel = "" if rel == "." else rel
+    if not moves or rel.startswith("/") or ".." in PurePosixPath(rel).parts:
+        return path
+    base = served_path(moves, subdir)
+    full = served_path(moves, "/".join(part for part in (subdir, rel) if part))
+    try:
+        now = PurePosixPath(full).relative_to(base).as_posix() if base else full
+    except ValueError:
+        return path
+    now = "" if now == "." else now
+    return path if now == rel else now
 
 
 def _joined(*parts: tuple[str, ...] | None) -> tuple[str, ...]:

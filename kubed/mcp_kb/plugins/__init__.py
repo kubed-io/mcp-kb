@@ -123,6 +123,13 @@ class Plugin:
     claude_format: bool = False
     servers: tuple[str, ...] = ()
     notes: tuple[str, ...] = ()
+    # Set by ``with_manifest`` too: each declared skill folder that names one
+    # the export renamed, as ``(upstream, served)``. ``upstream`` is the path as
+    # the plugin layer quotes it (no ``./``, no trailing ``/``), and ``served``
+    # the folder the served tree holds, ``./``-relative. The layer reads
+    # ``plugin.json`` off disk, so ``entry_for`` hands it each ``served``, and
+    # ``QuietSelection`` drops its note that ``upstream`` is no folder (SRC-57).
+    moved_skills: tuple[tuple[str, str], ...] = ()
     # A marketplace entry as its catalogue publishes it, less ``source``: what
     # kubed-mcp merges with the plugin's ``plugin.json``. None for a declared
     # plugin. Not compared or hashed, as a dict cannot be, and everything it

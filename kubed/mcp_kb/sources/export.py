@@ -49,7 +49,7 @@ import tempfile
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from ..catalogue import conform
 from ..catalogue.conform import Correction
@@ -106,6 +106,48 @@ def corrections(root: Path) -> dict[str, Correction]:
     the tree is what is served whatever the record says.
     """
     return read_record(root) or {}
+
+
+def folder_map(root: Path) -> dict[str, str]:
+    """``{upstream: served}`` for each folder the export at ``root`` renamed.
+
+    Both paths relative to the export root, from each entry's ``folder``. An
+    entry is kept only when both are relative, hold no ``..`` and share a
+    parent: a rename kb makes stays in one directory, so anything else is not
+    one of kb's and translates nothing (SRC-57).
+    """
+    found: dict[str, str] = {}
+    for entry in (read_record(root) or {}).values():
+        moved = entry.get("folder") if isinstance(entry, dict) else None
+        if not isinstance(moved, dict):
+            continue
+        upstream, served = moved.get("from"), moved.get("to")
+        if not (isinstance(upstream, str) and isinstance(served, str)):
+            continue
+        a, b = PurePosixPath(upstream), PurePosixPath(served)
+        if any(p.is_absolute() or ".." in p.parts or not p.parts for p in (a, b)):
+            continue
+        if a.parent != b.parent:
+            continue
+        found[a.as_posix()] = b.as_posix()
+    return found
+
+
+def served_path(moves: Mapping[str, str], rel: str) -> str:
+    """``rel``, an upstream path in a fetch, as the served tree holds it.
+
+    The longest upstream folder of ``moves`` that ``rel`` is or passes through
+    is replaced, on whole segments, so ``skills/A B2`` is not ``skills/A B``'s.
+    ``rel`` comes back unchanged when none matches.
+    """
+    if not moves:
+        return rel
+    parts = PurePosixPath(rel).parts
+    for cut in range(len(parts), 0, -1):
+        served = moves.get(PurePosixPath(*parts[:cut]).as_posix())
+        if served is not None:
+            return PurePosixPath(served, *parts[cut:]).as_posix()
+    return rel
 
 
 def write_record(root: Path, record: Mapping[str, dict]) -> None:
