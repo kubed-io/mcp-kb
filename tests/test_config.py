@@ -26,7 +26,7 @@ from kubed.mcp_kb.config import (
 SKETCH = """
 sources:
 - name: nextcloud
-  url: webdav+http://nextcloud.cloud.svc.cluster.local:8080/remote.php/dav/files
+  url: webdav+http://nextcloud.example.com:8080/remote.php/dav/files
   cache: live
   refresh: 15m
   auth:

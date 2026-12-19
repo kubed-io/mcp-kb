@@ -347,3 +347,50 @@ async def test_health_shows_the_resolved_description(tmp_path):
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
         health = (await http.get("/health")).json()["components"]["catalogue"]
     assert health["libraries"]["up"]["description"] == "Upstream words."
+
+
+def _unwritable_cache(tmp_path):
+    """A cache path no one can create, root included: it sits below a file."""
+    (tmp_path / "f").write_text("")
+    return tmp_path / "f" / "cache"
+
+
+def test_main_exits_2_naming_the_cache_folder_a_git_source_cannot_use(
+    tmp_path, monkeypatch, capsys
+):
+    from kubed.mcp_kb.main import main
+
+    monkeypatch.delenv("CONFIG", raising=False)
+    cache = _unwritable_cache(tmp_path)
+    config = tmp_path / "config.yaml"
+    config.write_text(
+        json.dumps(
+            {
+                "sources": [{"name": "lab", "url": f"git+file://{tmp_path}/origin"}],
+                "plugins": [{"name": "lab", "source": "lab://skills"}],
+                "libraries": [{"name": "lab", "plugins": ["lab"]}],
+            }
+        )
+    )
+
+    with pytest.raises(SystemExit) as raised:
+        main(["serve", "--config-file", str(config), "--cache-dir", str(cache)])
+
+    assert raised.value.code == 2
+    err = capsys.readouterr().err
+    assert err.strip().splitlines()[-1] == (
+        f"mcp-kb: the cache folder {cache} cannot be written (Not a directory): "
+        "set CACHE_DIR or --cache-dir to a folder kb can write"
+    )
+    assert "fetch " not in err
+
+
+def test_a_file_source_serves_from_a_cache_it_cannot_write(
+    skills_dir, tmp_path, caplog
+):
+    cache = _unwritable_cache(tmp_path)
+
+    knowledge_base = KnowledgeBase(make_config(skills_dir, refresh="1h"), cache)
+
+    assert "alpha" in {s.name for s in knowledge_base.index.visible()}
+    assert "could not write" in caplog.text

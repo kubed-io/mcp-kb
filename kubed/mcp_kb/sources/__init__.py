@@ -36,7 +36,7 @@ from ..catalogue.harvest import inside
 from ..config import BUILTIN_SCHEMES
 from ..plugins import Fetch, source_fetch
 from ..plugins.address import parse_address
-from .errors import AccessRefused, SourceError
+from .errors import AccessRefused, CacheUnwritable, SourceError
 from .file import fingerprint_file, materialise_file
 from .git import fingerprint_git, materialise_git
 from .webdav import fingerprint_webdav, materialise_webdav
@@ -46,6 +46,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "AccessRefused",
+    "CacheUnwritable",
     "FileLoader",
     "GitLoader",
     "ServedTrees",

@@ -37,6 +37,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import tempfile
 import threading
 import time
 from collections.abc import AsyncIterator, Callable, Iterable
@@ -65,11 +66,29 @@ from .catalogue.uris import Catalogue
 from .config import Config
 from .plugins import Fetch, Plugin, declared_plugins, marketplace_fetches
 from .plugins.marketplace import find_marketplace, read_marketplace
-from .sources import SourceLoader, loaders, not_in, plugin_root
+from .sources import CacheUnwritable, SourceLoader, loaders, not_in, plugin_root
 
 log = logging.getLogger(__name__)
 
 INDEX_FILE = "index.json"
+
+
+def _require_writable(config: Config, cache: Path) -> None:
+    """Refuse a cache a git or WebDAV source cannot be fetched into (SRC-55).
+
+    A write is the test the fetches will face: the folder may not exist yet,
+    and ``os.access`` does not see NFS root squash or a security module. A
+    config with only ``file://`` sources is not checked: its fetches never
+    write here (SRC-55).
+    """
+    if not any(s.backend in ("git", "webdav") for s in config.sources):
+        return
+    try:
+        cache.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=cache):
+            pass
+    except OSError as exc:
+        raise CacheUnwritable(cache, exc.strerror or str(exc)) from exc
 
 
 class KnowledgeBase:
@@ -83,6 +102,7 @@ class KnowledgeBase:
         self.config = config
         self.cache = cache
         self.index_path = cache / INDEX_FILE
+        _require_writable(config, cache)
         self.loaders = loaders(config, cache)
         # Every write of the records, the harvests and self.snapshot happens
         # under this, so two refreshes triggered at once still swap in a single
