@@ -1,9 +1,22 @@
 # Corrected Third-Party Skills Implementation Plan
 
-> **History.** Proposed for #160 (PR #168, into `issue-161`, part of the epic #161). The spec is
-> [2026-12-19-corrected-skills-design.md](2026-12-19-corrected-skills-design.md). It finishes #160's
-> approved notes, was checked against `issue-161`, and replaces the notes as the design of record.
-> Its decisions are D1 to D11. The requirement text it gives is what the tasks write into `specs/`.
+> **History.** Shipped in #168 (#160, part of the epic #161). What it asked for now lives in the
+> living spec: [skills](../specs/skills.md) (SKL-6, SKL-37, SKL-66, SKL-67),
+> [config-and-sources](../specs/config-and-sources.md) (SRC-56) and
+> [http-and-tools](../specs/http-and-tools.md) (HTTP-9).
+> **Overtaken in the code:**
+> - D3: a valid `name` that differs from its folder is skipped at a plugin root too, not served
+>   there: kubed-mcp names a plugin-root skill after its root folder.
+> - D5's `applies` also admits a `SKILL.md` not yet on disk, because a live pass re-downloads a
+>   known file the export lost.
+> - D6: an impossible date (`2026-02-30`) and nesting that overflows the walk or the dump are left
+>   byte for byte too, so one bad file never fails its export.
+> - D9: no record is read for a `file://` fetch, and a record entry not shaped as kb writes it
+>   gives no row.
+> - D1: at the pinned commits, Detection-Skills `skills/triage` serves 45 skills (4 skipped for
+>   their folder names) and secskills `secskills-defense/skills` serves 22.
+> - Frontmatter whose `---` lines end in CRLF is not corrected (D6 reads it with kb's own
+>   `split_frontmatter`).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use skill://superpowers/subagent-driven-development/SKILL.md (recommended) or skill://superpowers/executing-plans/SKILL.md to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

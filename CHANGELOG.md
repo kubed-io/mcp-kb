@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The OpenAPI document lists only `http://localhost:8000` as its server.
 - The server refuses to start, naming the folder, when a git or WebDAV source's cache folder can't be written.
 - A git source whose repository has submodules now exports; the submodules are skipped.
+- A git or WebDAV skill whose `name` breaks the Agent Skills naming rule, or whose frontmatter holds a YAML date, is now served corrected instead of skipped.
 
 ## [0.1.2] - 2026-12-19
 

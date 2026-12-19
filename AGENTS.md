@@ -64,6 +64,7 @@ installer's, against whatever image tag it chooses.
 | `kubed/mcp_kb/catalogue/` | what is served, and how it is found, addressed and persisted |
 | ⤷ `harvest.py` | what counts as a skill (`skill_dirs`, the folders Claude Code and kubed-mcp read), a prompt or a library file, a plugin's rule files (`rule_files`), and a plugin's globs for the prompts and library files |
 | ⤷ `skills.py` | the domain — `Skill`, `SkillIndex`, and the scoping rules. Imports no FastMCP |
+| ⤷ `conform.py` | what kb corrects in a third-party `SKILL.md` it exports — `name_for`, `correct`, `tree`, `REVISION` — and the naming rule. Imports no FastMCP |
 | ⤷ `uris.py` | the `skill://` address space — `Catalogue`, the grammar |
 | ⤷ `agents.py` | `ServedAgent`, what the plugin layer serves of one agent file. Imports no FastMCP |
 | ⤷ `rules.py` | `ServedRule`, what kb records of a rule the plugin layer serves. Imports no FastMCP |
@@ -113,6 +114,13 @@ names with a prefix, and these names are the agent's API.
   the published contract starts lying.
 - **Changing what counts as a skill, a prompt or a library file** →
   `catalogue/harvest.py` for the rule, `catalogue/uris.py` for where it applies.
+- **Correcting a third-party skill** → `catalogue/conform.py`, applied by
+  `Exports.ensure` and WebDAV's `download`, never in the harvest or the
+  rewriter: kubed-mcp parses a `SKILL.md` off disk when kb adds the plugin,
+  before the rewriter runs. A change to what is corrected bumps
+  `conform.REVISION`, which rebuilds every export at its next pass. A `file://`
+  tree is never written, and its `.mcp-kb-corrections.json` is never read: it
+  is an operator's folder, served in place.
 - **A new prompt dialect** → one module in `catalogue/prompts/` with a `NAME`, a
   `parse(meta, body) -> Parsed` and a `substitute(body, values)`, registered in
   `DIALECTS`, plus its signal in `detect.py` and its literal in

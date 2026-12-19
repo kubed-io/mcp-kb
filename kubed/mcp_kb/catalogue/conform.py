@@ -111,10 +111,20 @@ def correct(raw: bytes, folder: str) -> tuple[bytes, Correction | None]:
     lines = head.split("\n")
     if lines[-1] == "":
         lines.pop()
+    # ``ValueError`` is a date that does not exist (``2026-02-30``), and
+    # ``RecursionError`` nesting that loads but overflows the walk or the dump:
+    # either leaves this one file as it is, never the rest of its export.
     try:
-        meta = yaml.safe_load("\n".join(lines[1:-1]))
-    except (yaml.YAMLError, RecursionError):
+        return _corrected(raw, head, "\n".join(lines[1:-1]), folder)
+    except (yaml.YAMLError, ValueError, RecursionError):
         return raw, None
+
+
+def _corrected(
+    raw: bytes, head: str, block: str, folder: str
+) -> tuple[bytes, Correction | None]:
+    """``correct`` past the decode: ``block`` is the frontmatter, delimiters off."""
+    meta = yaml.safe_load(block)
     if not isinstance(meta, dict) or not _str_keys(meta):
         return raw, None
 
@@ -129,10 +139,10 @@ def correct(raw: bytes, folder: str) -> tuple[bytes, Correction | None]:
         row["values"] = found
     if not row:
         return raw, None
-    block = yaml.safe_dump(
+    dumped = yaml.safe_dump(
         meta, sort_keys=False, allow_unicode=True, width=float("inf")
     )
-    return f"---\n{block}---\n".encode() + raw[len(head.encode()) :], row
+    return f"---\n{dumped}---\n".encode() + raw[len(head.encode()) :], row
 
 
 def applies(root: Path, rel: PurePosixPath) -> bool:

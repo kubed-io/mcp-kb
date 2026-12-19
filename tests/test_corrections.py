@@ -41,6 +41,7 @@ TREE = {
     "skills/both/SKILL.md": b"---\nname: Both Broken\ndescription: D.\nverified: 2026-07-26\nscore: .nan\n---\n",
     "skills/solo/SKILL.md": b"---\nname: solo-skill\ndescription: D.\n---\n",
     "skills/title-root/SKILL.md": b"---\nname: Title Root\ndescription: D.\n---\n",
+    "skills/bad-date/SKILL.md": b"---\nname: Bad Date\ndescription: D.\nverified: 2026-02-30\n---\n",
 }
 
 CORRECTED = "skill://triage/cloud-stolen-credential-first-use"
@@ -105,12 +106,13 @@ async def test_a_git_skill_is_served_corrected_and_a_valid_one_byte_for_byte(
     assert (tree / "skills/ok/SKILL.md").read_bytes() == VALID
     assert read_served(kb, "skill://triage/ok/SKILL.md") == VALID.decode()
     assert (tree / "skills/ok/examples/t/SKILL.md").read_bytes() == NESTED
-    for folder in ("MFA Deepdive", "nan", "keyed", "both", "solo"):
+    for folder in ("MFA Deepdive", "nan", "keyed", "both", "solo", "bad-date"):
         assert read_served(kb, f"skill://triage/{folder}/SKILL.md") is None, folder
 
     skipped = _skipped(await _health(kb), "triage")
     assert "breaks the Agent Skills naming rule" in skipped["skills/MFA Deepdive"]
     assert skipped["skills/solo"] == "name 'solo-skill' differs from its directory 'solo'"
+    assert "skills/bad-date" in skipped, "no such date: left as it is, then refused"
 
 
 def test_a_plugin_that_is_one_skill_keeps_a_valid_name_byte_for_byte_and_corrects_a_broken_one(

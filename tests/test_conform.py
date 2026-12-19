@@ -15,6 +15,14 @@ TITLE = (
     b"\r\n# Body\r\nkept\r\n"
 )
 
+# A broken name over frontmatter 400 mappings deep: it loads, but walking or
+# dumping it overflows the stack, on Python 3.11 as on 3.14.
+DEEP = (
+    b"---\nname: Title Case\ndescription: D.\ndeep: "
+    + b"{a: " * 400 + b"1" + b"}" * 400
+    + b"\n---\nB\n"
+)
+
 
 def test_a_name_that_breaks_the_rule_becomes_its_folder():
     out, row = conform.correct(TITLE, "cloud-stolen-credential-first-use")
@@ -70,6 +78,8 @@ def test_a_date_name_is_converted_and_then_keeps_the_rule():
         (b"---\n- a\n- b\n---\nB\n", "x"),                                 # not a mapping
         (b"no frontmatter\n", "x"),
         (b"---\nname: Title Case\n---\nB\xff\n", "title-case"),            # not UTF-8
+        (b"---\nname: Title Case\nverified: 2026-02-30\n---\nB\n", "title-case"),  # no such date
+        (DEEP, "title-case"),                                               # overflows the stack
     ],
 )
 def test_what_is_not_corrected_is_left_byte_for_byte(raw, folder):

@@ -1,11 +1,22 @@
 # Corrected third-party skills: design
 
-> **History.** Proposed for #160 (PR #168, into `issue-161`, part of the epic #161). It finishes
-> #160's approved notes and replaces them as the design of record. Nothing was drafted under
-> `docs/superpowers/` before it. It was checked against `issue-161` at #159's merge, with #164's
-> shared `RESERVED` at `sources/export.py:62`. The check added three decisions the notes did not
-> have: D5's outermost rule, D8's fingerprint check and D9's narrowing at publish. The plan is
-> [2026-12-19-corrected-skills.md](2026-12-19-corrected-skills.md).
+> **History.** Shipped in #168 (#160, part of the epic #161). What it asked for now lives in the
+> living spec: [skills](../specs/skills.md) (SKL-6, SKL-37, SKL-66, SKL-67),
+> [config-and-sources](../specs/config-and-sources.md) (SRC-56) and
+> [http-and-tools](../specs/http-and-tools.md) (HTTP-9).
+> **Overtaken in the code:**
+> - D3: a valid `name` that differs from its folder is skipped at a plugin root too, not served
+>   there: kubed-mcp names a plugin-root skill after its root folder.
+> - D5's `applies` also admits a `SKILL.md` not yet on disk, because a live pass re-downloads a
+>   known file the export lost.
+> - D6: an impossible date (`2026-02-30`) and nesting that overflows the walk or the dump are left
+>   byte for byte too, so one bad file never fails its export.
+> - D9: no record is read for a `file://` fetch, and a record entry not shaped as kb writes it
+>   gives no row.
+> - D1: at the pinned commits, Detection-Skills `skills/triage` serves 45 skills (4 skipped for
+>   their folder names) and secskills `secskills-defense/skills` serves 22.
+> - Frontmatter whose `---` lines end in CRLF is not corrected (D6 reads it with kb's own
+>   `split_frontmatter`).
 
 ## What fails today
 
