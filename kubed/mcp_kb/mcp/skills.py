@@ -819,6 +819,9 @@ class SkillServing:
         plugin_skills: dict[str, tuple[int, list[dict[str, str]]]] = {}
         plugin_prompts: dict[str, tuple[int, list[dict[str, str]]]] = {}
         plugin_agents: dict[str, tuple[int, list[dict[str, str]]]] = {}
+        # Each plugin's ``corrected`` rows for the skills both kb and the layer
+        # serve, from the first library that adds it (SKL-67).
+        plugin_corrected: dict[str, list[dict]] = {}
         for lib, plugin, served in added:
             served_prompts, skipped = self._prompts_of(
                 plugin, served, reads, snapshot.commands.get(plugin.id), noted
@@ -835,6 +838,15 @@ class SkillServing:
             # A folder with a row is said by ``log_changes``, with its reason.
             listed = {row["path"] for row in skill_rows}
             folders = self._folders(plugin, found.get((lib.name, plugin.id)))
+            both = {folders.get(address) for address in mine & theirs}
+            plugin_corrected.setdefault(
+                plugin.id,
+                [
+                    row
+                    for row in snapshot.corrections.get(plugin.id, ())
+                    if row["path"] in both
+                ],
+            )
             for address in sorted(mine - theirs):
                 gone.append(address)
                 if folders.get(address) in listed:
@@ -924,6 +936,11 @@ class SkillServing:
                 entry["skipped"] = skipped
             else:
                 entry.pop("skipped", None)
+            # Corrected and then refused is not corrected: it is not served.
+            if plugin_corrected.get(pid):
+                entry["corrected"] = plugin_corrected[pid]
+            else:
+                entry.pop("corrected", None)
             status_plugins[pid] = entry
         return replace(
             snapshot,

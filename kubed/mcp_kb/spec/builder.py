@@ -92,6 +92,57 @@ SKIPPED = {
     },
 }
 
+_FROM_TO = {
+    "from": _field("string", "What upstream's `SKILL.md` has."),
+    "to": _field("string", "What the server serves in its place."),
+}
+
+CORRECTED = {
+    "type": "array",
+    "description": (
+        "Present when not empty: each skill of this plugin served corrected, "
+        "because its git or WebDAV export rewrote what the plugin layer would "
+        "refuse in its `SKILL.md` frontmatter, and the plugin layer serves it. "
+        "A skill corrected and then refused for another reason is under "
+        "`skipped` instead. Read when the catalogue is built, so a live "
+        "correction shows from the next refresh; each row is logged once, at "
+        "`INFO`, when it first appears."
+    ),
+    "items": {
+        "type": "object",
+        "required": ["path"],
+        "properties": {
+            "path": _field(
+                "string",
+                "The skill directory, relative to the plugin root; `.` for a "
+                "plugin that is the skill.",
+            ),
+            "name": {
+                "type": "object",
+                "description": "Present when the skill's `name` was corrected.",
+                "required": ["from", "to"],
+                "properties": _FROM_TO,
+            },
+            "values": {
+                "type": "array",
+                "description": "Present when frontmatter values were converted.",
+                "items": {
+                    "type": "object",
+                    "required": ["key", "from", "to"],
+                    "properties": {
+                        "key": _field(
+                            "string",
+                            "The dotted path to the value (`metadata.verified`, a "
+                            "list item by its index).",
+                        ),
+                        **_FROM_TO,
+                    },
+                },
+            },
+        },
+    },
+}
+
 # One entry per fetch: a tree materialised once, however many plugins read it.
 FETCH_STATUS = {
     "type": "object",
@@ -205,6 +256,7 @@ PLUGIN_STATUS = {
             "the tree, or its manifest does not parse.",
         ),
         "skipped": SKIPPED,
+        "corrected": CORRECTED,
         "notes": {
             "type": "array",
             "items": {"type": "string"},

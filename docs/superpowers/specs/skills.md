@@ -62,6 +62,15 @@ serves the corrected file:
   - one whose frontmatter does not parse, is not a mapping, or has a key that is not a string;
   - every file of a `file://` fetch, which is served in place (SRC-20).
 
+**SKL-67.** Each skill SKL-66 corrected that the plugin layer serves is a row under its
+plugin's `corrected` in `/health`. Its `path` is the skill's folder relative to the plugin root,
+`.` for a plugin that is the skill. It has `name: {from, to}` when its name was corrected, and
+`values: [{key, from, to}]` for its converted values, `key` being the dotted path to the value
+(`metadata.verified`, a list item by its index). `corrected` is absent when empty. Rows are read
+when the catalogue is built, so a live correction (SRC-56) shows from the next refresh. Each row
+is logged once, at `INFO`, when it first appears:
+`plugin <id> corrects '<path>': name '<from>' to '<to>', <key> '<from>' to '<to>'`.
+
 ## Addresses
 
 **SKL-8.** A skill's and a library's addresses are `skill://` URIs:

@@ -8,6 +8,7 @@ on disk and through the server.
 """
 
 import json
+import logging
 
 import pygit2
 import pytest
@@ -18,6 +19,7 @@ from kubed.mcp_kb.config import Config
 from kubed.mcp_kb.sources.export import CORRECTIONS_FILE
 from kubed.mcp_kb.sources.git import COMMIT_FILE
 from tests.conftest import read_served, server_of
+from tests.test_openapi import validate
 from tests.test_skills_extension import _sha, request
 from tests.test_skipped import _health, _skipped
 
@@ -180,3 +182,60 @@ def test_an_export_from_before_the_corrector_is_rebuilt_by_the_first_pass(
     assert read_served(kb, f"{CORRECTED}/SKILL.md").startswith(
         "---\nname: cloud-stolen-credential-first-use\n"
     )
+
+
+async def test_health_lists_each_correction_of_a_served_skill(repo, tmp_path):
+    health = await _health(_kb(repo, tmp_path))
+    assert health["plugins"]["triage"]["corrected"] == [
+        {
+            "path": "skills/cloud-stolen-credential-first-use",
+            "name": {
+                "from": "Cloud Stolen Credential First Use",
+                "to": "cloud-stolen-credential-first-use",
+            },
+        },
+        {
+            "path": "skills/dated",
+            "values": [{"key": "verified", "from": "2026-07-26", "to": "2026-07-26"}],
+        },
+        {"path": "skills/title-root", "name": {"from": "Title Root", "to": "title-root"}},
+    ]
+    assert "skills/both" in _skipped(health, "triage"), "corrected, then refused for .nan"
+    assert health["plugins"]["titled"]["corrected"] == [
+        {"path": ".", "name": {"from": "Title Root", "to": "title-root"}}
+    ]
+    assert "corrected" not in health["plugins"]["solo"]
+    validate("Health", health)
+
+
+async def test_a_correction_is_logged_once(repo, tmp_path, caplog):
+    with caplog.at_level(logging.INFO):
+        knowledge_base = _kb(repo, tmp_path)
+        await _health(knowledge_base)
+        knowledge_base.refresh(force=True)
+    line = (
+        "plugin triage corrects 'skills/cloud-stolen-credential-first-use': "
+        "name 'Cloud Stolen Credential First Use' to 'cloud-stolen-credential-first-use'"
+    )
+    assert caplog.text.count(line) == 1
+    assert "corrects 'skills/dated': verified '2026-07-26' to '2026-07-26'" in caplog.text
+    assert "corrects 'skills/both'" not in caplog.text
+
+
+async def test_a_file_folders_record_is_the_operators_and_never_read(tmp_path):
+    """kb corrects no ``file://`` tree (SKL-66): a well-formed record there is
+    the operator's own file, never read, so nothing is reported as corrected."""
+    root = tmp_path / "src"
+    (root / "skills/ok").mkdir(parents=True)
+    (root / "skills/ok/SKILL.md").write_bytes(VALID)
+    (root / CORRECTIONS_FILE).write_text(json.dumps({"skills/ok": {"name": {"from": "Ok Skill", "to": "ok"}}}))
+    config = Config.model_validate(
+        {
+            "plugins": [{"name": "mine", "source": f"file://{root}"}],
+            "libraries": [{"name": "mine", "plugins": ["mine"]}],
+        }
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    assert "corrected" not in (await _health(kb))["plugins"]["mine"]
+    assert read_served(kb, "skill://mine/ok/SKILL.md") == VALID.decode()
