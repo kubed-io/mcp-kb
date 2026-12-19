@@ -16,7 +16,7 @@ from fastmcp import Client
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
-from kubed.mcp_kb.sources.export import CORRECTIONS_FILE
+from kubed.mcp_kb.sources.export import CORRECTIONS_FILE, read_record
 from kubed.mcp_kb.sources.git import COMMIT_FILE
 from tests.conftest import read_served, server_of
 from tests.test_openapi import validate
@@ -197,6 +197,25 @@ def test_an_export_from_before_the_corrector_is_rebuilt_by_the_first_pass(
     assert read_served(kb, f"{CORRECTED}/SKILL.md").startswith(
         "---\nname: cloud-stolen-credential-first-use\n"
     )
+
+
+def test_a_corrupt_record_is_rebuilt_by_the_next_pass(repo, tmp_path):
+    """A record that does not read leaves the tree's paths untranslatable, so the
+    fingerprint cannot be taken and the next background pass rebuilds the export (SRC-56)."""
+    kb = _kb(repo, tmp_path)
+    key = _key(kb)
+    old = kb.served_tree(key)
+    commit = str(pygit2.Repository(str(repo)).head.target)
+    (old / CORRECTIONS_FILE).write_text("{")
+
+    kb = _kb(repo, tmp_path)
+    assert kb.served_tree(key) == old
+
+    kb.refresh()
+
+    assert kb.served_tree(key) == old.with_name(f"{commit}.1")
+    assert read_record(kb.served_tree(key)) is not None
+    assert read_served(kb, "skill://triage/mfa-deepdive/SKILL.md") is not None
 
 
 async def test_health_lists_each_correction_of_a_served_skill(repo, tmp_path):

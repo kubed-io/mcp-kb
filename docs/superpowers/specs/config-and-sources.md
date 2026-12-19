@@ -341,17 +341,22 @@ it, at `<version>.1`, then `.2`, and so on.
 rest are deleted once their mtime is 15 minutes old. Leftover `.tmp-` and `.discard-` directories
 go too, and `.work/` files 15 minutes old.
 
-**SRC-56.** A git or WebDAV export is corrected (SKL-66) after it is built and before its stamp
-is written. What was corrected is recorded at the export's root in `.mcp-kb-corrections.json`,
-keyed by each corrected `SKILL.md`'s folder relative to the export root. The record is written
-only when something was corrected, and it counts towards the export's files (SRC-32). An upstream
-file or folder of that name is left out, as SRC-14 and SRC-16 say. The stamp also holds the
-corrector's revision. An export whose revision is not the running server's is incomplete
-(SRC-28), and its fingerprint cannot be taken, so it has moved (SRC-31). The first background
-pass after an upgrade rebuilds it at `<version>.1`.
+**SRC-56.** A git or WebDAV export is corrected (SKL-66, SKL-68) after it is built and before
+its stamp is written. What was corrected is recorded at the export's root in
+`.mcp-kb-corrections.json`, keyed by each corrected `SKILL.md`'s served folder relative to the
+export root. A renamed folder's entry holds its upstream and served paths. A folder SKL-68 left
+for a collision is keyed by its upstream path and holds the reason. The record is written only
+when it holds an entry, and it counts towards the export's files (SRC-32). It has one writer, at
+an export's build and at a live download alike: the whole record, through a temporary file and
+a rename, deleted once it is empty. An upstream file or folder of that name is left out, as
+SRC-14 and SRC-16 say. The stamp also holds the corrector's revision. An export whose revision is
+not the running server's, or whose record is there but does not read as a JSON object, is
+incomplete (SRC-28), and its fingerprint cannot be taken, so it has moved (SRC-31). The next
+background pass rebuilds it at `<version>.1`.
 A `SKILL.md` a live revalidation downloads (SRC-21) is corrected the same way before it replaces
-the local copy, and its row in the record is replaced, or dropped when nothing is corrected any
-more. The record is deleted once it is empty.
+the local copy. Its entry in the record is replaced, or dropped when nothing is corrected any
+more, but a renamed folder's two paths stay. A live download that finds the record unreadable
+fails as SRC-23 says, and writes nothing.
 
 **SRC-30.** `<cache>/index.json` holds the fetch records of the served snapshot: each fetch's
 key, status, root, fingerprint, `built` and error. It holds no plugin: a plugin is harvested from

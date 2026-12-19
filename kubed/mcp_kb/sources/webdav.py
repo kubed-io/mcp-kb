@@ -52,7 +52,15 @@ from ..catalogue import conform
 from ..config import ConfigError
 from ..plugins import Fetch
 from .errors import AccessRefused, SourceError
-from .export import RESERVED, WORK_PREFIX, Exports, record_correction, workspace
+from .export import (
+    RESERVED,
+    UNREADABLE_RECORD,
+    WORK_PREFIX,
+    Exports,
+    read_record,
+    record_correction,
+    workspace,
+)
 
 if TYPE_CHECKING:
     from httpx import URL
@@ -175,6 +183,8 @@ def fingerprint_webdav(fetch: Fetch, cache: Path, root: Path) -> dict:
     # cannot be taken has moved, and the first pass rebuilds it (SRC-56).
     if exports.revision(root) != conform.REVISION:
         raise SourceError(f"{fetch.key}: the export predates this server's corrections")
+    if read_record(root) is None:
+        raise SourceError(f"{fetch.key}: {UNREADABLE_RECORD}")
     etags = remote_etags(fetch, client(fetch))
     return {
         "exported": exported[0],
@@ -195,6 +205,14 @@ def download(fetch: Fetch, root: Path, rel: str, fs: WebdavFileSystem) -> None:
     """
     target = _inside(fetch, root, rel)
     target.parent.mkdir(parents=True, exist_ok=True)
+    path = PurePosixPath(rel)
+    # Asked of the export, not of the staged file: whether a SKILL.md is a
+    # skill's to correct depends on the folders above it (SKL-66).
+    skill = conform.applies(root, path)
+    if skill and read_record(root) is None:
+        # Before anything is staged or fetched: the file would be replaced and
+        # its record not, and the next pass rebuilds the export whole (SRC-56).
+        raise SourceError(f"{fetch.key}: {UNREADABLE_RECORD}")
     # Staged beside the export, never inside it: a download killed part way
     # through would otherwise leave a file the export's own count includes and
     # the collector cannot reach, which makes a whole tree look truncated for
@@ -202,10 +220,6 @@ def download(fetch: Fetch, root: Path, rel: str, fs: WebdavFileSystem) -> None:
     handle, name = tempfile.mkstemp(dir=workspace(root.parent), prefix=WORK_PREFIX)
     os.close(handle)
     tmp = Path(name)
-    path = PurePosixPath(rel)
-    # Asked of the export, not of the staged file: whether a SKILL.md is a
-    # skill's to correct depends on the folders above it (SKL-66).
-    skill = conform.applies(root, path)
     row = None
     try:
         with _reporting(fetch, f"fetch of {rel}"):
