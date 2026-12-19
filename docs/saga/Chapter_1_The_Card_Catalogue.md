@@ -360,7 +360,7 @@ sources:
       env: NEXTCLOUD_PASSWORD
 
 - name: n8n
-  url: mcp+http://n8n-mcp.flow.svc.cluster.local:8000/mcp
+  url: mcp+http://n8n-mcp.example.com:8000/mcp
   auth:
     headers:
       Authorization:
@@ -2234,7 +2234,7 @@ sources:                                      # plugins, however they arrive
 - name: homelab-prompts
   url: file:///srv/prompts/grafana
 - name: drive
-  url: webdav+http://nextcloud.cloud.svc.cluster.local:8080/remote.php/dav/files/mcp-kb/ai
+  url: webdav+http://nextcloud.example.com:8080/remote.php/dav/files/mcp-kb/ai
   cache: live
 
 libraries:
