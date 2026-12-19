@@ -197,6 +197,107 @@ def test_a_subdirectory_that_is_not_in_the_tree_fails_the_plugin(origin, tmp_pat
     assert knowledge_base.status["fetches"][_key(origin)]["status"] == "ok"
 
 
+# -- what a tree holds besides folders and files (SRC-14) -------------------------
+
+# A commit none of these repositories has: a submodule's content lives elsewhere.
+ABSENT = "1234567890abcdef1234567890abcdef12345678"
+
+
+@pytest.fixture
+def submodules(tmp_path_factory):
+    """One commit whose tree holds what a plain file tree does not, as
+    ``git+file:///…``: two submodules (``vendored`` at the top, ``skills/linked``
+    beside the skill), a symlink, and an executable.
+    """
+    root = tmp_path_factory.mktemp("submodules")
+    repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
+    blob, gitlink = repo.create_blob, pygit2.Oid(hex=ABSENT)
+
+    def tree(*entries):
+        builder = repo.TreeBuilder()
+        for name, oid, mode in entries:
+            builder.insert(name, oid, mode)
+        return builder.write()
+
+    TREE = pygit2.GIT_FILEMODE_TREE
+    skill = blob(b"---\nname: x\ndescription: A.\n---\n\nbody\n")
+    skills = tree(
+        ("x", tree(("SKILL.md", skill, pygit2.GIT_FILEMODE_BLOB)), TREE),
+        ("linked", gitlink, pygit2.GIT_FILEMODE_COMMIT),
+    )
+    top = tree(
+        ("skills", skills, TREE),
+        ("vendored", gitlink, pygit2.GIT_FILEMODE_COMMIT),
+        (".gitmodules", blob(b'[submodule "vendored"]\n'), pygit2.GIT_FILEMODE_BLOB),
+        ("guide", blob(b"skills/x/SKILL.md"), pygit2.GIT_FILEMODE_LINK),
+        ("run.sh", blob(b"#!/bin/sh\necho hi\n"), pygit2.GIT_FILEMODE_BLOB_EXECUTABLE),
+    )
+    repo.create_commit("refs/heads/main", SIGNATURE, SIGNATURE, "one", top, [])
+    return SimpleNamespace(path=root, repo=repo)
+
+
+@pytest.mark.unit
+def test_a_submodule_is_left_out_of_the_export_and_the_rest_is_written(
+    submodules, tmp_path
+):
+    root = materialise_git(_fetch(submodules), tmp_path)
+
+    assert (root / "skills" / "x" / "SKILL.md").read_text().endswith("body\n")
+    assert not (root / "vendored").exists()
+    assert not (root / "skills" / "linked").exists()
+    # .gitmodules, SKILL.md, guide and run.sh: the two submodules wrote nothing.
+    assert (root / COMMIT_FILE).read_text().split()[1] == "4"
+
+
+@pytest.mark.unit
+def test_a_symlink_and_an_executable_are_exported_as_regular_files(
+    submodules, tmp_path
+):
+    root = materialise_git(_fetch(submodules), tmp_path)
+
+    guide, script = root / "guide", root / "run.sh"
+    assert not guide.is_symlink()
+    assert guide.read_text() == "skills/x/SKILL.md"
+    assert script.read_bytes() == b"#!/bin/sh\necho hi\n"
+    assert script.stat().st_mode & 0o111 == 0
+
+
+@pytest.mark.unit
+def test_a_tree_entry_that_would_climb_out_of_the_export_is_refused(tmp_path):
+    """``TreeBuilder`` will not write a ``..`` entry, but a crafted tree object
+    can hold one, and a clone carries it as it is."""
+    root = tmp_path / "crafted"
+    repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
+    raw = b"100644 ..\0" + repo.create_blob(b"out\n").raw
+    tree = repo.odb.write(pygit2.GIT_OBJECT_TREE, raw)
+    repo.create_commit("refs/heads/main", SIGNATURE, SIGNATURE, "one", tree, [])
+
+    with pytest.raises(SourceError, match=r"the tree holds an entry named '\.\.'"):
+        materialise_git(_fetch(SimpleNamespace(path=root)), tmp_path / "cache")
+
+
+@pytest.mark.unit
+def test_a_plugin_holding_a_submodule_serves_the_rest(submodules, tmp_path):
+    knowledge_base = KnowledgeBase(
+        _config(submodules, subdir="skills", skills=["."]), tmp_path / "cache"
+    )
+
+    assert knowledge_base.status["plugins"]["library"]["status"] == "ok"
+    assert "body" in served(knowledge_base.catalogue, "skill://library/x/SKILL.md")
+
+
+@pytest.mark.unit
+def test_a_plugin_rooted_at_a_submodule_fails_alone(submodules, tmp_path):
+    knowledge_base = KnowledgeBase(
+        _config(submodules, subdir="vendored"), tmp_path / "cache"
+    )
+
+    plugin = knowledge_base.status["plugins"]["library"]
+    assert plugin["status"] == "failed"
+    assert plugin["error"] == f"vendored is not a directory in {_key(submodules)}"
+    assert knowledge_base.status["fetches"][_key(submodules)]["status"] == "ok"
+
+
 @pytest.mark.unit
 def test_an_unreachable_remote_is_a_source_error(tmp_path):
     fetch = Fetch(

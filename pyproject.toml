@@ -67,9 +67,8 @@ dependencies = [
   "pyyaml>=6.0",
   "python-frontmatter>=1.1",
   # git sources. pygit2 bundles libgit2, so the image needs no git binary and
-  # no build toolchain; fsspec's GitFileSystem is what exports a tree out of a
-  # bare clone without a working copy.
-  "fsspec>=2024.5",
+  # no build toolchain, and kb walks a commit's tree out of the bare clone
+  # itself, without a working copy (sources/git.py).
   # 1.19 is where Remote.list_heads arrives — 1.15-1.18 have ls_remotes only,
   # and a lower floor resolves to one of those and dies with an AttributeError.
   # It is also the first release to require 3.11, which sets requires-python.
