@@ -894,14 +894,12 @@ class SkillServing:
             listed = {row["path"] for row in skill_rows}
             folders = self._folders(plugin, found.get((lib.name, plugin.id)))
             both = {folders.get(address) for address in mine & theirs}
-            plugin_corrected.setdefault(
-                plugin.id,
-                [
+            if plugin.id not in plugin_corrected:
+                plugin_corrected[plugin.id] = [
                     row
                     for row in snapshot.corrections.get(plugin.id, ())
                     if row["path"] in both
-                ],
-            )
+                ]
             for address in sorted(mine - theirs):
                 gone.append(address)
                 if folders.get(address) in listed:

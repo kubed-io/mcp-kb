@@ -67,12 +67,13 @@ serves the corrected file:
 
 **SKL-67.** Each skill SKL-66 corrected that the plugin layer serves is a row under its
 plugin's `corrected` in `/health`. Its `path` is the skill's folder relative to the plugin root,
-`.` for a plugin that is the skill. It has `name: {from, to}` when its name was corrected, and
+`.` for a plugin that is the skill. It has `name: {from, to}` when its name was corrected,
+`folder: {from, to}`, the folder's upstream and served names, when SKL-68 renamed it, and
 `values: [{key, from, to}]` for its converted values, `key` being the dotted path to the value
 (`metadata.verified`, a list item by its index). `corrected` is absent when empty. Rows are read
 when the catalogue is built, so a live correction (SRC-56) shows from the next refresh. Each row
 is logged once, at `INFO`, when it first appears:
-`plugin <id> corrects '<path>': name '<from>' to '<to>', <key> '<from>' to '<to>'`.
+`plugin <id> corrects '<path>': folder '<from>' to '<to>', name '<from>' to '<to>', <key> '<from>' to '<to>'`.
 
 **SKL-68.** A skill exported from a git or WebDAV source whose folder's name breaks the naming
 rule is served from that folder renamed in kb's copy (SRC-56), and its `name` becomes the new

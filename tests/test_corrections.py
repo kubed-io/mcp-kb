@@ -284,6 +284,7 @@ async def test_health_lists_each_correction_of_a_served_skill(repo, tmp_path):
         },
         {
             "path": "skills/mfa-deepdive",
+            "folder": {"from": "MFA Deepdive", "to": "mfa-deepdive"},
             "name": {"from": "MFA Deepdive", "to": "mfa-deepdive"},
         },
         {"path": "skills/solo", "name": {"from": "solo-skill", "to": "solo"}},
@@ -296,6 +297,16 @@ async def test_health_lists_each_correction_of_a_served_skill(repo, tmp_path):
     assert health["plugins"]["solo"]["corrected"] == [
         {"path": ".", "name": {"from": "solo-skill", "to": "solo"}}
     ]
+    assert health["plugins"]["deep"]["corrected"] == [
+        {
+            "path": ".",
+            "folder": {"from": "MFA Deepdive", "to": "mfa-deepdive"},
+            "name": {"from": "MFA Deepdive", "to": "mfa-deepdive"},
+        }
+    ]
+    assert _skipped(health, "triage")["skills/O K"] == (
+        "folder 'O K' corrects to 'ok', which is already there"
+    )
     validate("Health", health)
 
 
@@ -311,6 +322,11 @@ async def test_a_correction_is_logged_once(repo, tmp_path, caplog):
     assert caplog.text.count(line) == 1
     assert "corrects 'skills/dated': verified '2026-07-26' to '2026-07-26'" in caplog.text
     assert "corrects 'skills/both'" not in caplog.text
+    renamed = (
+        "plugin triage corrects 'skills/mfa-deepdive': folder 'MFA Deepdive' to "
+        "'mfa-deepdive', name 'MFA Deepdive' to 'mfa-deepdive'"
+    )
+    assert caplog.text.count(renamed) == 1
 
 
 async def test_a_file_folders_record_is_the_operators_and_never_read(tmp_path):

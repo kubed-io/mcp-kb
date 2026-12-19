@@ -761,11 +761,27 @@ def build_snapshot(
 
     skills: list[Skill] = []
     resources = LibraryFiles(revalidate)
-    admitted = {
-        pid: _admit(harvest)
-        for pid, harvest in harvests.items()
-        if harvest.status == "ok" and harvest.root is not None
+    # Each servable tree's record, read once however many plugins share it: a
+    # rebuild reads it again, so a live correction shows from the next one.
+    # Never a file:// tree's: kb corrects none (SKL-66) and serves the folder in
+    # place, so a record there is the operator's file and says nothing of kb.
+    in_place = {p.fetch.key for p in plugins if p.fetch.backend == "file"}
+    records = {
+        key: corrections(Path(record.root))
+        for key, record in fetches.items()
+        if record.status in SERVABLE and record.root and key not in in_place
     }
+    admitted = {}
+    for pid, found in harvests.items():
+        if found.status != "ok" or found.root is None:
+            continue
+        plugin = by_id.get(pid)
+        record = None if plugin is None else records.get(plugin.fetch.key)
+        refused = {}
+        if record and plugin is not None:
+            fetch_root = Path(fetches[plugin.fetch.key].root)
+            refused = _refused(record, found.root, fetch_root)
+        admitted[pid] = _admit(found, refused)
     # Filled by the first library that serves each plugin: its own counts.
     served: dict[str, dict[str, int]] = {}
     shadowed: dict[str, list[dict[str, str]]] = {}
@@ -802,16 +818,6 @@ def build_snapshot(
     }
 
     commands = {pid: _commands(harvests[pid]) for pid in admitted}
-    # Each servable tree's record, read once however many plugins share it: a
-    # rebuild reads it again, so a live correction shows from the next one.
-    # Never a file:// tree's: kb corrects none (SKL-66) and serves the folder in
-    # place, so a record there is the operator's file and says nothing of kb.
-    in_place = {p.fetch.key for p in plugins if p.fetch.backend == "file"}
-    records = {
-        key: corrections(Path(record.root))
-        for key, record in fetches.items()
-        if record.status in SERVABLE and record.root and key not in in_place
-    }
     corrected: dict[str, tuple[dict, ...]] = {}
     for pid, kept in admitted.items():
         plugin, root = by_id.get(pid), harvests[pid].root
@@ -1123,8 +1129,10 @@ def log_changes(before: dict[str, dict], after: dict[str, dict]) -> None:
 
 
 def _said(row: Mapping) -> str:
-    """One ``corrected`` row as the log says it (SKL-67): the name, then each value."""
+    """One ``corrected`` row as the log says it (SKL-67): folder, name, each value."""
     pieces = []
+    if "folder" in row:
+        pieces.append(f"folder {row['folder']['from']!r} to {row['folder']['to']!r}")
     if "name" in row:
         pieces.append(f"name {row['name']['from']!r} to {row['name']['to']!r}")
     for value in row.get("values", ()):
@@ -1141,7 +1149,9 @@ class _Admitted:
     skipped: list[dict[str, str]]
 
 
-def _admit(harvested: Harvest) -> _Admitted:
+def _admit(
+    harvested: Harvest, refused: Mapping[str, str] | None = None
+) -> _Admitted:
     """What of one plugin the address space has room for, and what it has not.
 
     Returns the skills and library files to serve, and a
@@ -1187,6 +1197,8 @@ def _admit(harvested: Harvest) -> _Admitted:
         if problem is None and skill.name in served:
             first = _relative(served[skill.name].path, root)
             problem = f"{skill.name} is already served by {first}"
+        # A folder the export left unrenamed for a collision says why (SKL-68).
+        problem = (refused or {}).get(where, problem)
         if problem is not None:
             skip(where, problem)
             continue
@@ -1277,6 +1289,8 @@ def _corrected(
         if not isinstance(found, dict):
             continue
         row: dict = {"path": _relative(skill.path, root)}
+        if (folder := _strings(found.get("folder"), ("from", "to"))) is not None:
+            row["folder"] = {k: PurePosixPath(v).name for k, v in folder.items()}
         if (name := _strings(found.get("name"), ("from", "to"))) is not None:
             row["name"] = name
         values = found.get("values")
@@ -1290,6 +1304,25 @@ def _corrected(
         if len(row) > 1:
             rows.append(row)
     return rows
+
+
+def _refused(
+    record: Mapping[str, dict], root: Path, fetch_root: Path
+) -> dict[str, str]:
+    """The reason each folder the export left unrenamed gives, by its folder
+    relative to the plugin root (SKL-68): the record's ``skipped`` entries
+    inside the plugin, scrubbed, as ``/health`` is unauthenticated."""
+    refused = {}
+    for folder, found in record.items():
+        reason = found.get("skipped") if isinstance(found, dict) else None
+        if not isinstance(reason, str):
+            continue
+        path = fetch_root / folder
+        for base in (root, root.resolve()):
+            if path.is_relative_to(base):
+                refused[path.relative_to(base).as_posix()] = scrub(reason)
+                break
+    return refused
 
 
 def _strings(item: object, keys: tuple[str, ...]) -> dict | None:
