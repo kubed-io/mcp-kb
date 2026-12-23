@@ -294,6 +294,14 @@ SKL-52 says, and `${CLAUDE_SKILL_DIR}` as `skill://<address>`. Every other `${â€
 written, and every other file is served without substitution. Prompt bodies follow
 [prompts.md](prompts.md).
 
+- A line of the `SKILL.md`'s body that is only `@${CLAUDE_PLUGIN_ROOT}/<path>` or
+  `@${CLAUDE_SKILL_DIR}/<path>` is served as that file's text (kubed-mcp's PLUG-87), one level
+  deep. The placeholders and qualified names (SKL-55) in that text then read as the rest of the
+  body's do.
+- An `@` reference with anything else on its line, in a fenced block or in inline code is not
+  replaced, nor is one whose file is missing, outside the plugin root or not UTF-8. Its placeholder
+  reads as this requirement says.
+
 **SKL-52.** In a skill's `SKILL.md`, `${CLAUDE_PLUGIN_ROOT}/<path>` whose `<path>` is the directory
 of a served skill of the same plugin in the same library, or lies below one, reads as that skill's
 address with the rest of the path kept: `${CLAUDE_PLUGIN_ROOT}/skills/drawio/references/xml.md`
@@ -419,6 +427,9 @@ the plugin's agents and prompts describe the new bytes. So an edit is served onc
 has seen it: about 2 seconds and one revalidation behind under steady traffic, and one request
 behind on a quiet server. A request that arrives while a refresh is publishing re-reads nothing.
 A `SKILL.md` a revalidation downloads is corrected first (SRC-56).
+A file that an `@` line includes (SKL-25, PRM-12) from outside the plugin's skill, agent, prompt and
+rule files does not cause a re-read when it moves: the body serves its new text from the plugin's
+next re-read or the next refresh.
 
 **SKL-38.** A fetch revalidated within the last 2 seconds, counted from when that revalidation
 ended, is not revalidated again. One revalidation request times out after 1 second. A

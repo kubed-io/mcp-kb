@@ -8,7 +8,9 @@ a sentence the author never wrote.
 
 ``${CLAUDE_*}`` placeholders, `@path` references and `!` shell lines are not
 this module's business -- the first are resolved (or left) by
-``catalogue/placeholders.py`` and the rest are text, forever (§C1.37).
+``catalogue/placeholders.py`` and the rest are text, forever (§C1.37). The plugin
+layer has replaced a whole-line `@${CLAUDE_PLUGIN_ROOT}/…` with its file's text by
+the time a body gets here (PRM-12).
 """
 
 from __future__ import annotations

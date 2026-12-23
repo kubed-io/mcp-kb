@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A plugin or marketplace whose path is in a git submodule now fails with an error that says so.
+- A skill or command line that is only `@${CLAUDE_PLUGIN_ROOT}/…` or, in a skill, `@${CLAUDE_SKILL_DIR}/…` now serves that file's text, as Claude Code reads it.
 
 ### Fixed
 

@@ -49,8 +49,16 @@ whitespace collapsed to one space. An empty description is no description.
 
 **PRM-11.** A rendered prompt is one message with the role `user` holding the rendered text.
 
-**PRM-12.** Nothing in a body is ever executed. A `` !`…` `` line, a `!{…}` block and an `@path`
-reference are text and render as written.
+**PRM-12.** Nothing in a body is ever executed. A `` !`…` `` line and a `!{…}` block are text and
+render as written.
+
+- In every dialect, a body line that is only `@${CLAUDE_PLUGIN_ROOT}/<path>` is served as that
+  file's text (kubed-mcp's PLUG-87), one level deep. The text is then part of the body, and is
+  parsed and rendered as the rest of it is.
+- Every other `@path` reference is text: one with anything else on its line, one in a fenced block
+  or inline code, one with no `${CLAUDE_PLUGIN_ROOT}`, and one whose file is missing, outside the
+  plugin root or not UTF-8. It renders as written, except that a `${CLAUDE_PLUGIN_ROOT}` in it
+  renders as PRM-48 and PRM-61 say.
 
 ## Which dialect a file is
 
@@ -298,8 +306,8 @@ order.
 
 **PRM-50.** Every placeholder that names something only the client has renders exactly as written,
 in every dialect, and no argument is published for it. This includes `${selection}`, `${file}`,
-`${workspaceFolder}`, `#file:`, `#tool:`, `@path` references, `${CLAUDE_PROJECT_DIR}` and
-`${CLAUDE_SESSION_ID}`.
+`${workspaceFolder}`, `#file:`, `#tool:`, `${CLAUDE_PROJECT_DIR}`,
+`${CLAUDE_SESSION_ID}` and the `@path` references that PRM-12 leaves as text.
 
 **PRM-51.** A placeholder of one dialect is text in another. A `$ARGUMENTS` in an `mcp-kb` body or a
 `$env` in a `copilot` body renders as written.
