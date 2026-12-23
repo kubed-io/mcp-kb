@@ -30,7 +30,13 @@ from kubed.mcp.plugins import PluginError, PluginLoader
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
 from kubed.mcp_kb.plugins import Fetch, fetch_for
-from kubed.mcp_kb.sources import AccessRefused, SourceError, loaders
+from kubed.mcp_kb.sources import (
+    AccessRefused,
+    ServedTrees,
+    SourceError,
+    loaders,
+    not_in,
+)
 from kubed.mcp_kb.sources import export as exports
 from kubed.mcp_kb.sources.git import (
     COMMIT_FILE,
@@ -204,6 +210,15 @@ def test_a_subdirectory_that_is_not_in_the_tree_fails_the_plugin(origin, tmp_pat
 # A commit none of these repositories has: a submodule's content lives elsewhere.
 ABSENT = "1234567890abcdef1234567890abcdef12345678"
 
+GITMODULES = b"""\
+[submodule "vendored"]
+\tpath = vendored
+\turl = https://example.com/vendored.git
+[submodule "linked"]
+\tpath = skills/linked
+\turl = https://example.com/linked.git
+"""
+
 
 def _tree(repo, *entries):
     """A tree object of ``(name, oid, mode)`` entries, written to ``repo``."""
@@ -233,7 +248,7 @@ def submodules(tmp_path_factory):
     top = tree(
         ("skills", skills, TREE),
         ("vendored", gitlink, pygit2.GIT_FILEMODE_COMMIT),
-        (".gitmodules", blob(b'[submodule "vendored"]\n'), pygit2.GIT_FILEMODE_BLOB),
+        (".gitmodules", blob(GITMODULES), pygit2.GIT_FILEMODE_BLOB),
         ("guide", blob(b"skills/x/SKILL.md"), pygit2.GIT_FILEMODE_LINK),
         ("run.sh", blob(b"#!/bin/sh\necho hi\n"), pygit2.GIT_FILEMODE_BLOB_EXECUTABLE),
     )
@@ -325,16 +340,76 @@ def test_an_entry_named_like_a_kb_stamp_is_left_out_of_the_export(tmp_path):
     assert (export / COMMIT_FILE).read_text().split()[1] == "1"
 
 
-@pytest.mark.unit
-def test_a_plugin_rooted_at_a_submodule_fails_alone(submodules, tmp_path):
-    knowledge_base = KnowledgeBase(
-        _config(submodules, subdir="vendored"), tmp_path / "cache"
+def _in_a_submodule(subdir, key):
+    return (
+        f"{subdir} belongs to a git submodule in {key},"
+        " and kb serves only what is in the repository"
     )
 
+
+@pytest.mark.unit
+@pytest.mark.parametrize("subdir", ["vendored", "vendored/x", "skills/linked"])
+def test_a_plugin_rooted_in_a_submodule_fails_alone_and_says_so(
+    submodules, subdir, tmp_path
+):
+    knowledge_base = KnowledgeBase(
+        _config(submodules, subdir=subdir), tmp_path / "cache"
+    )
+
+    key = _key(submodules)
     plugin = knowledge_base.status["plugins"]["library"]
     assert plugin["status"] == "failed"
-    assert plugin["error"] == f"vendored is not a directory in {_key(submodules)}"
-    assert knowledge_base.status["fetches"][_key(submodules)]["status"] == "ok"
+    assert plugin["error"] == _in_a_submodule(subdir, key)
+    assert knowledge_base.status["fetches"][key]["status"] == "ok"
+
+
+@pytest.mark.unit
+def test_a_marketplace_in_a_submodule_says_so(submodules, tmp_path):
+    name = submodules.path.name
+    config = Config.model_validate(
+        {
+            "sources": [{"name": "lab", "url": f"git+file://{submodules.path.parent}"}],
+            "libraries": [{"name": "market", "source": f"lab://{name}//vendored"}],
+        }
+    )
+    knowledge_base = KnowledgeBase(config, tmp_path / "cache")
+
+    assert knowledge_base.status["libraries"]["market"]["error"] == _in_a_submodule(
+        "vendored", f"lab://{name}"
+    )
+
+
+@pytest.mark.unit
+def test_both_loaders_name_a_submodule(submodules, tmp_path):
+    knowledge_base = KnowledgeBase(_config(submodules), tmp_path / "cache")
+    served_trees = ServedTrees(
+        ("lab",), knowledge_base.served_tree, knowledge_base.served_moves
+    )
+    key = _key(submodules)
+    for loader in (knowledge_base.loaders["lab"], served_trees):
+        with pytest.raises(SourceError) as raised:
+            loader.materialise(f"{key}//vendored/x")
+        assert str(raised.value) == _in_a_submodule("vendored/x", key)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("gitmodules", "subdir"),
+    [
+        (None, "vendored"),
+        (GITMODULES, "vendored2"),
+        (GITMODULES, "linked"),
+        (b"\tpath = .\n", "nowhere"),
+        (b"\tpath =\n\tnowhere\n", "nowhere"),
+        (b"\tpath = nowhere\n\xff\n", "nowhere"),
+    ],
+    ids=["no file", "a longer name", "a last segment", "the root", "no value", "not UTF-8"],
+)
+def test_a_path_gitmodules_does_not_list_is_not_a_directory(gitmodules, subdir, tmp_path):
+    """A submodule the file has no entry for cannot be told from a missing folder."""
+    if gitmodules is not None:
+        (tmp_path / ".gitmodules").write_bytes(gitmodules)
+    assert not_in(subdir, "lab://r", tmp_path) == f"{subdir} is not a directory in lab://r"
 
 
 @pytest.mark.unit

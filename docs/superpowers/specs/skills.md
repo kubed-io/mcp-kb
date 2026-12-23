@@ -78,14 +78,15 @@ is logged once, at `INFO`, when it first appears:
 **SKL-68.** A skill exported from a git or WebDAV source whose folder's name breaks the naming
 rule is served from that folder renamed in kb's copy (SRC-56), and its `name` becomes the new
 folder's name:
-- The new name is derived from the frontmatter `name` when it is a string, else from the
-  folder's name when `name` is absent: lower-cased, each run of characters other than
-  `a`-`z` and `0`-`9` made one `-`, `-` trimmed from both ends, and cut to 64 characters with no
-  `-` left last. `name: MFA Deepdive` in `MFA Deepdive/` is served from `mfa-deepdive/`.
+- The new name is derived from the frontmatter `name` when it is a string, or a YAML date as its
+  ISO string (SKL-66), else from the folder's name when `name` is absent: lower-cased, each run
+  of characters other than `a`-`z` and `0`-`9` made one `-`, `-` trimmed from both ends, and cut
+  to 64 characters with no `-` left last. `name: MFA Deepdive` in `MFA Deepdive/` is served from
+  `mfa-deepdive/`.
 - The folder is not renamed when nothing is left (a name of CJK characters alone), when `name`
-  is there and is not a string (null included), when the `SKILL.md` is one SKL-66 never corrects or has no
-  frontmatter, or when the file corrected under the new name would not carry it. The skill is
-  then skipped as SKL-6 says.
+  is there and is neither a string nor a date (null included), when the `SKILL.md` is
+  one SKL-66 never corrects or has no frontmatter, or when the file corrected under the new name
+  would not carry it. The skill is then skipped as SKL-6 says.
 - Only the skill's own folder is renamed, never a folder above it. Its files move with it, so a
   relative link inside it still resolves.
 - A new name that an entry in the same directory already has, a skill, a folder or a file, is a

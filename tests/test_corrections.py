@@ -14,8 +14,9 @@ import pygit2
 import pytest
 from fastmcp import Client
 
-from kubed.mcp_kb import KnowledgeBase
+from kubed.mcp_kb import KnowledgeBase, sources
 from kubed.mcp_kb.config import Config
+from kubed.mcp_kb.sources import export
 from kubed.mcp_kb.sources.export import CORRECTIONS_FILE, read_record
 from kubed.mcp_kb.sources.git import COMMIT_FILE
 from tests.conftest import read_served, server_of
@@ -55,19 +56,26 @@ TREE = {
 CORRECTED = "skill://triage/cloud-stolen-credential-first-use"
 
 
-@pytest.fixture
-def repo(tmp_path_factory):
-    """``TREE`` committed to ``main``, fetched as ``git+file://``."""
-    root = tmp_path_factory.mktemp("upstream")
+def _commit(root, files):
+    """``files`` written over ``root``'s working tree and committed to ``main``."""
     repository = pygit2.init_repository(str(root), bare=False, initial_head="main")
-    for rel, data in TREE.items():
+    for rel, data in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_bytes(data)
     repository.index.add_all()
     repository.index.write()
+    parents = [] if repository.head_is_unborn else [repository.head.target]
+    tree = repository.index.write_tree()
     repository.create_commit(
-        "refs/heads/main", SIGNATURE, SIGNATURE, "one", repository.index.write_tree(), []
+        "refs/heads/main", SIGNATURE, SIGNATURE, "next", tree, parents
     )
+
+
+@pytest.fixture
+def repo(tmp_path_factory):
+    """``TREE`` committed to ``main``, fetched as ``git+file://``."""
+    root = tmp_path_factory.mktemp("upstream")
+    _commit(root, TREE)
     return root
 
 
@@ -191,6 +199,57 @@ async def test_an_upstream_path_finds_the_folder_it_names_renamed(
     assert read_served(kb, "skill://listed/c2-beacon-investigation/SKILL.md")
     noted = [r.getMessage() for r in caplog.records if "is not a folder in" in r.getMessage()]
     assert noted == []
+
+
+def test_asking_for_the_folders_a_tree_renamed_reads_no_record(
+    repo, tmp_path, monkeypatch
+):
+    kb = _kb(repo, tmp_path)
+    key = _key(kb)
+    reads = []
+
+    def folder_map(root):
+        reads.append(root)
+        return export.folder_map(root)
+
+    monkeypatch.setattr(sources, "folder_map", folder_map)
+    moves = kb.served_moves(key)
+    assert moves["skills/MFA Deepdive"] == "skills/mfa-deepdive"
+    assert kb.served_moves(key) == moves
+    assert kb.served_moves("lab://nowhere") == {}
+    assert reads == []
+
+    kb.refresh(force=True)
+    assert set(reads) == {kb.served_tree(key)}, "the refresh read it"
+    reads.clear()
+    assert kb.served_moves(key) == moves
+    assert reads == []
+
+
+def test_a_refresh_replaces_the_renamed_folders_only_when_it_publishes(
+    repo, tmp_path, monkeypatch
+):
+    """The renames go with the tree they translate: a publish that raises keeps
+    the tree it had, so it keeps that tree's renames too."""
+    kb = _kb(repo, tmp_path)
+    server_of(kb)
+    key, publish = _key(kb), kb._publish
+    before = kb.served_moves(key)
+
+    def refuse(snapshot):
+        raise RuntimeError("the plugin layer fell over")
+
+    _commit(repo, {"skills/MFA Deepdive/SKILL.md": DEEP.replace(b"MFA Deep", b"MFA Deeper ")})
+    monkeypatch.setattr(kb, "_publish", refuse)
+    with pytest.raises(RuntimeError, match="fell over"):
+        kb.refresh()
+    assert kb.served_moves(key) == before
+
+    monkeypatch.setattr(kb, "_publish", publish)
+    kb.refresh()
+    assert kb.served_moves(key) == {
+        **before, "skills/MFA Deepdive": "skills/mfa-deeper-dive"
+    }
 
 
 async def test_the_manifest_the_entry_and_the_read_agree_on_a_corrected_skill(
@@ -327,6 +386,56 @@ async def test_a_correction_is_logged_once(repo, tmp_path, caplog):
         "'mfa-deepdive', name 'MFA Deepdive' to 'mfa-deepdive'"
     )
     assert caplog.text.count(renamed) == 1
+
+
+async def test_a_collision_is_logged_once(repo, tmp_path, caplog):
+    with caplog.at_level(logging.WARNING):
+        knowledge_base = _kb(repo, tmp_path)
+        await _health(knowledge_base)
+        knowledge_base.refresh(force=True)
+    line = (
+        "plugin triage skips 'skills/O K': "
+        "folder 'O K' corrects to 'ok', which is already there"
+    )
+    assert caplog.text.count(line) == 1
+
+
+async def test_two_renamed_folders_with_one_name_serve_the_first(
+    tmp_path_factory, tmp_path, caplog
+):
+    """In two directories they do not collide in the export, so both are renamed,
+    and kb and the plugin layer both give the name to the first claimed (SKL-68)."""
+    root = tmp_path_factory.mktemp("siblings")
+    second = b"---\nname: MFA-DEEPDIVE\ndescription: Another.\n---\n"
+    _commit(root, {"skills/MFA Deepdive/SKILL.md": DEEP, "extra/MFA-DEEPDIVE/SKILL.md": second})
+    with caplog.at_level(logging.WARNING):
+        kb = _kb(root, tmp_path)
+        health = await _health(kb)
+
+    tree = kb.served_tree(_key(kb))
+    for folder in ("skills/mfa-deepdive", "extra/mfa-deepdive"):
+        assert (tree / folder / "SKILL.md").is_file(), folder
+    reason = "mfa-deepdive is already served by skills/mfa-deepdive"
+    assert _skipped(health, "triage") == {"extra/mfa-deepdive": reason}
+    assert health["plugins"]["triage"]["skills"] == 1
+    assert [s.name for s in kb.catalogue.visible_skills() if s.library == "triage"] == [
+        "mfa-deepdive"
+    ]
+    assert "See references" in read_served(kb, "skill://triage/mfa-deepdive/SKILL.md")
+    said = [r.getMessage() for r in caplog.records if "extra/mfa-deepdive" in r.getMessage()]
+    assert said == [f"plugin triage skips 'extra/mfa-deepdive': {reason}"]
+
+
+async def test_a_collisions_reason_is_published_with_no_credential(repo, tmp_path):
+    record = _kb(repo, tmp_path).served_tree("lab://" + repo.name) / CORRECTIONS_FILE
+    rows = json.loads(record.read_text())
+    rows["skills/O K"] = {"skipped": "see https://user:tok@example.com/o-k"}
+    record.write_text(json.dumps(rows))
+
+    health = await _health(_kb(repo, tmp_path))
+
+    assert _skipped(health, "triage")["skills/O K"] == "see https://***@example.com/o-k"
+    assert "tok" not in json.dumps(health["plugins"]["triage"]["skipped"])
 
 
 async def test_a_file_folders_record_is_the_operators_and_never_read(tmp_path):

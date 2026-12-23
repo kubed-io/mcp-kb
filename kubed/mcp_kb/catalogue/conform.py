@@ -38,7 +38,7 @@ from .names import split_frontmatter
 
 # Bumped whenever the rule changes, so an export made under an older one is
 # rebuilt rather than served as it stands.
-REVISION = 2
+REVISION = 3
 
 # The Agent Skills naming rule: lowercase letters, digits and single hyphens,
 # neither first nor last. It is also what keeps a name one URI segment.
@@ -176,19 +176,21 @@ def served_folder(raw: bytes, folder: str) -> str | None:
     """The folder name a skill is served from, or None to leave it where it is.
 
     ``folder`` itself when it keeps the rule. Otherwise the name derived from
-    the frontmatter ``name``, or from ``folder`` when there is none, provided
-    the ``SKILL.md`` then served names it: a folder moves only when its file
-    will say so.
+    the frontmatter ``name`` (a string, or a date as the ISO string ``correct``
+    makes it), or from ``folder`` when there is none, provided the ``SKILL.md``
+    then served names it: a folder moves only when its file will say so.
     """
     if naming_problem(folder) is None:
         return folder
     read = _frontmatter(raw)
     if read is None:
         return None
-    meta = read[1]
-    if "name" in meta and not isinstance(meta["name"], str):
+    name = read[1].get("name", folder)
+    if isinstance(name, datetime.date):
+        name = name.isoformat()
+    if not isinstance(name, str):
         return None
-    derived = _derive(meta.get("name", folder))
+    derived = _derive(name)
     if not derived:
         return None
     out, _ = correct(raw, derived)
