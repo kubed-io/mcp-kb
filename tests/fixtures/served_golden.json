@@ -12,6 +12,11 @@
   "skills/get": "MCPError",
   "skills/list": [
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit-extra"
+     }
+    },
     "frontmatter": {
      "description": "Skill nested.",
      "name": "nested"
@@ -26,6 +31,11 @@
     "uri": "skill://kit/kit-extra/nested/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit-extra"
+     }
+    },
     "frontmatter": {
      "description": "Skill ops.",
      "name": "ops"
@@ -99,6 +109,11 @@
    "cacheScope": "private",
    "resultType": "complete",
    "skill": {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill cite.",
      "name": "cite"
@@ -121,6 +136,11 @@
   },
   "skills/list": [
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill cite.",
      "name": "cite"
@@ -140,6 +160,11 @@
     "uri": "skill://kit/cite/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill crlf.",
      "name": "crlf"
@@ -154,6 +179,11 @@
     "uri": "skill://kit/crlf/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit-extra"
+     }
+    },
     "frontmatter": {
      "description": "Skill nested.",
      "name": "nested"
@@ -168,6 +198,11 @@
     "uri": "skill://kit/kit-extra/nested/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit-extra"
+     }
+    },
     "frontmatter": {
      "description": "Skill ops.",
      "name": "ops"
@@ -182,6 +217,11 @@
     "uri": "skill://kit/kit-extra/ops/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill writing.",
      "name": "writing"
@@ -255,6 +295,11 @@
    "cacheScope": "private",
    "resultType": "complete",
    "skill": {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill cite.",
      "name": "cite"
@@ -277,6 +322,11 @@
   },
   "skills/list": [
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill cite.",
      "name": "cite"
@@ -296,6 +346,11 @@
     "uri": "skill://kit/cite/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill crlf.",
      "name": "crlf"
@@ -310,6 +365,11 @@
     "uri": "skill://kit/crlf/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit-extra"
+     }
+    },
     "frontmatter": {
      "description": "Skill nested.",
      "name": "nested"
@@ -324,6 +384,11 @@
     "uri": "skill://kit/kit-extra/nested/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit-extra"
+     }
+    },
     "frontmatter": {
      "description": "Skill ops.",
      "name": "ops"
@@ -338,6 +403,11 @@
     "uri": "skill://kit/kit-extra/ops/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill writing.",
      "name": "writing"
@@ -407,6 +477,11 @@
    "cacheScope": "private",
    "resultType": "complete",
    "skill": {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill cite.",
      "name": "cite"
@@ -429,6 +504,11 @@
   },
   "skills/list": [
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill cite.",
      "name": "cite"
@@ -448,6 +528,11 @@
     "uri": "skill://kit/cite/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill crlf.",
      "name": "crlf"
@@ -462,6 +547,11 @@
     "uri": "skill://kit/crlf/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit"
+     }
+    },
     "frontmatter": {
      "description": "Skill writing.",
      "name": "writing"
@@ -490,6 +580,11 @@
   "skills/get": "MCPError",
   "skills/list": [
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit-extra"
+     }
+    },
     "frontmatter": {
      "description": "Skill nested.",
      "name": "nested"
@@ -504,6 +599,11 @@
     "uri": "skill://kit/kit-extra/nested/SKILL.md"
    },
    {
+    "_meta": {
+     "io.kubed/skill": {
+      "plugin": "kit-extra"
+     }
+    },
     "frontmatter": {
      "description": "Skill ops.",
      "name": "ops"

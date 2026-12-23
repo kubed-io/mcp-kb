@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A skill or command line that is only `@${CLAUDE_PLUGIN_ROOT}/…` or, in a skill, `@${CLAUDE_SKILL_DIR}/…` now serves that file's text, as Claude Code reads it.
+
 ### Fixed
 
 - The OpenAPI document lists only `http://localhost:8000` as its server.

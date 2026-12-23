@@ -180,10 +180,11 @@ def test_the_pygit2_floor_has_the_api_the_git_source_calls():
 def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
     """The floor is the oldest kubed-mcp with what kb counts on, the ceiling a break.
 
-    0.15.0 is the release whose rules are always on or scoped by paths, which the
-    wiki's Rules section is written against. 0.14.0 is the first release that
-    supports Python 3.15, which the image runs on: its telemetry extra takes
-    pyroscope-io 2.x, the first with cp315 wheels.
+    0.16.0 is the release that serves a body line that is only an `@` include as the
+    file's text, as SKL-25 and PRM-12 say. 0.15.0 is the first whose rules are always
+    on or scoped by paths, which the wiki's Rules section is written against. 0.14.0
+    is the first release that supports Python 3.15, which the image runs on: its
+    telemetry extra takes pyroscope-io 2.x, the first with cp315 wheels.
     0.13.0, on FastMCP 4.2.8, names this server's addresses in a tool's error in the
     gateway's prefix, as its result does, which kb's hint on the `read_resource`
     tool is written against. 0.12.0 serves every leading part of a namespace as a
@@ -200,16 +201,16 @@ def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
     profiles with the image's source and writes .pyroscope.yaml, 0.7.1 keeps a cold
     pod answering while it builds, and 0.7.0 lists one way per Via. 0.5.2 is the
     first release that leaves a skill's hidden files (a `.env`) out, which kb no
-    longer guards itself. Pre-1.0, a minor is a break: 0.16 waits for its owner.
+    longer guards itself. Pre-1.0, a minor is a break: 0.17 waits for its owner.
     """
     data = tomllib.loads(PYPROJECT.read_text())
     pin = next(
         d for d in data["project"]["dependencies"] if d.startswith("kubed-mcp>=")
     )
     floor, ceiling = pin.removeprefix("kubed-mcp>=").split(",")
-    assert _version(floor) >= (0, 15, 0)
+    assert _version(floor) >= (0, 16, 0)
     assert _version(floor) >= (0, 5, 2)
-    assert _version(ceiling.removeprefix("<")) == (0, 16)
+    assert _version(ceiling.removeprefix("<")) == (0, 17)
     extras = data["project"]["optional-dependencies"]
     assert extras["telemetry"] == ["kubed-mcp[telemetry]"]
     assert "kubed-mcp[telemetry]" in extras["test"]

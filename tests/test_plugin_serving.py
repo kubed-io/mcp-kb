@@ -213,6 +213,26 @@ async def test_skill_md_is_rewritten_by_kb_alone(tmp_path):
     assert notes == NOTES
 
 
+async def test_an_include_line_in_a_skill_md_reads_as_the_files_text(tmp_path):
+    header = "---\nname: cites\ndescription: Cites.\n---\n\n"
+    knowledge_base = kit(
+        tmp_path,
+        **{
+            "skills/cites/SKILL.md": (
+                f"{header}Before.\n@${{CLAUDE_SKILL_DIR}}/tone.md\n"
+                "See @${CLAUDE_SKILL_DIR}/tone.md\n"
+            ),
+            "skills/cites/tone.md": "Plain words, then ${CLAUDE_SKILL_DIR}/more.md.\n",
+        },
+    )
+    async with Client(server_of(knowledge_base)) as client:
+        body = await _text(client, "skill://lib/cites/SKILL.md")
+    assert body == (
+        f"{header}Before.\nPlain words, then skill://lib/cites/more.md.\n"
+        "See @skill://lib/cites/tone.md\n"
+    )
+
+
 async def test_two_scopes_with_one_key_read_the_same_bytes(tmp_path, monkeypatch):
     config = market(
         tmp_path,
