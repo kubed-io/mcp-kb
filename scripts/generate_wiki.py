@@ -548,6 +548,7 @@ def endpoints_page() -> str:
         ["URL", "Is"],
     )
 
+    url = spec["servers"][0]["url"]
     operations = []
     for path, item in spec["paths"].items():
         for method, op in item.items():
@@ -573,7 +574,8 @@ def endpoints_page() -> str:
 {clean(op.get("description"))}
 
 ```bash
-curl {verb}$MCP_KB{path}
+export URL={url}
+curl {verb}$URL{path}
 ```
 
 {responses}"""
@@ -613,13 +615,6 @@ description of it behind. What that means operationally is in
 ## Servers
 
 {servers}
-
-The examples below read the server's address from `MCP_KB`. Set it first, to wherever
-yours answers:
-
-```bash
-export MCP_KB=http://localhost:8000
-```
 
 {body}
 
