@@ -28,9 +28,10 @@ reports it instead.
 
 from __future__ import annotations
 
+import re
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from ..catalogue.harvest import inside
@@ -90,7 +91,7 @@ class SourceLoader(ABC):
         tree = self.build(fetch, self.cache)
         root = plugin_root(tree, parsed.subdir, self.moves(tree))
         if root is None:
-            raise SourceError(not_in(parsed.subdir, fetch.key))
+            raise SourceError(not_in(parsed.subdir, fetch.key, tree))
         return root
 
     def moves(self, fetch_root: Path) -> dict[str, str]:
@@ -167,7 +168,7 @@ class ServedTrees:
             raise SourceError(f"{parsed.key} is not materialised")
         root = plugin_root(tree, parsed.subdir, self.moves(parsed.key))
         if root is None:
-            raise SourceError(not_in(parsed.subdir, parsed.key))
+            raise SourceError(not_in(parsed.subdir, parsed.key, tree))
         return root
 
 
@@ -199,14 +200,41 @@ def plugin_root(
     return root
 
 
-def not_in(subdir: str, key: str) -> str:
+def not_in(subdir: str, key: str, tree: Path) -> str:
     """Why a root was refused: the subdir and the fetch, and no cache path.
 
     ``subdir`` is quoted as the operator wrote it, never as it was translated.
 
-    One message for both refusals, because from outside they are one thing --
+    A subdir in a submodule says so, because upstream's page shows a folder
+    there and the export leaves it out (SRC-14). Every other refusal has one
+    message, because from outside they are one thing --
     the fetch holds no directory this plugin or marketplace can be served
     from, whether because there is nothing there or because what is there
     leads out of the tree.
     """
+    if _in_submodule(tree, subdir):
+        return (
+            f"{subdir} belongs to a git submodule in {key},"
+            " and kb serves only what is in the repository"
+        )
     return f"{subdir or '/'} is not a directory in {key}"
+
+
+# One ``path = vendored/lib`` line of a ``.gitmodules``.
+SUBMODULE_PATH = re.compile(r"\s*path\s*=\s*(.+?)\s*")
+
+
+def _in_submodule(tree: Path, subdir: str) -> bool:
+    """Whether ``subdir`` is, or lies under, a path ``tree``'s ``.gitmodules`` lists.
+
+    The export leaves a submodule out, so that file is all that still tells one
+    from a folder that was never there. It is upstream's text: matched against,
+    never quoted.
+    """
+    try:
+        lines = (tree / ".gitmodules").read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError):
+        return False
+    paths = [PurePosixPath(m[1]) for m in map(SUBMODULE_PATH.fullmatch, lines) if m]
+    # ``path = .`` has no parts, and every subdir would lie under it.
+    return any(p.parts and PurePosixPath(subdir).is_relative_to(p) for p in paths)

@@ -47,7 +47,8 @@ libraries read it.
 
 **PLG-8.** The **plugin root** is the fetch's tree joined with the subdir. When that is not a
 directory, or resolves outside the tree through a symlink, the plugin fails with
-`<subdir> is not a directory in <fetch key>`.
+`<subdir> is not a directory in <fetch key>`, or with SRC-14's message when the subdir is in a git
+submodule.
 
 ## What a plugin serves
 
@@ -195,6 +196,7 @@ that is a symlink resolving outside the root is not read.
 |---|---|
 | the fetch has no servable tree | the fetch's error, else `the marketplace could not be fetched` |
 | the subdir is not a directory in the tree | `<subdir> is not a directory in <fetch key>` |
+| the subdir is in a git submodule | SRC-14's message |
 | none of the three files exists | `no marketplace.json under <subdir, or />` |
 | the file is not readable JSON | `<file> is not readable JSON: …` |
 | the JSON is nested too deeply to parse | `<file> is nested too deeply to read` |

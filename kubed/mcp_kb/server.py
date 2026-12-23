@@ -40,7 +40,7 @@ import logging
 import tempfile
 import threading
 import time
-from collections.abc import AsyncIterator, Callable, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -113,6 +113,10 @@ class KnowledgeBase:
         self.schedule = Schedule()
 
         self._fetches: dict[str, FetchRecord] = {}
+        # The folders each serving tree of ``_fetches`` renamed, by fetch key.
+        # A tree's renames never change while it is served: a live download
+        # corrects a file in it and moves no folder (SKL-68).
+        self._moves: dict[str, dict[str, str]] = {}
         self._harvests: dict[str, Harvest] = {}
         self._plugins: list[Plugin] = []
         self._libraries: list[Library] = []
@@ -199,7 +203,7 @@ class KnowledgeBase:
         elif stored is not None:
             log.info("config changed since %s was written; rebuilding", self.index_path)
         self._fetches = fetches
-        self._plugins, self._libraries, self._harvests = self._assemble(
+        self._plugins, self._libraries, self._harvests, self._moves = self._assemble(
             fetches, refusal_is_fatal=True
         )
 
@@ -208,8 +212,12 @@ class KnowledgeBase:
         fetches: dict[str, FetchRecord],
         *,
         refusal_is_fatal: bool = False,
-    ) -> tuple[list[Plugin], list[Library], dict[str, Harvest]]:
+    ) -> tuple[
+        list[Plugin], list[Library], dict[str, Harvest], dict[str, dict[str, str]]
+    ]:
         """The resolution phases: marketplaces, fetches, plugins, then libraries.
+
+        Returned last is what ``_moves`` holds: each serving tree's renames.
 
         ``fetches`` is the records already in hand -- reused from the index or
         left alone by a refresh -- and is *added to*: every fetch a marketplace
@@ -242,7 +250,7 @@ class KnowledgeBase:
             tree = Path(record.root or "")
             root = plugin_root(tree, address.subdir, self._loader(fetch).moves(tree))
             if root is None:
-                errors[name] = not_in(address.subdir, fetch.key)
+                errors[name] = not_in(address.subdir, fetch.key, tree)
                 continue
             if find_marketplace(root) is None:
                 errors[name] = f"no marketplace.json under {address.subdir or '/'}"
@@ -273,6 +281,11 @@ class KnowledgeBase:
         needed |= {fetch.key for _, fetch, _ in markets.values()}
         for key in [key for key in fetches if key not in needed]:
             del fetches[key]
+        moves = {
+            key: self.loaders[key.partition("://")[0]].moves(Path(record.root or ""))
+            for key, record in fetches.items()
+            if _serving(record)
+        }
 
         # Each plugin comes back completed by its manifest, so the selectors,
         # the scopes and /health all see the labels the publisher declared.
@@ -280,7 +293,7 @@ class KnowledgeBase:
         harvests: dict[str, Harvest] = {}
         for plugin in plugins:
             plugin, harvests[plugin.id] = self._harvest(
-                plugin, fetches[plugin.fetch.key]
+                plugin, fetches[plugin.fetch.key], moves.get(plugin.fetch.key, {})
             )
             completed.append(plugin)
         libraries = assemble_libraries(
@@ -291,7 +304,7 @@ class KnowledgeBase:
             descriptions=descriptions,
             entries=entries,
         )
-        return completed, libraries, harvests
+        return completed, libraries, harvests, moves
 
     def _fetch_record(
         self, fetches: dict[str, FetchRecord], fetch: Fetch, refusal_is_fatal: bool
@@ -308,7 +321,9 @@ class KnowledgeBase:
     def _loader(self, fetch: Fetch) -> SourceLoader:
         return self.loaders[fetch.scheme]
 
-    def _harvest(self, plugin: Plugin, fetch: FetchRecord) -> tuple[Plugin, Harvest]:
+    def _harvest(
+        self, plugin: Plugin, fetch: FetchRecord, moves: Mapping[str, str]
+    ) -> tuple[Plugin, Harvest]:
         """The plugin completed by its manifest, and its harvest, made now.
 
         The manifest is read whenever the root is there: it is one small file,
@@ -317,10 +332,9 @@ class KnowledgeBase:
         if not _serving(fetch):
             return plugin, failed_plugin(plugin, fetch.error or "the fetch failed")
         tree = Path(fetch.root or "")
-        moves = self._loader(plugin.fetch).moves(tree)
         root = plugin_root(tree, plugin.subdir, moves)
         if root is None:
-            refusal = not_in(plugin.subdir, plugin.fetch.key)
+            refusal = not_in(plugin.subdir, plugin.fetch.key, tree)
             return plugin, failed_plugin(plugin, refusal)
         try:
             plugin, globs = with_manifest(plugin, root, moves)
@@ -408,7 +422,7 @@ class KnowledgeBase:
             if not rebuilt:
                 return []
             known = set(fetches)
-            plugins, libraries, harvests = self._assemble(fetches)
+            plugins, libraries, harvests, moves = self._assemble(fetches)
             # A marketplace re-read above may have gained an entry on another
             # repository, which `_assemble` materialises -- after the loop,
             # which only ever sees the fetches this generation already had. It
@@ -417,10 +431,17 @@ class KnowledgeBase:
             rebuilt += [key for key in fetches if key not in known]
             # Assigned before the build and the publish, which read them: the
             # publisher finds the new trees through ``served_tree``. A raise in
-            # either puts back the four it replaced, so nothing points at a
+            # either puts back what it replaced, so nothing points at a
             # generation that was never swapped in.
-            was = self._fetches, self._plugins, self._libraries, self._harvests
-            self._fetches, self._plugins = fetches, plugins
+            was = (
+                self._fetches,
+                self._moves,
+                self._plugins,
+                self._libraries,
+                self._harvests,
+            )
+            self._fetches, self._moves = fetches, moves
+            self._plugins = plugins
             self._libraries, self._harvests = libraries, harvests
             built = None
             try:
@@ -429,7 +450,13 @@ class KnowledgeBase:
                 if self._publish is not None:
                     snapshot = self._publish(snapshot)
             except BaseException:
-                self._fetches, self._plugins, self._libraries, self._harvests = was
+                (
+                    self._fetches,
+                    self._moves,
+                    self._plugins,
+                    self._libraries,
+                    self._harvests,
+                ) = was
                 # A discarded build's revalidator may already have been kicked
                 # by the publish; nothing else would ever retire it.
                 if (
@@ -498,13 +525,10 @@ class KnowledgeBase:
         """The folders the tree served for fetch ``key`` renamed, ``{upstream:
         served}``: ``{}`` when nothing is served, or the tree renamed none.
 
-        Read through the fetch's loader, so a ``file://`` tree's record is never
-        read (SRC-57). Takes no lock, for the reason ``served_tree`` takes none.
+        Takes no lock, for the reason ``served_tree`` takes none: ``_moves`` is
+        replaced whole beside ``_fetches``.
         """
-        tree = self.served_tree(key)
-        if tree is None:
-            return {}
-        return self.loaders[key.partition("://")[0]].moves(tree)
+        return self._moves.get(key, {})
 
     async def refresh_async(self, **kwargs) -> list[str]:
         """``refresh`` off the event loop, because all of it blocks."""

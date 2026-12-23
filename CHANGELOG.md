@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A plugin or marketplace whose path is in a git submodule now fails with an error that says so.
 - A skill or command line that is only `@${CLAUDE_PLUGIN_ROOT}/…` or, in a skill, `@${CLAUDE_SKILL_DIR}/…` now serves that file's text, as Claude Code reads it.
 
 ### Fixed
@@ -36,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A git source whose repository has submodules now exports; the submodules are skipped.
 - A git or WebDAV skill whose `name` breaks the Agent Skills naming rule, or whose frontmatter holds a YAML date, is now served corrected instead of skipped.
 - A git or WebDAV skill whose folder name breaks the Agent Skills naming rule is now served from a corrected folder instead of skipped.
+- A git or WebDAV skill whose folder name breaks that rule and whose `name` is a date is now served from a folder named after the date.
 
 ## [0.1.2] - 2026-12-19
 

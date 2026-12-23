@@ -229,7 +229,8 @@ a fetcher: it clones, exports and copies nothing. `materialise(address)` is the 
 the address's fetch now, the last good one included, with the subdir inside it
 ([SRC-8](#addresses-and-fetches)). A fetch kb serves no tree for fails with
 `<key> is not materialised`, and a subdir that is not a directory in the tree fails with
-`<subdir> is not a directory in <key>`. kubed-mcp is handed kb's own address, never a cache path.
+`<subdir> is not a directory in <key>`, or with SRC-14's message when it is in a git submodule.
+kubed-mcp is handed kb's own address, never a cache path.
 
 ## git
 
@@ -250,10 +251,13 @@ cloned again.
 
 **SRC-14.** The commit's tree is exported to `<cache>/src/<slug>/<commit>`. A symlink in it is
 exported as a regular file whose text is the link target. A submodule entry (a gitlink) is skipped:
-its content is not in the repository, so its path is absent from the export. An entry whose name
-starts `.mcp-kb-` (kb's own stamps), a file or a folder and everything under it, is left out of the
-export. An entry that is not one plain name on every platform (made only of dots and spaces, holding
-`/`, `\` or NUL, or starting with a drive such as `C:`) fails the fetch with
+its content is not in the repository, so its path is absent from the export. A subdir that is, or
+lies under, a submodule's `path` in the `.gitmodules` at the tree's root fails with
+`<subdir> belongs to a git submodule in <key>, and kb serves only what is in the repository`. A
+submodule with no `.gitmodules` entry fails with the generic `<subdir> is not a directory in <key>`.
+An entry whose name starts `.mcp-kb-` (kb's own stamps), a file or a folder and everything under
+it, is left out of the export. An entry that is not one plain name on every platform (made only of
+dots and spaces, holding `/`, `\` or NUL, or starting with a drive such as `C:`) fails the fetch with
 `the tree holds an entry named '<name>'`.
 
 **SRC-15.** A git error reporting an authentication replay or an authentication requirement is an

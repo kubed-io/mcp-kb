@@ -147,6 +147,8 @@ def _skill(name_line: str) -> bytes:
         (_skill("name: 日本語\n"), "Foo Bar", None),                          # from name, not folder
         (_skill("name: ''\n"), "Foo Bar", None),
         (_skill("name: 123\n"), "Foo Bar", None),                           # not a string
+        (_skill("name: 2026-01-01\n"), "Foo Bar", "2026-01-01"),            # a date: its ISO string
+        (_skill("name: 2026-01-01T10:00:00\n"), "Foo Bar", "2026-01-01t10-00-00"),
         (b"---\r\nname: MFA Deepdive\r\n---\r\nB\r\n", "MFA Deepdive", None),  # CRLF
         (b"\xef\xbb\xbf" + _skill("name: MFA Deepdive\n"), "MFA Deepdive", None),  # BOM
         (b"# Just a body\n", "Foo Bar", None),                              # no frontmatter
@@ -190,6 +192,20 @@ def test_a_tree_serves_a_folder_that_breaks_the_rule_under_the_name_it_derives(t
     )
     assert (skills / "mfa-deepdive/references/a.md").read_bytes() == b"ref\n"
     assert (skills / "kerberoasting/SKILL.md").read_bytes() == b"---\ndescription: D.\n---\n"
+
+
+def test_a_folder_named_from_a_date_is_recorded_with_the_date_it_converted(tmp_path):
+    raw = b"---\nname: 2026-01-01\ndescription: D.\n---\nB\n"
+    _write(tmp_path, {"skills/New Year/SKILL.md": raw})
+    assert conform.tree(tmp_path) == {
+        "skills/2026-01-01": {
+            "folder": {"from": "skills/New Year", "to": "skills/2026-01-01"},
+            "values": [{"key": "name", "from": "2026-01-01", "to": "2026-01-01"}],
+        }
+    }
+    assert (tmp_path / "skills/2026-01-01/SKILL.md").read_bytes() == raw.replace(
+        b"name: 2026-01-01", b"name: '2026-01-01'"
+    )
 
 
 def test_a_derived_folder_already_taken_in_its_directory_is_left_and_recorded(tmp_path):

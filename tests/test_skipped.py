@@ -24,6 +24,7 @@ from fastmcp import Client
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.catalogue import skills
+from kubed.mcp_kb.catalogue.snapshot import _admit
 from kubed.mcp_kb.config import Config
 from kubed.mcp_kb.mcp.scope import Scope
 from tests.conftest import server_of, serving_of
@@ -252,6 +253,27 @@ def test_the_agent_skills_naming_rule(name, valid):
 
 
 # -- prompts ----------------------------------------------------------------------
+
+
+def test_a_collisions_reason_replaces_the_name_problem_of_its_own_skill_alone(tmp_path):
+    """``_admit`` is handed the reason the export recorded for each folder it left
+    unrenamed; one for a folder the plugin does not harvest changes nothing (SKL-68)."""
+
+    def build(root):
+        _skill(root, "skills/O K", "OK", "Left for a collision.")
+        _skill(root, "skills/Bad One", "Bad One", "Breaks the rule.")
+        _skill(root, "skills/fine", "fine", "Fine.")
+
+    harvested = _kb(tmp_path, build, {})._harvests["src"]
+    reason = "folder 'O K' corrects to 'ok', which is already there"
+
+    admitted = _admit(harvested, {"skills/O K": reason, "skills/gone": reason})
+
+    assert [skill.name for skill in admitted.skills] == ["fine"]
+    assert {row["path"]: row["reason"] for row in admitted.skipped} == {
+        "skills/O K": reason,
+        "skills/Bad One": skills.naming_problem("Bad One"),
+    }
 
 
 async def test_a_second_prompt_with_one_name_in_a_plugin_is_skipped(tmp_path):
