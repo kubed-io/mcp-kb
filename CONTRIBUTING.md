@@ -165,7 +165,7 @@ draft runs none of them.
 | `PR Tasks` | assigns you, and fails if `CHANGELOG.md` has no new `[Unreleased]` entry. The `no changelog` label skips it |
 | `Test / Test results` | `ruff check .` and the full pytest suite on every leg (3.11 and 3.15 on a pull request), gathered into one check |
 | `Package / Package` | builds the sdist and wheel, runs `twine check --strict`, then installs the wheel clean and imports it |
-| `Checks` | never fails: collects what failed into a `checks-report` artifact, and on an `agent` pull request hands it to the review agent |
+| `Checks` | never fails: collects what failed into a `checks-report` artifact |
 | `Lint / Dependency Audit`, `Lint / Dockerfile Lint`, `Lint / OpenAPI Spec` | [`lint.yml`](.github/workflows/lint.yml): [pip-audit][], [hadolint][] and a [Redocly][] lint of the generated spec |
 | `CodeQL`, `Workflow Audit` | [`quality.yml`](.github/workflows/quality.yml), on its own trigger: [CodeQL][] and [zizmor][] |
 | [Copilot][] review | reviews against [`.github/copilot-instructions.md`](.github/copilot-instructions.md) |
