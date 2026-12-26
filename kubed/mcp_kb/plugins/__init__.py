@@ -156,9 +156,9 @@ class Plugin:
     def labels(self) -> frozenset[str]:
         """What a selector and a scope match on.
 
-        A marketplace entry carries ``tags`` and a ``plugin.json`` carries
-        ``keywords``; they mean the same thing to whoever is searching, and
-        which one a publisher used is not a distinction worth making here.
+        The ``tags`` and ``keywords`` of the plugin's declaration or its
+        marketplace entry, never a ``plugin.json``'s (PLG-17): the two mean
+        the same thing to whoever is searching, so they are one set.
         """
         return frozenset(self.tags) | frozenset(self.keywords)
 

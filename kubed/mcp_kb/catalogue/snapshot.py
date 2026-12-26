@@ -372,10 +372,10 @@ def with_manifest(
     """The plugin completed by its own manifest, and the globs it serves.
 
     A ``plugin.json`` is the publisher's word on the plugin, read once here.
-    Its ``keywords`` join the plugin's labels -- obra/superpowers is tagged
-    nowhere but there -- and its ``description`` fills in only what the entry
-    or the config left empty. Its ``version`` beats a marketplace entry's, as
-    in Claude Code, while a declared plugin's own ``version:`` beats it (PLG-17).
+    Its ``keywords`` are type-checked and otherwise ignored (PLG-17); its
+    ``description`` fills in only what the entry or the config left empty.
+    Its ``version`` beats a marketplace entry's, as in Claude Code, while a
+    declared plugin's own ``version:`` beats it (PLG-17).
 
     The components merge as Claude Code merges them, per kind:
 
@@ -481,7 +481,6 @@ def with_manifest(
             version=(manifest.version or plugin.version)
             if plugin.marketplace
             else (plugin.version or manifest.version),
-            keywords=tuple(dict.fromkeys((*plugin.keywords, *manifest.keywords))),
         )
     globs = Globs(
         skills=skills,

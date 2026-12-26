@@ -31,7 +31,7 @@ from kubed.mcp_kb.catalogue.uris import uri_for
 from kubed.mcp_kb.config import Config
 from kubed.mcp_kb.mcp.pins import what_is_wrong
 from kubed.mcp_kb.mcp.scope import Scope
-from tests.conftest import commit_all, fake_plugin, server_of
+from tests.conftest import commit_all, ext_request, fake_plugin, server_of
 
 pytestmark = pytest.mark.unit
 
@@ -419,17 +419,22 @@ def manifested(tmp_path):
              "version": "9.9"}
         ),
     )
-    _catalog(root, {"name": "sp", "source": "./sp", "version": "1.0"})
+    _write(root, "sp/commands/plan.md", "---\ndescription: Plan.\n---\nPlan.\n")
+    _write(
+        root,
+        "sp/agents/helper.md",
+        "---\nname: helper\ndescription: Helps.\n---\nHelp.\n",
+    )
+    _catalog(root, {"name": "sp", "source": "./sp", "version": "1.0", "tags": ["entry"]})
     commit_all(root)
     return root
 
 
-async def test_a_manifests_keywords_join_the_plugins_labels(manifested, tmp_path):
-    """Tagged nowhere but in its plugin.json, the plugin is still selectable:
-    a `pluginSelector` on the keyword picks it, `?tag=` on a real request
-    admits it, and /health shows the merged labels. The manifest's version
-    beats the entry's, as in Claude Code; the description the entry left empty
-    is the manifest's."""
+async def test_a_manifests_keywords_tag_nothing(manifested, tmp_path):
+    """The keywords sit in the plugin's plugin.json alone, so no selector and
+    no `?tag=` finds the plugin by them; its entry's tag still does. The
+    manifest is read all the same: its version beats the entry's, as in Claude
+    Code, and the description the entry left empty is the manifest's."""
     import threading
 
     import uvicorn
@@ -443,15 +448,17 @@ async def test_a_manifests_keywords_join_the_plugins_labels(manifested, tmp_path
         libraries=[
             {"name": "obs", "marketplace": "obs"},
             {"name": "tests", "pluginSelector": {"tags": ["tdd"]}},
+            {"name": "entry", "pluginSelector": {"tags": ["entry"]}},
         ],
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
 
     entry = health["plugins"]["sp@obs"]
-    assert entry["keywords"] == ["tdd", "testing"] and entry["tags"] == []
+    assert entry["keywords"] == [] and entry["tags"] == ["entry"]
     assert entry["version"] == "9.9", "plugin.json's version beats the entry's"
-    assert health["libraries"]["tests"]["plugins"] == ["sp@obs"]
+    assert health["libraries"]["tests"]["plugins"] == []
+    assert health["libraries"]["entry"]["plugins"] == ["sp@obs"]
     assert kb._plugins[0].description == "From the manifest."
 
     port = _free_port()
@@ -466,19 +473,25 @@ async def test_a_manifests_keywords_join_the_plugins_labels(manifested, tmp_path
         threading.Event().wait(0.05)
     try:
         async with Client(
-            StreamableHttpTransport(f"http://127.0.0.1:{port}/mcp?tag=tdd")
+            StreamableHttpTransport(f"http://127.0.0.1:{port}/mcp?tag=entry")
         ) as client:
             names = sorted(r.name for r in await client.list_resources())
-        async with Client(
-            StreamableHttpTransport(f"http://127.0.0.1:{port}/mcp?tag=testing,tdd")
-        ) as client:
-            both = sorted(r.name for r in await client.list_resources())
+            prompts = sorted(p.name for p in await client.list_prompts())
+            cards = (await ext_request(client, "agents/list"))["agents"]
+        with pytest.raises(Exception) as refused:
+            async with Client(
+                StreamableHttpTransport(f"http://127.0.0.1:{port}/mcp?tag=tdd")
+            ) as client:
+                await client.list_resources()
     finally:
         server.should_exit = True
         thread.join(timeout=5)
-    # `sp` is obs's lone entry and so its main plugin; in `tests` it is not.
-    assert names == ["obs/tdd/SKILL.md", "tests/sp/tdd/SKILL.md"]
-    assert both == names
+    # `sp` is obs's lone entry and so its main plugin; in `entry` it is not.
+    assert names == ["entry/sp/tdd/SKILL.md", "obs/tdd/SKILL.md"]
+    assert prompts == ["entry_plan", "obs_plan"]
+    # once in each library holding `sp`, as the skill and the prompt are
+    assert [card["description"] for card in cards] == ["Helps.", "Helps."]
+    assert "The scope names tag 'tdd', which nothing carries." in str(refused.value)
 
 
 async def test_a_declared_plugin_keeps_its_own_words_over_the_manifests(
@@ -502,7 +515,7 @@ async def test_a_declared_plugin_keeps_its_own_words_over_the_manifests(
 
     (mine,) = kb._plugins
     assert mine.description == "Mine."
-    assert health["plugins"]["mine"]["keywords"] == ["own", "tdd", "testing"]
+    assert health["plugins"]["mine"]["keywords"] == ["own"]
     assert health["plugins"]["mine"]["version"] == "9.9", "left empty, so filled"
 
 
@@ -578,7 +591,7 @@ def linked(tmp_path):
     outside = tmp_path / "outside"
     _skill(outside, "skills/leak", "leak")
     _catalog(outside, {"name": "foreign", "source": "./"})
-    _write(outside, "plugin.json", json.dumps({"keywords": ["foreign"]}))
+    _write(outside, "plugin.json", json.dumps({"version": "6.6"}))
 
     tree = tmp_path / "tree"
     _skill(tree, "good/skills/ok", "ok")
@@ -587,7 +600,7 @@ def linked(tmp_path):
     # A ConfigMap mount, in the shape Kubernetes writes it: the key is a link
     # to `..data`, which is a link to the current timestamped directory.
     _skill(tree, "mounted/skills/mine", "mine")
-    _write(tree, "mounted/..2026_09_18/plugin.json", json.dumps({"keywords": ["m"]}))
+    _write(tree, "mounted/..2026_09_18/plugin.json", json.dumps({"version": "7"}))
     (tree / "mounted" / "..data").symlink_to("..2026_09_18")
     (tree / "mounted" / "plugin.json").symlink_to("..data/plugin.json")
     _write(tree, "market/.gitkeep", "")
@@ -683,7 +696,7 @@ async def test_a_marketplace_json_symlinked_out_of_the_tree_is_not_read(
 
 async def test_a_plugin_json_symlinked_out_of_the_root_is_not_read(linked, tmp_path):
     """The plugin serves what it holds, uncompleted: an external manifest's
-    description and keywords are not its publisher's word on it."""
+    version is not its publisher's word on it."""
     config = Config.model_validate(
         {
             "plugins": [{"name": "m", "source": f"file://{linked}//manifested"}],
@@ -694,7 +707,7 @@ async def test_a_plugin_json_symlinked_out_of_the_root_is_not_read(linked, tmp_p
     health = await _health(kb)
 
     assert health["plugins"]["m"]["status"] == "ok"
-    assert health["plugins"]["m"]["keywords"] == []
+    assert health["plugins"]["m"].get("version") != "6.6"
     assert await _skills(kb) == ["skill://kit/m/m/SKILL.md"]
 
 
@@ -714,7 +727,7 @@ async def test_an_in_root_symlinked_subdir_and_manifest_still_serve(linked, tmp_
     health = await _health(kb)
 
     assert health["plugins"]["inner"]["status"] == "ok"
-    assert health["plugins"]["mounted"]["keywords"] == ["m"]
+    assert health["plugins"]["mounted"]["version"] == "7"
     assert await _skills(kb) == [
         "skill://kit/inner/ok/SKILL.md",
         "skill://kit/mounted/mine/SKILL.md",

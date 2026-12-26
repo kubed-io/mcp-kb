@@ -64,7 +64,7 @@ def read_manifest(root: Path) -> Manifest | None:
     Found through ``readable``, the guard every read shares: a ``plugin.json``
     that is a symlink out of the root is not this plugin's manifest, and
     ``is_file()`` alone would follow it and let a foreign file's description
-    and keywords into the catalogue. A link inside the root still resolves,
+    and version into the catalogue. A link inside the root still resolves,
     which is the ConfigMap case.
     """
     name = manifest_file(root)

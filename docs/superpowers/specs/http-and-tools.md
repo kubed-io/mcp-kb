@@ -74,9 +74,8 @@ files, one row per path, each path plugin-relative and no reason naming a cache 
 `SKILL.md` deeper than a skill folder is no row. A plugin whose root is its one skill may have a
 reason that names that folder's own name, which for a git fetch is the export's version folder.
 Its `built` is when this generation harvested it. Its `corrected` is SKL-67's.
-*(proposed)* A plugin's `tags` and `keywords` are its declaration's or its entry's, never its
+A plugin's `tags` and `keywords` are its declaration's or its entry's, never its
 `plugin.json`'s (PLG-17).
-Mismatch: a plugin's keywords take in its plugin.json's.
 
 **HTTP-51.** A `marketplaces` entry holds its fetch key and the ids of the plugins it
 lists, in catalogue order. It holds its `skipped` rows (LIB-20) when there are any, its `error` when

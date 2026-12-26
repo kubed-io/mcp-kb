@@ -77,10 +77,9 @@ dropped.
 ?category=design&category=ops      design OR ops
 ```
 
-**SCP-14.** *(proposed)* A thing's tags are its plugin's labels: the `tags` and `keywords` its
+**SCP-14.** A thing's tags are its plugin's labels: the `tags` and `keywords` its
 declaration or its marketplace entry gives (PLG-2, LIB-13), never its `plugin.json`'s `keywords`
 (PLG-17). A library has no tags of its own.
-Mismatch: the code adds the `plugin.json`'s `keywords` to them.
 
 **SCP-15.** A thing matches the categories when its plugin's own category is one of them, or the
 library serving it lists one of them in `categories`.
@@ -160,8 +159,7 @@ written `none`. Rows 8 and 9 count only skills that are served (SKL-45).
 `categories` of every library. When a library is set, only that library's plugins and that
 library's categories count.
 
-**SCP-33.** *(proposed)* The known tags are the tags (SCP-14) of the same plugins as SCP-32.
-Mismatch: the code counts a `plugin.json`'s `keywords` among them.
+**SCP-33.** The known tags are the tags (SCP-14) of the same plugins as SCP-32.
 
 **SCP-34.** A scope is refused for what it names, never for what is served at the moment. A
 declared library whose plugins are down, or up with nothing in them, is served empty.
