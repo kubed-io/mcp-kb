@@ -145,7 +145,8 @@ SKL-69 and off INS-12's sentence, and deletes SKL-45's Mismatch paragraph.
 **Files:**
 - Modify: `kubed/mcp_kb/mcp/resources.py` (`_get_resource` at 176, `children` at 215,
   `NameTheFileToRead.on_read_resource` at 290, its `hint` call at 312)
-- Modify: `kubed/mcp_kb/mcp/instructions.py` (`ScopedInstructions.__call__`, line 61)
+- Modify: `kubed/mcp_kb/mcp/instructions.py` (the module docstring, line 7;
+  `ScopedInstructions`' docstring, line 49; `ScopedInstructions.__call__`, line 61)
 - Modify: `docs/superpowers/specs/skills.md` (SKL-45, SKL-69),
   `docs/superpowers/specs/scoping-and-instructions.md` (INS-12), `AGENTS.md` (the N15 sentence,
   lines 315-319), `CHANGELOG.md` (`[Unreleased]`)
@@ -191,7 +192,11 @@ SKL-69 and off INS-12's sentence, and deletes SKL-45's Mismatch paragraph.
   `pytest tests/test_skills_extension.py tests/test_addressing_http.py -v`: PASS, with 0 xfailed.
 - [ ] **Step 5: The instructions.** `ScopedInstructions.__call__` hands `build_instructions`
   `as_prefixed(snapshot.catalogue, delivery.prefix)`, the helper imported from
-  `mcp/resources.py`. `pytest tests/test_skills_extension.py tests/test_instructions.py -v`: PASS.
+  `mcp/resources.py`. The module docstring ("The prefix is kubed-mcp's to write over the text
+  returned.") and `ScopedInstructions`' ("the text for one resolved request, unprefixed") then say
+  that the hook reads `Resolved.prefix` only to choose which skills it names (SKL-69), and still
+  returns its text unprefixed for kubed-mcp to write the prefix over (the epic's agent).
+  `pytest tests/test_skills_extension.py tests/test_instructions.py -v`: PASS.
 - [ ] **Step 6: The docs.**
   - `skills.md`: SKL-69 loses *(proposed)*; SKL-45's paragraph "Mismatch: the code names one that
     fails for its description …" goes.

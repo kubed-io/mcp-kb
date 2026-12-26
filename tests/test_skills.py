@@ -216,6 +216,19 @@ def test_a_skill_carries_its_plugins_labels_and_nothing_implicit(tmp_path):
 
 
 @pytest.mark.unit
+def test_a_skill_keeps_its_description_as_written(tmp_path):
+    """SKL-69 measures the parsed value, before kb collapses its whitespace."""
+    skill_dir = tmp_path / "loki"
+    skill_dir.mkdir()
+    (skill_dir / "SKILL.md").write_text('---\nname: loki\ndescription: "a   b"\n---\n')
+    plugin = fake_plugin("grafana-skills", tmp_path)
+    [skill] = load_skills([skill_dir], library="grafana", plugin=plugin, root=tmp_path)
+
+    assert skill.description == "a b"
+    assert skill.written_description == "a   b"
+
+
+@pytest.mark.unit
 def test_two_plugins_can_serve_library_files_into_one_library(tmp_path):
     """Several plugins can join one library; files() concatenates their roots."""
     root_a, root_b = tmp_path / "a", tmp_path / "b"

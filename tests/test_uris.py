@@ -340,6 +340,93 @@ def test_a_files_row_is_tagged_with_its_library(catalogue):
     assert catalogue.entries()[0].tags == ("deepsource", "index")
 
 
+# -- under a gateway prefix (SKL-69) ------------------------------------------
+
+# What kubed-mcp's ``prefixed`` writes for ``kb+``: three characters an address.
+KB = ("kb+", lambda text: text.replace("skill://", "skill://kb/"))
+# And for ``a+``: two.
+A = ("a+", lambda text: text.replace("skill://", "skill://a/"))
+
+
+def _describe(skills_dir, path, description):
+    """Give the skill at ``path`` under ``skills_dir`` the YAML ``description``."""
+    name = path.rsplit("/", 1)[-1]
+    (skills_dir / path).mkdir(parents=True, exist_ok=True)
+    (skills_dir / path / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: {description}\n---\nBody.\n"
+    )
+
+
+def _catalogue_of(skills_dir):
+    skills = load_all_skills(skills_dir)
+    return Catalogue(SkillIndex(skills), build_library_files(skills_dir))
+
+
+def _named(catalogue, uri="skill://flatsource/alpha"):
+    """Whether ``catalogue``'s index, directory and hint name the skill at ``uri``."""
+    library = uri.rsplit("/", 1)[0]
+    index = catalogue.read(f"{library}/_index.md") or ""
+    rows = [e.uri for e in catalogue.directory(library) or []]
+    return (
+        f"{uri}/SKILL.md" in index,
+        uri in rows,
+        catalogue.hint(uri) is not None,
+    )
+
+
+@pytest.mark.unit
+def test_under_a_prefix_a_skill_past_the_limit_is_in_no_index(skills_dir):
+    # 1022 characters, one address: 1025 under kb+, 1024 under a+.
+    _describe(skills_dir, "flatsource/alpha", "skill://flatsource " + "x" * 1003)
+    catalogue = _catalogue_of(skills_dir)
+
+    assert _named(catalogue) == (True, True, True)
+    assert _named(catalogue.under(*KB)) == (False, False, False)
+    assert _named(catalogue.under(*A)) == (True, True, True)
+
+
+@pytest.mark.unit
+def test_a_folder_index_counts_no_skill_a_prefix_leaves_out(skills_dir):
+    _describe(skills_dir, "deepsource/skills/plugin-a/epsilon", "Fifth skill.")
+    _describe(
+        skills_dir, "deepsource/skills/plugin-a/gamma", "skill://flatsource " + "x" * 1003
+    )
+    catalogue = _catalogue_of(skills_dir)
+    row = "skill://deepsource/plugin-a/_index.md: "
+
+    assert f"{row}2 skills\n" in catalogue.read("skill://deepsource/_index.md")
+    assert f"{row}1 skill\n" in catalogue.under(*KB).read("skill://deepsource/_index.md")
+
+
+@pytest.mark.unit
+def test_a_prefix_that_reaches_the_limit_exactly_keeps_the_skill(skills_dir):
+    # 1021 characters, one address: 1024 under kb+, the limit itself.
+    _describe(skills_dir, "flatsource/alpha", "skill://flatsource " + "x" * 1002)
+    catalogue = _catalogue_of(skills_dir)
+
+    assert _named(catalogue.under(*KB)) == (True, True, True)
+
+
+@pytest.mark.unit
+def test_the_limit_measures_the_description_as_written(skills_dir):
+    # 1022 characters as written, 1021 with its two spaces collapsed to one:
+    # 1025 and 1024 under kb+.
+    _describe(skills_dir, "flatsource/alpha", '"skill://flatsource  ' + "x" * 1002 + '"')
+    catalogue = _catalogue_of(skills_dir)
+
+    assert _named(catalogue.under(*KB)) == (False, False, False)
+
+
+@pytest.mark.unit
+def test_under_with_nothing_past_the_limit_is_the_catalogue_itself(skills_dir):
+    (skills_dir / "flatsource" / "beta" / "SKILL.md").write_text(
+        "---\nname: beta\n---\nBody.\n"
+    )
+    catalogue = _catalogue_of(skills_dir)
+
+    assert catalogue.under(*KB) is catalogue
+
+
 # -- library text -------------------------------------------------------------
 
 
