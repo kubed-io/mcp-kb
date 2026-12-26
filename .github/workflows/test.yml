@@ -83,6 +83,11 @@ jobs:
     - name: Lint
       run: ruff check .
 
+    # ruff's layout, at the minor the test extra pins: a file it would rewrite fails here.
+    # Move that pin and reformat in one change.
+    - name: Format
+      run: ruff format --check .
+
     # --junit-xml feeds `Test results`, which turns a failing assertion into a named
     # test rather than a wall of pytest output.
     - name: Test
