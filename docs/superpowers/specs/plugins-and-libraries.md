@@ -390,13 +390,13 @@ dependency `<name>@<m>`, or an object with `marketplace: <m>`, names the entry `
 marketplace whose configured `name` is `<m>`, else of the one whose catalogue `name` is `<m>`
 (LIB-41).
 
-**LIB-36.** *(proposed)* kb never declares, fetches or reads a marketplace for a dependency. A
+**LIB-36.** kb never declares, fetches or reads a marketplace for a dependency. A
 dependency naming a marketplace the config does not declare, or an entry its marketplace does not
 list, is **unresolved**: a row `{plugin, dependency, reason}` under the library's `unresolved` in
 `/health`. The plugin that needs it serves. A dependency that fails (PLG-19) is still placed, and
 claims nothing.
 
-**LIB-37.** *(proposed)* A plugin pulled in is never the library's main plugin (SKL-59). The
+**LIB-37.** A plugin pulled in is never the library's main plugin (SKL-59). The
 library's `dependencies` in `/health` maps each plugin pulled in to the ids of the plugins that
 asked for it, in the order found. A plugin the library picked itself is not listed there.
 

@@ -407,8 +407,9 @@ why `tests/test_header_scope.py` runs a real uvicorn server.
 `components.catalogue`. It reports the skill, prompt and agent counts, the catalogue's
 generation and when it was built, and four maps: `marketplaces` (the plugins each
 lists, the entries it skipped, and its `error` when its catalogue could not be
-read), `libraries` (what each serves, what it could not resolve, and the agents it
-`renamed` or left `unserved`), `plugins` (keyed by id — `<entry>@<marketplace>` for
+read), `libraries` (what each serves, the plugins it pulled in and who asked, what it
+could not resolve, its unresolved dependencies, and the agents it `renamed` or left
+`unserved`), `plugins` (keyed by id — `<entry>@<marketplace>` for
 a marketplace entry — with its fetch, category, tags, what the plugin layer serves
 of it and what it skipped, or `listed`, with no counts, when no library holds it)
 and `fetches` (one per tree a marketplace or a held plugin needs, with its

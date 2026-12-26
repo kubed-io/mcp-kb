@@ -17,6 +17,7 @@ from tests.test_assembly import (
     _catalog,
     _config,
     _elsewhere,
+    _health,
     _recording,
     _skill,
     _skills,
@@ -522,3 +523,59 @@ async def test_a_library_with_the_switch_off_drops_the_pulled_in_fetch(talent):
 
     assert "lab://modeling" not in kb.status["fetches"]
     assert kb.status["plugins"]["modeling@ts"]["status"] == "listed"
+
+
+async def test_health_shows_who_pulled_in_what(talent):
+    kb = KnowledgeBase(
+        _ts(talent, _diagrams(), {"name": "solo", "plugins": ["other@ts"]}),
+        talent.parent / "cache",
+    )
+
+    libraries = (await _health(kb))["libraries"]
+
+    assert libraries["diagrams"]["dependencies"] == {"modeling@ts": ["drawio@ts"]}
+    assert "dependencies" not in libraries["solo"]
+    assert "unresolved" not in libraries["diagrams"]
+
+
+async def test_health_shows_an_unresolved_dependency(talent):
+    _manifest(talent / "drawio", "drawio", ["modeling", "nope", "x@elsewhere"])
+    kb = KnowledgeBase(_ts(talent, _diagrams()), talent.parent / "cache")
+
+    health = await _health(kb)
+
+    assert health["libraries"]["diagrams"]["unresolved"] == [
+        {"plugin": "drawio@ts", "dependency": "nope", "reason": "ts lists no plugin nope"},
+        {
+            "plugin": "drawio@ts",
+            "dependency": "x@elsewhere",
+            "reason": "no marketplace named elsewhere is declared",
+        },
+    ]
+    assert health["plugins"]["drawio@ts"]["skills"] == 1
+
+
+async def test_no_dependency_row_or_note_carries_a_url_or_cache_path(talent):
+    _manifest(
+        talent / "drawio",
+        "drawio",
+        [
+            "modeling",
+            "x@https://u:tok@example.com",
+            "https://u:tok@example.com/x",
+        ],
+    )
+    kb = KnowledgeBase(_ts(talent, _diagrams()), talent.parent / "cache")
+
+    health = await _health(kb)
+
+    assert health["plugins"]["drawio@ts"]["notes"] == [
+        "dependencies item 2 is not a plugin name",
+        "dependencies item 3 is not a plugin name",
+    ]
+    assert "unresolved" not in health["libraries"]["diagrams"]
+    dumped = json.dumps(health)
+    # A `file://` marketplace's own fetch key is its path, so the cache is the
+    # path that must not appear.
+    for forbidden in ("tok", "example.com", str(talent.parent / "cache")):
+        assert forbidden not in dumped

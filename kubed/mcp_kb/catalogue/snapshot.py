@@ -1107,6 +1107,10 @@ def _serve_library(
         entry["error"] = lib.error
     if conflicts:
         entry["conflicts"] = conflicts
+    if lib.dependencies:
+        entry["dependencies"] = {k: list(v) for k, v in lib.dependencies.items()}
+    if lib.unresolved:
+        entry["unresolved"] = [dict(row) for row in lib.unresolved]
     return entry, skills
 
 
