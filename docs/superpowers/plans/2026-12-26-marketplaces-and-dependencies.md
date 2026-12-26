@@ -4,9 +4,9 @@
 > #173's, as Dr K settled them on those issues, read against `main` after #172 merged. #173's
 > rulings hold, except that a dependency now resolves in a marketplace, not in "a configured
 > marketplace library". #179, which #173 waited for, merged on 2026-12-23; in the assembly it only
-> collects each tree's renames in `_assemble`. The rows this plan makes true are written in the spec as *(proposed)*,
-> each with a `Mismatch:` line until the sub-issue that builds it lands. Three questions to Dr K are
-> open (below), two of them as `Unsettled:` lines in the spec. Each sub-issue writes its own step
+> collects each tree's renames in `_assemble`. The rows this plan makes true are written in the
+> spec as *(proposed)*, each with a `Mismatch:` line until the sub-issue that builds it lands. Dr K
+> approved the plan and settled its three questions (D10 to D12). Each sub-issue writes its own step
 > plan; this one holds the decisions and the order.
 
 **Goal:** every plugin is listed in a marketplace, and a kb config only says which library serves
@@ -45,7 +45,7 @@ wave below.
   as `listed` (HTTP-52), and a broken address on one goes unseen until a library holds it.
 - **D6. Selectors read the index (#189).** A selector matches the declaration's or the entry's
   `category`, `tags` and `keywords`, and never a `plugin.json`'s `keywords` (LIB-43, PLG-17).
-  Whoever lists a plugin tags it there. Whether a tag scope stops reading them too is open.
+  Whoever lists a plugin tags it there. A tag scope and `/health` read the same labels (D11).
 - **D7. Dependencies, as #173 settled them.** On by default, `resolveDependencies: false` per
   library (LIB-38). Own picks first, then dependencies, transitively and once each (LIB-34). A bare
   name resolves in the declaring plugin's marketplace, `name@m` in the marketplace `m` (LIB-35).
@@ -59,6 +59,18 @@ wave below.
   a `marketplaces` map on `/health` (LIB-12, LIB-20, HTTP-51). A library whose `marketplace`
   cannot be read says so in one line of its own `error`, and serves the rest of what it holds; a
   `plugins` item from that marketplace gets LIB-6's error.
+- **D10. The configured name (Dr K).** kb names a marketplace by its configured `name`; a
+  dependency may name it by that or by its catalogue's `name`, and a difference shows on `/health`
+  (LIB-41, LIB-35, HTTP-51).
+- **D11. One label set (Dr K).** A plugin's labels are its declaration's or its entry's, for a
+  selector, a tag scope and `/health` alike; a `plugin.json`'s `keywords` count for nothing
+  (PLG-17, SCP-14). No deployment scopes by tag, and talent-show's entries carry their own
+  keywords. Changelog, under Changed: a `plugin.json`'s `keywords` no longer tag a plugin for
+  `?tag=` or a selector; tag the plugin where it is listed.
+- **D12. No alias for a moved address (Dr K).** kb serves each skill at its one address (SKL-9,
+  SKL-33). An address stays where it is when talent-show keeps the author's entry name and the
+  library keeps its name (SKL-10, SKL-59); where one moves anyway, the changelog says so, and a
+  link written as `<plugin>:<skill>` follows by itself (SKL-55).
 - **D9. Dependencies go one way, by convention.** A private plugin may depend on a public one. kb
   checks nothing about the direction: a dependency on a marketplace a deployment does not declare is
   unresolved there, like any other (LIB-36).
@@ -92,23 +104,24 @@ HTTP-51 (the marketplace map).
   `<entry>@<library>` and its maps); the changelog says how to move a library's `source`.
 - Leaves working: every listed plugin is still fetched and harvested, as today. LIB-4's phase
   order and the selector's labels are wave 2's.
-- Overtakes: #189 is this sub-issue. Proposed: its body's "fetches only the plugins a library
-  picks", "a selector matches what the index holds" and the "listed, not loaded" done-when move to
-  wave 2, so that each fits one build. Until Dr K files wave 2, #189 keeps them.
+- Overtakes: #189 is this sub-issue, wave 1 alone: its body's "fetches only the plugins a library
+  picks", "a selector matches what the index holds" and the "listed, not loaded" done-when are wave
+  2's (Dr K).
 
-### Wave 2: Fetch only the plugins a library holds (proposed sub-issue)
+### Wave 2: Fetch only the plugins a library holds
 
-Makes true: LIB-4 (pick, then fetch), LIB-9, LIB-42, LIB-43, PLG-17 (a selector's labels), SRC-48,
-HTTP-12, HTTP-14, HTTP-52, and the scope rows (SCP-14, SCP-33, AGT-15) if Dr K drops the
-manifest's keywords from the labels.
+Makes true: LIB-4 (pick, then fetch), LIB-9, LIB-42, LIB-43, PLG-17, SCP-14, SCP-33, SRC-48,
+HTTP-9 (a plugin's keywords), HTTP-12, HTTP-14, HTTP-52. SCP-27 and AGT-15 read SCP-14's tags, so
+the change reaches prompts and agents too; its tests cover a prompt and an agent scoped by tag.
 
 - `server.py::_assemble` picks from the index before any plugin fetch, and builds and harvests
   only the picks; `KnowledgeBase.fetches` lists only this generation's fetches.
-- `select` reads the labels the index holds; `snapshot.with_manifest` keeps merging the
-  manifest's `keywords` for the rest, unless Dr K rules otherwise.
+- `snapshot.with_manifest` no longer merges the manifest's `keywords` into the labels, so
+  `select`, the scopes and `/health` read the index's; the changelog line of D11.
 - `/health`: `status: listed`.
 - Leaves working: dependencies are not followed yet; a library still needs every plugin listed.
-- Needs merged first: #189.
+- Needs merged first: #189. Its spec may be written as soon as it is filed; its plan waits until
+  #189 has merged, since both change the same assembly (Dr K).
 
 ### Wave 3: #173, a library pulls in the plugins its plugins depend on
 
@@ -133,15 +146,7 @@ talent-show under `marketplaces:`. Nothing here waits for it.
 
 ## Questions for Dr K
 
-- **Wave 1:** a marketplace's configured `name` against its catalogue's `name` (grafana's
-  `marketplace.json` calls itself `grafana-skills`). Recommended: kb uses the configured name, and
-  a dependency may name either; a difference is shown on `/health` (LIB-41).
-- **Wave 2:** whether a tag scope (`?tag=`) still reads a `plugin.json`'s `keywords` once a
-  selector no longer does. Recommended: no, one label set per plugin everywhere (PLG-17).
-- **All waves, plan only:** what "links to the old addresses have to follow" asks of kb. Recommended: kb
-  serves no alias. An address stays where it is when talent-show keeps the author's entry name
-  and the library keeps its name (SKL-10, SKL-59); where one moves anyway, the changelog says so,
-  and a link written as `<plugin>:<skill>` follows by itself (SKL-55).
+None open.
 
 ## Other open issues
 
@@ -149,10 +154,11 @@ talent-show under `marketplaces:`. Nothing here waits for it.
   and needs nothing of this epic.
 - #185 (rules on `/health`) changes `health.py` and `spec/builder.py` too; whichever lands second
   merges the other's schema.
-- #182 (ruff format) touches most files. It is best run before wave 1 starts or after the epic
-  merges.
+- #182 (ruff format) touches most files. It comes after this epic is in `main` (Dr K).
 
 ## Log
 
 - 2026-12-26: plan and spec rows written, checked by a docs-editor and corrected; three questions
   to Dr K, and wave 2 proposed as its own sub-issue.
+- 2026-12-26: Dr K took all three recommendations (D10 to D12), kept the other calls, and filed
+  wave 2. LIB-41's and PLG-17's `Unsettled:` lines are gone; SCP-14 is marked. #189 starts next.

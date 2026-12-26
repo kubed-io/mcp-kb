@@ -107,12 +107,10 @@ dependencies are its manifest's items, then its entry's, each once.
 **PLG-17.** The manifest and the marketplace entry complete the plugin, for declared plugins and
 marketplace entries alike. The manifest's `description` is used only when the plugin's own is
 empty. Its `version` overrides a marketplace entry's, as in Claude Code, while a declared plugin's
-own `version:` overrides the manifest's; either side fills in when the other has none. Its
-`keywords` are appended to the plugin's labels once the plugin is fetched, duplicates dropped.
-*(proposed)* A selector never reads them (LIB-43).
-Mismatch: the code's selectors match the labels the manifest's `keywords` completed.
-Unsettled: whether the manifest's `keywords` should stop joining the labels altogether, so that a
-tag scope (SCP-14) and `/health` read the same labels a selector does.
+own `version:` overrides the manifest's; either side fills in when the other has none.
+*(proposed)* Its `keywords` are not read: a plugin's labels are what its declaration (PLG-2) or its
+entry (LIB-13) says, the same for a selector (LIB-43), a tag scope (SCP-14) and `/health`.
+Mismatch: the code appends the manifest's `keywords` to the plugin's labels, duplicates dropped.
 Each kind of component is decided by the first rule that applies:
 
 | Kind | Rule |
@@ -215,7 +213,7 @@ Mismatch: the code matches the labels the manifest's `keywords` completed.
 
 **LIB-43.** *(proposed)* A selector reads only what is known before a fetch: a declared plugin's
 `category`, `tags` and `keywords`, and an entry's (LIB-13). A plugin's manifest never changes what a
-selector matches (PLG-17).
+selector matches, since its `keywords` are not read (PLG-17).
 Mismatch: the code matches labels that the manifest's `keywords` completed.
 
 ## Marketplaces
@@ -250,8 +248,6 @@ library's `marketplace` and `plugins`, and in `/health`. When its catalogue's ow
 by either (LIB-35). A name that is one marketplace's configured `name` never resolves to another, and
 of two marketplaces whose catalogues share a `name`, the first in `marketplaces:` order answers to
 it.
-Unsettled: whether a catalogue `name` that differs from the configured one should be refused
-instead.
 
 **LIB-11.** The catalogue is the first of `.claude-plugin/marketplace.json`,
 `.github/plugin/marketplace.json` and `.agents/plugins/marketplace.json` under that root. A file

@@ -227,7 +227,7 @@ SKL-50 does.
 
 **AGT-15.** An agent is in scope when its plugin is in scope in its library (SCP-20,
 SCP-27): the request's library, its plugin's `category` or its library's `categories`, and its
-plugin's `tags` and `keywords` under LIB-8's comma rule. The settings are those of SCP-2 to
+plugin's tags (SCP-14) under LIB-8's comma rule. The settings are those of SCP-2 to
 SCP-8: `Kb-Library`, `Kb-Category`, `Kb-Tag`, their `X-Skill-*` aliases, and `?library=`,
 `?category=`, `?tag=`, `?categories=`, `?tags=`. Neither method takes a library, category or tag
 param (SCP-9): the connection's scope is the only filter. An agent's frontmatter `capabilities`
