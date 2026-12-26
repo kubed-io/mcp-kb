@@ -63,9 +63,7 @@ top-level fields:
 Beside it kubed-mcp reports `components.store` (the store's `engine` and `prefix`) and
 `components.telemetry` (the signals on), which kb's document does not describe.
 
-Mismatch: the code reports no `rules` (HTTP-57).
-
-**HTTP-57.** *(proposed)* `rules` at the top level counts the rules the plugin layer serves
+**HTTP-57.** `rules` at the top level counts the rules the plugin layer serves
 (SKL-65), one for each `rule://` address, across libraries, as `agents` counts agents: a plugin
 two libraries serve counts its rules in each. Each `libraries` entry has `rules`, the rules it
 serves. Each `plugins` entry has `rules`, what the plugin layer serves for it, counted as HTTP-9

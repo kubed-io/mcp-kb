@@ -404,7 +404,7 @@ scoping only exists inside an HTTP request, so it is inert over stdio — which 
 why `tests/test_header_scope.py` runs a real uvicorn server.
 
 `GET /health` is kubed-mcp's: `{"status", "name", "version", "components"}`, and kb's part is
-`components.catalogue`. It reports the skill, prompt and agent counts, the catalogue's
+`components.catalogue`. It reports the skill, prompt, agent and rule counts, the catalogue's
 generation and when it was built, and four maps: `marketplaces` (the plugins each
 lists, the entries it skipped, and its `error` when its catalogue could not be
 read), `libraries` (what each serves, the plugins it pulled in and who asked, what it

@@ -45,9 +45,9 @@ refuses is a conflict in its library, as LIB-28's are. kb's prompts are what
 the reader read as the set was staged, kept to the names kubed-mcp serves (D5).
 
 ``/health`` reads what the layer serves (K6). Each ``ok`` plugin's skills,
-prompts and agents are counted from the first library that adds it, and are 0
-when none does: refused, failed in every library, or ``skills: []``. Rules are
-not counted (D8). Its ``skipped`` is kb's own rows, then the layer's for each
+prompts, agents and rules are counted from the first library that adds it, and
+are 0 when none does: refused, failed in every library, or ``skills: []``
+(HTTP-57). Its ``skipped`` is kb's own rows, then the layer's for each
 skill folder, selected prompt file and agent file kb found and the layer did not
 serve, one row per path with the first reason. ``log_changes`` logs each row once,
 so the parity guard does not say a skill whose folder has one, and
@@ -841,16 +841,17 @@ class SkillServing:
         """``snapshot`` less what kubed-mcp does not serve, with its ``/health``
         reading what it does: the parity guard (D3, D11).
 
-        Every ``ok`` plugin's ``skills``, ``prompts`` and ``agents`` are what
-        the first library that adds it serves, and 0 when none does (K6 D3):
-        the skills both kb and the layer have, the prompts kb's reader read
-        as it entered the set, the first read of each name kubed-mcp serves
-        (D5), and its ``agent_files`` (AGT-14). Its ``skipped`` is kb's own
-        rows, then that add's rows for each skill folder kb found
-        (``_skills_of``), selected prompt file and agent file kb found that the
-        layer did not serve, with the layer's reason: one row per path, the
-        first reason kept (K6 D4). ``found`` is kb's skills by library and
-        plugin, which place a skill's folder for the parity guard's note."""
+        Every ``ok`` plugin's ``skills``, ``prompts``, ``agents`` and
+        ``rules`` are what the first library that adds it serves, and 0 when
+        none does (K6 D3): the skills both kb and the layer have, the prompts
+        kb's reader read as it entered the set, the first read of each name
+        kubed-mcp serves (D5), its ``agent_files`` (AGT-14) and its ``rules``
+        (HTTP-57). Its ``skipped`` is kb's own rows, then that add's rows for
+        each skill folder kb found (``_skills_of``), selected prompt file and
+        agent file kb found that the layer did not serve, with the layer's
+        reason: one row per path, the first reason kept (K6 D4). ``found`` is
+        kb's skills by library and plugin, which place a skill's folder for the
+        parity guard's note."""
         catalogue = snapshot.catalogue
         kept = {(lib.name, plugin.id) for lib, plugin, _ in added}
         gone: list[str] = []
@@ -860,7 +861,7 @@ class SkillServing:
 
         served_agents: list[ServedAgent] = []
         # Every rule the layer serves, recorded so a scope reaching only rules
-        # is served (SCP-31); no count of them reaches ``/health``.
+        # is served (SCP-31) and counted on ``/health`` (HTTP-57).
         served_rules: list[ServedRule] = []
         # Every served agent name across the set, to its kb plugin id.
         owners: dict[str, str] = {}
@@ -868,11 +869,13 @@ class SkillServing:
         unserved: dict[str, list[dict[str, str]]] = {}
         prompts: list[FilePrompt] = []
         library_prompts: dict[str, int] = {}
-        # Each plugin's skill, prompt and agent counts and skipped rows, from
-        # the first library that adds it: all are the plugin's own.
+        # Each plugin's skill, prompt, agent and rule counts and skipped rows,
+        # from the first library that adds it: all are the plugin's own. A
+        # rule the layer skips is in its log alone, so rules have no rows.
         plugin_skills: dict[str, tuple[int, list[dict[str, str]]]] = {}
         plugin_prompts: dict[str, tuple[int, list[dict[str, str]]]] = {}
         plugin_agents: dict[str, tuple[int, list[dict[str, str]]]] = {}
+        plugin_rules: dict[str, tuple[int, list[dict[str, str]]]] = {}
         # Each plugin's ``corrected`` rows for the skills both kb and the layer
         # serve, from the first library that adds it (SKL-67).
         plugin_corrected: dict[str, list[dict]] = {}
@@ -929,6 +932,7 @@ class SkillServing:
                         library_categories=frozenset(lib.categories),
                     )
                 )
+            plugin_rules.setdefault(plugin.id, (len(served.rules), []))
             for uri in served.rules:
                 served_rules.append(
                     ServedRule(
@@ -956,6 +960,7 @@ class SkillServing:
                 1 for s in narrowed.visible_skills() if s.library == name
             )
             entry["agents"] = sum(1 for a in served_agents if a.library == name)
+            entry["rules"] = sum(1 for r in served_rules if r.library == name)
             entry["prompts"] = library_prompts.get(name, 0)
             for key, by_library in (("renamed", renamed), ("unserved", unserved)):
                 if by_library.get(name):
@@ -976,6 +981,7 @@ class SkillServing:
                 ("skills", plugin_skills),
                 ("prompts", plugin_prompts),
                 ("agents", plugin_agents),
+                ("rules", plugin_rules),
             ):
                 # A plugin no library adds serves none of either (D3, LIB-33).
                 count, rows = by_plugin.get(pid, (0, []))
