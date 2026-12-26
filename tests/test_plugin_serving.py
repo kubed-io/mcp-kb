@@ -681,7 +681,9 @@ async def test_a_serve_that_raises_keeps_the_published_set(tmp_path, monkeypatch
 
 
 async def test_a_refusal_quoting_the_tree_names_kbs_address(
-    origin, tmp_path, monkeypatch  # noqa: F811 - a fixture
+    origin,  # noqa: F811 - a fixture
+    tmp_path,
+    monkeypatch,
 ):
     """A ``PluginError`` that names the served tree, a cache path, is published
     with kb's own address in its place."""

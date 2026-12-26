@@ -103,7 +103,7 @@ telemetry = ["kubed-mcp[telemetry]"]
 test = [
   "pytest",
   "pytest-asyncio",
-  "ruff",
+  "ruff>=0.17.8,<0.18",
   "uvicorn",
   # tests/test_read_labels.py drives kubed-mcp's own read observer with an
   # in-memory metric reader. kubed-mcp owns the pins.
@@ -178,6 +178,10 @@ markers = [
 [tool.ruff]
 # The oldest interpreter supported, so ruff flags what would break there.
 target-version = "py311"
+
+[tool.ruff.format]
+# Python only: keep ruff from reformatting code blocks in Markdown and the wiki.
+exclude = ["*.md", "wiki/**"]
 
 [tool.ruff.lint]
 select = [

@@ -470,7 +470,8 @@ async def test_refresh_reaches_a_new_connection(tmp_path, mode):
 @pytest.mark.integration
 @ERAS
 async def test_a_tag_scope_over_two_libraries_gets_sections_and_no_names(
-    server_url, mode  # noqa: F811
+    server_url,  # noqa: F811
+    mode,
 ):
     text = await told(f"{server_url}?tag=flat&tag=deep", mode)
     lines = text.splitlines()
@@ -484,7 +485,8 @@ async def test_a_tag_scope_over_two_libraries_gets_sections_and_no_names(
 @pytest.mark.integration
 @ERAS
 async def test_a_tag_that_matches_one_library_selects_it_alone(
-    server_url, mode  # noqa: F811
+    server_url,  # noqa: F811
+    mode,
 ):
     text = await told(server_url, mode, {"Kb-Tag": "flat"})
     assert "[" not in text
@@ -1484,7 +1486,13 @@ def test_a_failing_build_with_a_count_answers_the_bare_footer(monkeypatch):
         ),
     ],
 )
-async def test_the_cut_line_is_told_on_connect(server_url, mode, headers, line, prefixed):  # noqa: F811
+async def test_the_cut_line_is_told_on_connect(
+    server_url,  # noqa: F811
+    mode,
+    headers,
+    line,
+    prefixed,
+):
     text = await told(server_url, mode, headers)
     assert text.split("\n\n")[-2] == line
     assert ("skill://kb/" in text.split("\n\n")[-1]) is prefixed
