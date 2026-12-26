@@ -507,10 +507,11 @@ class Catalogue:
         mine = next((t for t in self._libraries if t.name == library), None)
         pairs = dict(mine.plugins) if mine is not None else {}
         found: dict[str, dict[str, list[str]]] = {plugin: {}}
+        skills: dict[str, Skill] = {}
         for skill in sorted(self._in_library(library, scope), key=lambda s: s.address):
-            found.setdefault(skill.plugin, {}).setdefault(skill.name, []).append(
-                uri_for(skill)
-            )
+            uri = uri_for(skill)
+            skills[uri] = skill
+            found.setdefault(skill.plugin, {}).setdefault(skill.name, []).append(uri)
         order = [plugin] + [pid for pid in pairs if pid != plugin]
         order += sorted(pid for pid in found if pid not in order)
         return QualifiedNames(
@@ -520,7 +521,8 @@ class Catalogue:
                     {name: tuple(uris) for name, uris in found.get(pid, {}).items()},
                 )
                 for pid in order
-            )
+            ),
+            has_file=lambda uri, path: self._is_file_of(skills[uri], path),
         )
 
     # -- agents -------------------------------------------------------------
@@ -837,6 +839,17 @@ class Catalogue:
     def _has(self, skill: Skill, file: str) -> bool:
         """Whether ``file`` is one of ``skill``'s own, as ``skill_files`` names them."""
         return file in self._files_of(skill)
+
+    def _is_file_of(self, skill: Skill, path: str) -> bool:
+        """Whether a deep name's ``path`` reads as one of ``skill``'s files (SKL-55).
+
+        One of its own files, never a view's address (SKL-63): an ``_index.md``
+        or ``_index.json`` at any depth, and the root ``_manifest``, are the
+        plugin layer's to answer, whatever the skill's folder holds.
+        """
+        if path == MANIFEST or path.rsplit("/", 1)[-1] in (INDEX, INDEX_JSON):
+            return False
+        return self._has(skill, path)
 
     def instructions(self, address: str, text: str, scope: Scope = EVERYTHING) -> str:
         """The ``SKILL.md`` ``text`` of the skill at ``address`` as ``scope``

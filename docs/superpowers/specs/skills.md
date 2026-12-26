@@ -339,7 +339,7 @@ by lowercase letters, digits and `-`.
   one.
 - `https://drawio:drawio`, `a/drawio:drawio`, `kb+drawio:drawio`, `drawio:drawio.md`,
   `drawio:drawio:x` and `${input:topic}` are not names.
-- *(proposed)* A **deep qualified name** is `<plugin>:<skill>/<path>`, never preceded by `/`: a
+- A **deep qualified name** is `<plugin>:<skill>/<path>`, never preceded by `/`: a
   qualified name followed by one or more `/<segment>`. A segment is one or more letters, digits or
   any of `_ ~ % + @ -`, and a `.` inside it is followed by one of those, so no segment starts with
   `.` and a sentence's closing `.` is not part of the path. The path ends where its next character
@@ -347,7 +347,6 @@ by lowercase letters, digits and `-`.
   `modeling:uml/references/class.md` is a deep name, and `modeling:uml/references/class.md.` holds
   one. `/modeling:uml/x`, `modeling:uml/.env`, `modeling:uml/references/` and `modeling:uml/x:y`
   are not names.
-  Mismatch: the code reads no deep name, and `drawio:drawio/x` is no name at all.
 
 **SKL-55.** *(proposed)* In every Markdown file of a skill (SKL-25), a qualified skill name (SKL-54)
 in the body reads as `skill://<address>/SKILL.md` when it resolves, without its `/`. The body is the
@@ -362,7 +361,7 @@ Mismatch: the code rewrites names only in a skill's `SKILL.md`.
 - **Unresolved names.** An out-of-scope skill, an absent one, and a command's name that no
   in-scope skill shares, such as `/<plugin>:<command>` or `/<plugin>:a:b`, are served as
   written. A skill and a command of one name read as the skill, as in Claude Code.
-- **Deep names.** *(proposed)* A deep qualified name (SKL-54) finds its skill as the name before its
+- **Deep names.** A deep qualified name (SKL-54) finds its skill as the name before its
   path does, then reads as `skill://<address>/<path>` when `<path>` is one of that skill's files
   (SKL-21) that the caller's scope sees. Otherwise it is served as written, as an unresolved name
   is, and so is one whose path is a folder, an index or the `_manifest`.
@@ -381,7 +380,7 @@ Mismatch: the code renders only a skill's `SKILL.md` among its files, and serves
 
 **SKL-63.** No text kb's rewriter writes into a skill's file (SKL-60) names a view (SKL-24). A
 qualified name reads as a skill's `SKILL.md` (SKL-55), and a placeholder as a library, a skill's
-directory or a path below one (SKL-25, SKL-52). *(proposed)* A deep qualified name reads as one of
+directory or a path below one (SKL-25, SKL-52). A deep qualified name reads as one of
 a skill's files (SKL-21), never as an index or a `_manifest`. A view's address the skill's author
 wrote is served as written.
 

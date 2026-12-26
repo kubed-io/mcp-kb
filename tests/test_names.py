@@ -82,3 +82,39 @@ def test_split_frontmatter_keeps_the_block_whole():
     assert split_frontmatter("----\nname: a\n----\nbody\n") == (
         "----\nname: a\n----\n", "body\n"
     )
+
+
+DEEP = QualifiedNames(
+    (("kit", {"writing": ("skill://kit/writing/SKILL.md",)}),),
+    has_file=lambda uri, p: p == "references/a.md",
+)
+
+
+def test_a_deep_name_reads_as_the_file_address():
+    assert DEEP.rewrite("see kit:writing/references/a.md now") == (
+        "see skill://kit/writing/references/a.md now"
+    )
+
+
+def test_a_deep_name_ends_before_a_closing_dot():
+    assert DEEP.rewrite("kit:writing/references/a.md.") == (
+        "skill://kit/writing/references/a.md."
+    )
+
+
+def test_a_deep_name_to_no_file_stays_as_written():
+    for text in ("kit:writing/references/b.md", "kit:writing/references",
+                 "kit:writing/references/"):
+        assert DEEP.rewrite(text) == text
+
+
+def test_what_is_not_a_deep_name_stays_as_written():
+    for text in ("/kit:writing/references/a.md", "kit:writing/.env",
+                 "kit:writing/references/a.md:x", "a/kit:writing/references/a.md"):
+        assert DEEP.rewrite(text) == text
+
+
+def test_preload_resolves_no_deep_name():
+    assert DEEP.preload(["kit:writing/references/a.md", "kit:writing"]) == {
+        "kit:writing": "skill://kit/writing/SKILL.md"
+    }

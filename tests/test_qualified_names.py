@@ -32,6 +32,11 @@ NAMES = (
     "E https://kit:writing\n"
     "F /kit:db:migrate\n"
     "G /kit:cite\n"  # a skill and a command share the name: the skill wins
+    "I kit:writing/references/notes.md.\n"  # a deep name: one of the skill's files
+    "J kit:writing/references/gone.md\n"  # no such file
+    "K kit:writing/references\n"  # a folder
+    "L kit:writing/_index.md\n"  # an index, a view (SKL-63)
+    "M kit-extra:ops/references/run.md\n"  # a deep name into another plugin
 )
 RESOLVED = (
     "A skill://kit/writing/SKILL.md\n"
@@ -41,6 +46,11 @@ RESOLVED = (
     "E https://kit:writing\n"
     "F /kit:db:migrate\n"
     "G skill://kit/cite/SKILL.md\n"
+    "I skill://kit/writing/references/notes.md.\n"
+    "J kit:writing/references/gone.md\n"
+    "K kit:writing/references\n"
+    "L kit:writing/_index.md\n"
+    "M skill://kit/kit-extra/ops/references/run.md\n"
 )
 HEAD = "---\nname: cite\ndescription: See kit:writing.\n---\n\n"
 SKILL_ON_DISK = HEAD + NAMES  # what _build writes to kit's skills/cite/SKILL.md
@@ -71,6 +81,8 @@ def _build(base):
         "skills/writing/SKILL.md",
         "---\nname: writing\ndescription: Write things.\n---\n\nWrite.\n",
     )
+    _write(kit, "skills/writing/references/notes.md", "Notes.\n")
+    _write(kit, "skills/writing/_index.md", "x\n")
     _write(kit, "skills/cite/SKILL.md", SKILL_ON_DISK)
     _write(kit, ".claude-plugin/plugin.json", json.dumps({"name": "kit"}))
     _write(kit, "agents/helper.md", AGENT)
@@ -86,6 +98,7 @@ def _build(base):
         "skills/ops/SKILL.md",
         "---\nname: ops\ndescription: Run things.\n---\n\nBody.\n",
     )
+    _write(extra, "skills/ops/references/run.md", "Run.\n")
 
     return Config.model_validate(
         {
@@ -183,6 +196,7 @@ async def test_a_skill_body_reads_qualified_names_as_addresses(url):
 async def test_an_out_of_scope_skill_is_left_as_written(url):
     body = await _read(url, "skill://kit/cite/SKILL.md", tags="core")
     assert "C kit-extra:ops\n" in body and "A skill://kit/writing/SKILL.md\n" in body
+    assert "M kit-extra:ops/references/run.md\n" in body
 
 
 async def test_a_rewritten_name_takes_the_prefix_once(url):
