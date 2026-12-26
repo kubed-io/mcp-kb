@@ -1493,8 +1493,3 @@ def test_a_change_in_rules_alone_logs_the_library_line(caplog):
             "library x is serving 1 skill, 0 prompts, 0 files, 1 agent and 2 rules",
         )
     ]
-
-
-def test_a_library_without_rules_does_not_name_them(caplog):
-    lines = _library_lines(caplog, {}, {"libraries": {"x": {**RULED, "rules": 0}}})
-    assert lines == [("INFO", "library x is serving 1 skill, 0 prompts and 0 files")]

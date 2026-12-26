@@ -144,6 +144,8 @@ async def test_the_max_never_cuts_a_rule(tmp_path):
 
 @pytest.mark.unit
 async def test_a_skills_empty_plugin_serves_no_rule_and_says_so(tmp_path, caplog):
+    """LIB-33, HTTP-57: a ``skills: []`` plugin is in no plugin set, so the rule
+    file kb's harvest found is not served, and is counted nowhere."""
     caplog.set_level(logging.WARNING)
     root = tmp_path / "src"
     (root / "rules").mkdir(parents=True)
@@ -161,6 +163,9 @@ async def test_a_skills_empty_plugin_serves_no_rule_and_says_so(tmp_path, caplog
     ending = "(skills: []), so its rules are not served either"
     lines = [r.getMessage() for r in caplog.records if r.getMessage().endswith(ending)]
     assert len(lines) == 1, [r.getMessage() for r in caplog.records]
+    health = await _health(kb)
+    assert health["plugins"]["solo"]["rules"] == 0
+    assert health["libraries"]["solo"]["rules"] == 0
 
 
 def _shared(tmp_path) -> Config:
@@ -186,43 +191,15 @@ def _shared(tmp_path) -> Config:
 @pytest.mark.unit
 async def test_a_plugin_in_two_libraries_counts_its_rules_in_each(tmp_path):
     """HTTP-57: each library counts the rules it serves, the top level counts
-    them once per library, and the plugin counts its own once."""
+    them once per library, and the plugin counts its own once; the
+    ``trigger: manual`` rule beside it, which the layer skips, is counted
+    nowhere."""
     health = await _health(KnowledgeBase(_shared(tmp_path), tmp_path / "cache"))
     assert health["rules"] == 2
     assert health["libraries"]["one"]["rules"] == 1
     assert health["libraries"]["two"]["rules"] == 1
     assert health["plugins"]["shared"]["rules"] == 1
     validate("Health", health)
-
-
-@pytest.mark.unit
-async def test_a_rule_the_layer_skips_is_counted_nowhere(tmp_path):
-    kb = KnowledgeBase(
-        market(tmp_path, [{"name": "lib", "source": "./"}], {"rules/manual.md": MANUAL}),
-        tmp_path / "cache",
-    )
-    health = await _health(kb)
-    assert health["rules"] == 0
-    assert health["libraries"]["lib"]["rules"] == 0
-    assert health["plugins"]["lib@lib"]["rules"] == 0
-
-
-@pytest.mark.unit
-async def test_a_plugin_no_library_adds_counts_no_rules(tmp_path):
-    """LIB-33: a ``skills: []`` plugin is in no plugin set, so its rule file,
-    which kb's harvest found, is counted nowhere."""
-    root = tmp_path / "src"
-    (root / "rules").mkdir(parents=True)
-    (root / "rules/r.md").write_text(RULE.format(d="R."))
-    config = Config.model_validate(
-        {
-            "plugins": [{"name": "solo", "source": f"file://{root}", "skills": []}],
-            "libraries": [{"name": "solo", "plugins": ["solo"]}],
-        }
-    )
-    health = await _health(KnowledgeBase(config, tmp_path / "c"))
-    assert health["plugins"]["solo"]["rules"] == 0
-    assert health["libraries"]["solo"]["rules"] == 0
 
 
 @pytest.mark.integration
