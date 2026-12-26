@@ -8,8 +8,10 @@
 > brief, which the epic's agent accepted: kb never reloads its config at a refresh, so a library
 > starts holding a plugin at a refresh only when a marketplace gains an entry it picks; a config
 > edit is a cold start. This plan rewords three rows the change makes loose (SRC-37, SRC-40,
-> PLG-19) and PLG-17's "are not read", which PLG-14 and PLG-15 contradict. Nothing of this plan has
-> shipped yet.
+> PLG-19) and PLG-17's "are not read", which PLG-14 and PLG-15 contradict. **Shipped** in PR #194
+> (a26ae23), merged into `issue-190`. **Overtaken:** Global Constraints says LIB-42 loses its mark
+> whole; at the plan's approval the epic's agent had its pull-in sentence kept *(proposed)* for
+> #173, and it was.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or

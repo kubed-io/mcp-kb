@@ -4,10 +4,13 @@
 > #173's, as Dr K settled them on those issues, read against `main` after #172 merged. #173's
 > rulings hold, except that a dependency now resolves in a marketplace, not in "a configured
 > marketplace library". #179, which #173 waited for, merged on 2026-12-23; in the assembly it only
-> collects each tree's renames in `_assemble`. The rows this plan makes true are written in the
-> spec as *(proposed)*, each with a `Mismatch:` line until the sub-issue that builds it lands. Dr K
-> approved the plan and settled its three questions (D10 to D12). Each sub-issue writes its own step
-> plan; this one holds the decisions and the order.
+> collects each tree's renames in `_assemble`. Dr K approved the plan and settled its three
+> questions (D10 to D12). Each sub-issue wrote its own step plan; this one holds the decisions and
+> the order. **Shipped** on `issue-190`: wave 1 in PR #193 (#189,
+> [plan](2026-12-26-marketplaces-top-level.md)), wave 2 in PR #194 (#192,
+> [plan](2026-12-26-fetch-only-held-plugins.md)) and wave 3 in PR #195 (#173,
+> `2026-12-26-library-dependencies.md`). Every row this plan proposed is true of the code, and the
+> spec carries no *(proposed)* mark. Still open outside this repository: kubed-io/talent-show#72.
 
 **Goal:** every plugin is listed in a marketplace, and a kb config only says which library serves
 what. A library that names one plugin serves it and all it needs, third-party skills included, and
@@ -167,3 +170,8 @@ None open.
   `2026-12-26-marketplaces-top-level.md`, seven tasks; it adds a row on its branch for a
   marketplace's error, logged once). Wave 1's example-config line corrected to follow D2. #192's
   spec is ready; its approval waits until #189 has merged.
+- 2026-12-26: #193 merged (wave 1). #192's spec, plan and PR #194 approved and merged (wave 2);
+  LIB-42's and LIB-4's pull-in sentences stayed marked for #173.
+- 2026-12-26: #173's spec, plan and PR #195 approved (wave 3). PLG-28 states the names-only rule
+  and PLG-26 names its note. A refused fetch of a pulled-in plugin at boot exits, as SRC-41 says
+  of any fetch built at boot. Every sub-issue here has ended.
