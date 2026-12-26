@@ -144,7 +144,9 @@ def test_the_parameters_page_documents_every_url_parameter_and_header():
         "x-mcp-via",
     ]
     for name in parameters:
-        assert f"?{name}=" in page, f"?{name}= is missing from Parameters-and-Headers.md"
+        assert f"?{name}=" in page, (
+            f"?{name}= is missing from Parameters-and-Headers.md"
+        )
     for name in headers:
         assert name in page, f"{name} is missing from Parameters-and-Headers.md"
 

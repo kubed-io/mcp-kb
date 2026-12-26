@@ -123,7 +123,9 @@ async def test_an_older_protocol_is_refused_however_capable_the_client_is(server
     that can elicit over the initialize handshake still gets the error."""
     asked = []
     handler = _answers({"app": "nextcloud"}, asked)
-    async with Client(server_of(server), elicitation_handler=handler, mode="legacy") as client:
+    async with Client(
+        server_of(server), elicitation_handler=handler, mode="legacy"
+    ) as client:
         assert client.protocol_version not in ("2026-07-28",)
         with pytest.raises(MCPError) as caught:
             await client.get_prompt("kit_debug", {})

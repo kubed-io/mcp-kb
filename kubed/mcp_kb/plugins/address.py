@@ -69,8 +69,7 @@ def parse_address(text: str) -> Address:
         raise ValueError(f"a file:// address is absolute: file:///path, not {text!r}")
     if scheme != "file" and path.startswith("/"):
         msg = (
-            f"address {text!r} is a path under {scheme}://, "
-            "so it takes no leading '/'"
+            f"address {text!r} is a path under {scheme}://, so it takes no leading '/'"
         )
         raise ValueError(msg)
 

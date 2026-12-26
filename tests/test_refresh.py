@@ -260,7 +260,12 @@ def _commit(root):
     repo.index.add_all()
     repo.index.write()
     repo.create_commit(
-        "refs/heads/main", SIGNATURE, SIGNATURE, "edit", repo.index.write_tree(), parents
+        "refs/heads/main",
+        SIGNATURE,
+        SIGNATURE,
+        "edit",
+        repo.index.write_tree(),
+        parents,
     )
 
 
@@ -375,7 +380,9 @@ def test_a_cross_repository_entry_whose_subdir_changed_is_harvested_again(
     """A git-subdir entry's ``path`` is the plugin root and is no part of the
     fetch key, so a commit that moves only it must not keep the old harvest."""
     market, config = cross_repo
-    _add_skill(tmp_path / "other" / "a" / "skills" / "alpha", "alpha", "The alpha skill.")
+    _add_skill(
+        tmp_path / "other" / "a" / "skills" / "alpha", "alpha", "The alpha skill."
+    )
     _add_skill(tmp_path / "other" / "b" / "skills" / "beta", "beta", "The beta skill.")
     _commit(tmp_path / "other")
     subdir = {"source": "git-subdir", "path": "a"}
@@ -419,7 +426,9 @@ def test_refresh_is_a_noop_when_nothing_changed(skills_dir, cache):
 def test_force_rebuilds_everything(skills_dir, cache):
     config = make_config(skills_dir)
     knowledge_base = KnowledgeBase(config, cache)
-    assert knowledge_base.refresh(force=True) == _keys(config, "deepsource", "flatsource")
+    assert knowledge_base.refresh(force=True) == _keys(
+        config, "deepsource", "flatsource"
+    )
     assert knowledge_base.generation == 1
 
 
@@ -485,10 +494,14 @@ def test_an_unreadable_file_in_one_plugin_fails_only_that_plugin(
 
     monkeypatch.setattr(snapshot, "load_skills", flaky)
 
-    assert knowledge_base.refresh(force=True) == _keys(config, "deepsource", "flatsource")
+    assert knowledge_base.refresh(force=True) == _keys(
+        config, "deepsource", "flatsource"
+    )
     assert _fetch(knowledge_base, "flatsource")["status"] == "ok"
     assert knowledge_base.status["plugins"]["flatsource"]["status"] == "failed"
-    assert "Permission denied" in knowledge_base.status["plugins"]["flatsource"]["error"]
+    assert (
+        "Permission denied" in knowledge_base.status["plugins"]["flatsource"]["error"]
+    )
     assert knowledge_base.status["plugins"]["deepsource"]["status"] == "ok"
     assert sorted(s.name for s in knowledge_base.index.visible()) == ["delta", "gamma"]
 
@@ -571,7 +584,9 @@ async def test_health_reports_a_stale_fetch_with_its_error(
     knowledge_base.refresh(force=True, only=flatsource)
 
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
-    async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://knowledge_base"
+    ) as http:
         body = (await http.get("/health")).json()["components"]["catalogue"]
 
     assert body["status"] == "ok"
@@ -601,6 +616,8 @@ def test_a_restart_keeps_serving_what_a_stale_record_still_names(
         "delta",
         "gamma",
     ]
+
+
 def test_persistence_failure_does_not_leave_records_ahead_of_the_snapshot(
     skills_dir, cache, monkeypatch
 ):
@@ -647,7 +664,9 @@ def test_listings_are_memoised_per_scope(skills_dir, cache):
     catalogue = KnowledgeBase(make_config(skills_dir), cache).snapshot.catalogue
 
     assert catalogue.entries(Scope()) is catalogue.entries(Scope())
-    assert catalogue.entries(Scope("deepsource")) is catalogue.entries(Scope("deepsource"))
+    assert catalogue.entries(Scope("deepsource")) is catalogue.entries(
+        Scope("deepsource")
+    )
     assert catalogue.entries(Scope("deepsource")) is not catalogue.entries(Scope())
 
 
@@ -693,7 +712,9 @@ async def test_a_rebuild_is_visible_to_a_connected_client(skills_dir, cache):
         _add_prompt(skills_dir / "flatsource" / "prompts" / "extra.md")
         knowledge_base.refresh()
 
-        assert "skill://deepsource/plugin-c/epsilon/SKILL.md" in [str(r.uri) for r in await client.list_resources()]
+        assert "skill://deepsource/plugin-c/epsilon/SKILL.md" in [
+            str(r.uri) for r in await client.list_resources()
+        ]
         assert "flatsource_extra" in [p.name for p in await client.list_prompts()]
 
 
@@ -760,13 +781,17 @@ class _Slept(Exception):
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize(("interval", "seconds"), [(1, 1), (3600, refresh.TICK_SECONDS)])
+@pytest.mark.parametrize(
+    ("interval", "seconds"), [(1, 1), (3600, refresh.TICK_SECONDS)]
+)
 async def test_the_loop_sleeps_the_shorter_of_a_tick_and_the_shortest_refresh(
     skills_dir, cache, monkeypatch, interval, seconds
 ):
     """Through `loop` itself, not the helper: a `refresh: 1s` source sleeps 1s,
     and an hourly one still wakes every tick to ask what is due."""
-    knowledge_base = KnowledgeBase(make_config(skills_dir, refresh=f"{interval}s"), cache)
+    knowledge_base = KnowledgeBase(
+        make_config(skills_dir, refresh=f"{interval}s"), cache
+    )
     slept = []
 
     async def sleep(delay):
@@ -869,7 +894,9 @@ async def test_can_remember_is_true_only_with_a_session_header(skills_dir, cache
         return JSONResponse({"can_remember": _can_remember()})
 
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
-    async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://knowledge_base"
+    ) as http:
         without_header = await http.get("/can-remember")
         with_header = await http.get(
             "/can-remember", headers={"mcp-session-id": "abc123"}
@@ -894,7 +921,9 @@ async def test_reindex_answers_with_an_error_payload_instead_of_a_500(
 
     monkeypatch.setattr(knowledge_base, "refresh_async", boom)
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
-    async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://knowledge_base"
+    ) as http:
         response = await http.post("/reindex")
 
     assert response.status_code == 500
@@ -954,7 +983,9 @@ async def test_reindex_failure_body_never_carries_the_exception_text(
 async def test_reindex_endpoint_rebuilds_and_reports(skills_dir, cache):
     knowledge_base = KnowledgeBase(make_config(skills_dir), cache)
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
-    async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://knowledge_base"
+    ) as http:
         response = await http.post("/reindex")
 
     assert response.status_code == 200
@@ -1070,7 +1101,10 @@ def test_a_fetch_going_stale_and_recovering_is_logged_once_each_way(
     knowledge_base = KnowledgeBase(config, cache)
     flatsource = key_of(config, "flatsource")
     boot = _snapshot_lines(caplog)
-    assert ("INFO", "library flatsource is serving 2 skills, 0 prompts and 0 files") in boot
+    assert (
+        "INFO",
+        "library flatsource is serving 2 skills, 0 prompts and 0 files",
+    ) in boot
     assert ("INFO", f"fetch {flatsource} is ok") in boot
     assert all(level == "INFO" for level, _ in boot)
 

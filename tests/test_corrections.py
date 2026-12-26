@@ -30,7 +30,9 @@ SIGNATURE = pygit2.Signature("Test", "test@example.com", 1700000000, 0)
 
 TITLE = b"---\nname: Cloud Stolen Credential First Use\ndescription: Triage stolen keys.\n---\n\r\n# Triage\r\n"
 VALID = b"---\nname: ok\ndescription: Already valid.\n---\n\nKept exactly.\n"
-NESTED = b"---\nname: Template Example\ndescription: A template.\ncreated: 2026-01-01\n---\n"
+NESTED = (
+    b"---\nname: Template Example\ndescription: A template.\ncreated: 2026-01-01\n---\n"
+)
 DEEP = b"---\nname: MFA Deepdive\ndescription: Deep.\n---\n\nSee references/notes.md\n"
 TREE = {
     "skills/cloud-stolen-credential-first-use/SKILL.md": TITLE,
@@ -138,7 +140,9 @@ async def test_a_git_skill_is_served_corrected_and_a_valid_one_byte_for_byte(
     assert (tree / "skills/ok/examples/t/SKILL.md").read_bytes() == NESTED
     for folder in ("nan", "keyed", "both", "bad-date"):
         assert read_served(kb, f"skill://triage/{folder}/SKILL.md") is None, folder
-    assert read_served(kb, "skill://triage/solo/SKILL.md").startswith("---\nname: solo\n")
+    assert read_served(kb, "skill://triage/solo/SKILL.md").startswith(
+        "---\nname: solo\n"
+    )
     assert read_served(kb, "skill://solo/solo/SKILL.md").startswith("---\nname: solo\n")
 
     skipped = _skipped(await _health(kb), "triage")
@@ -153,10 +157,12 @@ async def test_a_folder_that_breaks_the_rule_is_served_under_the_name_it_derives
 ):
     kb = _kb(repo, tmp_path)
 
-    assert read_served(kb, "skill://triage/mfa-deepdive/SKILL.md") == DEEP.decode().replace(
-        "name: MFA Deepdive", "name: mfa-deepdive"
+    assert read_served(
+        kb, "skill://triage/mfa-deepdive/SKILL.md"
+    ) == DEEP.decode().replace("name: MFA Deepdive", "name: mfa-deepdive")
+    assert (
+        read_served(kb, "skill://triage/mfa-deepdive/references/notes.md") == "notes\n"
     )
-    assert read_served(kb, "skill://triage/mfa-deepdive/references/notes.md") == "notes\n"
     tree = kb.served_tree(_key(kb))
     assert not (tree / "skills/MFA Deepdive").exists()
     assert (tree / "skills/O K/SKILL.md").is_file()
@@ -165,7 +171,10 @@ async def test_a_folder_that_breaks_the_rule_is_served_under_the_name_it_derives
     skipped = _skipped(await _health(kb), "triage")
     assert "breaks the Agent Skills naming rule" in skipped["skills/日本語"]
     assert "skills/O K" in skipped
-    assert skipped["extra/mfa-deepdive"] == "mfa-deepdive is already served by skills/mfa-deepdive"
+    assert (
+        skipped["extra/mfa-deepdive"]
+        == "mfa-deepdive is already served by skills/mfa-deepdive"
+    )
 
 
 async def test_an_upstream_path_finds_the_folder_it_names_renamed(
@@ -182,9 +191,9 @@ async def test_an_upstream_path_finds_the_folder_it_names_renamed(
         "---\nname: mfa-deepdive\n"
     )
     assert read_served(kb, "skill://deep/mfa-deepdive/references/notes.md") == "notes\n"
-    assert read_served(kb, "skill://listed/c2-beacon-investigation/SKILL.md").startswith(
-        "---\nname: c2-beacon-investigation\n"
-    )
+    assert read_served(
+        kb, "skill://listed/c2-beacon-investigation/SKILL.md"
+    ).startswith("---\nname: c2-beacon-investigation\n")
     assert read_served(
         kb, "skill://picked/lateral-movement-investigation/SKILL.md"
     ).startswith("---\nname: lateral-movement-investigation\n")
@@ -197,7 +206,9 @@ async def test_an_upstream_path_finds_the_folder_it_names_renamed(
 
     kb.refresh(force=True)
     assert read_served(kb, "skill://listed/c2-beacon-investigation/SKILL.md")
-    noted = [r.getMessage() for r in caplog.records if "is not a folder in" in r.getMessage()]
+    noted = [
+        r.getMessage() for r in caplog.records if "is not a folder in" in r.getMessage()
+    ]
     assert noted == []
 
 
@@ -239,7 +250,10 @@ def test_a_refresh_replaces_the_renamed_folders_only_when_it_publishes(
     def refuse(snapshot):
         raise RuntimeError("the plugin layer fell over")
 
-    _commit(repo, {"skills/MFA Deepdive/SKILL.md": DEEP.replace(b"MFA Deep", b"MFA Deeper ")})
+    _commit(
+        repo,
+        {"skills/MFA Deepdive/SKILL.md": DEEP.replace(b"MFA Deep", b"MFA Deeper ")},
+    )
     monkeypatch.setattr(kb, "_publish", refuse)
     with pytest.raises(RuntimeError, match="fell over"):
         kb.refresh()
@@ -248,7 +262,8 @@ def test_a_refresh_replaces_the_renamed_folders_only_when_it_publishes(
     monkeypatch.setattr(kb, "_publish", publish)
     kb.refresh()
     assert kb.served_moves(key) == {
-        **before, "skills/MFA Deepdive": "skills/mfa-deeper-dive"
+        **before,
+        "skills/MFA Deepdive": "skills/mfa-deeper-dive",
     }
 
 
@@ -347,9 +362,14 @@ async def test_health_lists_each_correction_of_a_served_skill(repo, tmp_path):
             "name": {"from": "MFA Deepdive", "to": "mfa-deepdive"},
         },
         {"path": "skills/solo", "name": {"from": "solo-skill", "to": "solo"}},
-        {"path": "skills/title-root", "name": {"from": "Title Root", "to": "title-root"}},
+        {
+            "path": "skills/title-root",
+            "name": {"from": "Title Root", "to": "title-root"},
+        },
     ]
-    assert "skills/both" in _skipped(health, "triage"), "corrected, then refused for .nan"
+    assert "skills/both" in _skipped(health, "triage"), (
+        "corrected, then refused for .nan"
+    )
     assert health["plugins"]["titled"]["corrected"] == [
         {"path": ".", "name": {"from": "Title Root", "to": "title-root"}}
     ]
@@ -379,7 +399,9 @@ async def test_a_correction_is_logged_once(repo, tmp_path, caplog):
         "name 'Cloud Stolen Credential First Use' to 'cloud-stolen-credential-first-use'"
     )
     assert caplog.text.count(line) == 1
-    assert "corrects 'skills/dated': verified '2026-07-26' to '2026-07-26'" in caplog.text
+    assert (
+        "corrects 'skills/dated': verified '2026-07-26' to '2026-07-26'" in caplog.text
+    )
     assert "corrects 'skills/both'" not in caplog.text
     renamed = (
         "plugin triage corrects 'skills/mfa-deepdive': folder 'MFA Deepdive' to "
@@ -407,7 +429,10 @@ async def test_two_renamed_folders_with_one_name_serve_the_first(
     and kb and the plugin layer both give the name to the first claimed (SKL-68)."""
     root = tmp_path_factory.mktemp("siblings")
     second = b"---\nname: MFA-DEEPDIVE\ndescription: Another.\n---\n"
-    _commit(root, {"skills/MFA Deepdive/SKILL.md": DEEP, "extra/MFA-DEEPDIVE/SKILL.md": second})
+    _commit(
+        root,
+        {"skills/MFA Deepdive/SKILL.md": DEEP, "extra/MFA-DEEPDIVE/SKILL.md": second},
+    )
     with caplog.at_level(logging.WARNING):
         kb = _kb(root, tmp_path)
         health = await _health(kb)
@@ -422,7 +447,9 @@ async def test_two_renamed_folders_with_one_name_serve_the_first(
         "mfa-deepdive"
     ]
     assert "See references" in read_served(kb, "skill://triage/mfa-deepdive/SKILL.md")
-    said = [r.getMessage() for r in caplog.records if "extra/mfa-deepdive" in r.getMessage()]
+    said = [
+        r.getMessage() for r in caplog.records if "extra/mfa-deepdive" in r.getMessage()
+    ]
     assert said == [f"plugin triage skips 'extra/mfa-deepdive': {reason}"]
 
 
@@ -474,4 +501,6 @@ async def test_a_file_folders_record_is_the_operators_and_never_read(tmp_path):
     assert "corrected" not in health["plugins"]["mine"]
     assert read_served(kb, "skill://mine/ok/SKILL.md") == VALID.decode()
     assert health["plugins"]["up"]["status"] == "failed"
-    assert health["plugins"]["up"]["error"].startswith("skills/Up is not a directory in")
+    assert health["plugins"]["up"]["error"].startswith(
+        "skills/Up is not a directory in"
+    )

@@ -34,9 +34,7 @@ def parse(meta: dict, body: str) -> Parsed:
         required = bool(raw.get("required", False))
         if required and "default" in raw:
             raise ValueError(f"required argument '{name}' cannot have a default")
-        arguments.append(
-            Argument(name=name, description=about, required=required)
-        )
+        arguments.append(Argument(name=name, description=about, required=required))
         if "default" in raw:
             defaults[name] = text(raw["default"], f"argument {name}'s default") or ""
 

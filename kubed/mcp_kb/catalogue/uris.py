@@ -780,9 +780,7 @@ class Catalogue:
             return None
         skills = [s for s in self._in_library(library, scope) if _in(s, folder)]
         prefix = f"{folder}/" if folder else ""
-        files = [
-            f for f in self._library_files(library, scope) if f.startswith(prefix)
-        ]
+        files = [f for f in self._library_files(library, scope) if f.startswith(prefix)]
         if not skills and not files:
             return None
 
@@ -809,9 +807,7 @@ class Catalogue:
                 found.setdefault(rel, entry(rel, text, mime_for(rel)))
         return sorted(found.values(), key=lambda e: e.uri)
 
-    def _index_body(
-        self, library: str, folder: str | None, scope: Scope
-    ) -> str | None:
+    def _index_body(self, library: str, folder: str | None, scope: Scope) -> str | None:
         """One index: what sits directly in a library, or in one folder of it.
 
         A folder below this one is one line, its own ``_index.md`` with a count
@@ -835,9 +831,7 @@ class Catalogue:
             f"{index_uri(library, child)}: {_count(count)}"
             for child, count in sorted(below.items())
         ]
-        direct = sorted(
-            (s for s in under if s.folder == here), key=lambda s: s.address
-        )
+        direct = sorted((s for s in under if s.folder == here), key=lambda s: s.address)
         lines += [f"{uri_for(skill)}: {skill.description}" for skill in direct]
         files = [] if here else self._library_files(library, scope)
         if files:

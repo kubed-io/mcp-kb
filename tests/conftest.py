@@ -40,7 +40,12 @@ def commit_all(root: Path, message: str = "seed") -> str:
     repo.index.add_all()
     repo.index.write()
     oid = repo.create_commit(
-        "refs/heads/main", SIGNATURE, SIGNATURE, message, repo.index.write_tree(), parents
+        "refs/heads/main",
+        SIGNATURE,
+        SIGNATURE,
+        message,
+        repo.index.write_tree(),
+        parents,
     )
     return str(oid)
 
@@ -435,7 +440,11 @@ def make_config(
             if libraries is not None and name not in libraries:
                 continue
             path = base / name
-            source = f"file://{path}" if refresh is None else f"local://{path.relative_to('/')}"
+            source = (
+                f"file://{path}"
+                if refresh is None
+                else f"local://{path.relative_to('/')}"
+            )
             if is_prompts:
                 declared = [
                     {
@@ -458,9 +467,11 @@ def make_config(
                 ]
             plugins += declared
             members.setdefault(name, []).extend(p["name"] for p in declared)
-    sources = [] if refresh is None else [
-        {"name": "local", "url": "file:///", "refresh": refresh}
-    ]
+    sources = (
+        []
+        if refresh is None
+        else [{"name": "local", "url": "file:///", "refresh": refresh}]
+    )
     return Config.model_validate(
         {
             "sources": sources,

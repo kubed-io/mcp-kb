@@ -176,9 +176,7 @@ def fetch_for(config: Config, address: Address) -> Fetch:
 def source_fetch(source: SourceConfig | None, address: Address) -> Fetch:
     """The fetch an address resolves to through ``source``, None for ``file://``."""
     if source is None:
-        return Fetch(
-            key=address.key, backend="file", url=address.path, ref=address.ref
-        )
+        return Fetch(key=address.key, backend="file", url=address.path, ref=address.ref)
 
     backend = source.backend
     if backend == "git":

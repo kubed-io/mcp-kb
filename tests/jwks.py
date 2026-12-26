@@ -62,7 +62,11 @@ class Issuer:
 
     def oidc(self) -> dict[str, Any]:
         """The ``oidc`` section's mapping for this issuer."""
-        return {"issuer": self.issuer, "audience": self.audience, "jwks_uri": self.jwks_uri}
+        return {
+            "issuer": self.issuer,
+            "audience": self.audience,
+            "jwks_uri": self.jwks_uri,
+        }
 
     def close(self) -> None:
         """Stop serving the key set; a second call does nothing."""

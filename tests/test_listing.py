@@ -351,7 +351,5 @@ async def test_the_config_order_of_libraries_decides_what_a_cap_keeps(
     skills_dir, tmp_path, how
 ):
     """SKL-64: flatsource declared first is the library whose skills are kept."""
-    app = operator_app(
-        skills_dir, tmp_path, how, 1, reverse=True, via="extension"
-    )
+    app = operator_app(skills_dir, tmp_path, how, 1, reverse=True, via="extension")
     assert await listed_by(app) == {ALPHA}

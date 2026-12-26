@@ -75,9 +75,7 @@ def test_the_served_rules_are_recorded_and_held_to_a_scope(tmp_path):
     kb = _kb(tmp_path)
     server_of(kb)
     assert [r.uri for r in kb.snapshot.visible_rules()] == [STYLE, HOUSE]
-    assert [r.uri for r in kb.snapshot.visible_rules(Scope.parse(tags="t"))] == [
-        STYLE
-    ]
+    assert [r.uri for r in kb.snapshot.visible_rules(Scope.parse(tags="t"))] == [STYLE]
 
 
 @pytest.mark.integration

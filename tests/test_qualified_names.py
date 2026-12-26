@@ -232,7 +232,10 @@ async def test_an_agent_reads_names_as_addresses_and_preloads_its_skills(url):
         "writing": "skill://kit/writing/SKILL.md",
     }
     assert meta["frontmatter"]["skills"] == [
-        "kit:writing", "writing", "kit-extra:ops", "nope"
+        "kit:writing",
+        "writing",
+        "kit-extra:ops",
+        "nope",
     ]
 
 

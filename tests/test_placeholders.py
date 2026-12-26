@@ -59,7 +59,9 @@ async def _rendered(tmp_path, dialect: str, body: str) -> str:
     config = Config.model_validate(
         {
             # The library's main plugin, so ``w`` is at ``skill://lib/w``.
-            "plugins": [{"name": "lib", "source": f"file://{root}", "dialect": dialect}],
+            "plugins": [
+                {"name": "lib", "source": f"file://{root}", "dialect": dialect}
+            ],
             "libraries": [{"name": "lib", "plugins": ["lib"]}],
         }
     )
@@ -137,9 +139,7 @@ def test_a_path_inside_a_skill_renders_its_address(cited, rendered):
         ("${CLAUDE_PLUGIN_ROOT}/skills/writing./x", "skill://kit/writing./x"),
     ],
 )
-def test_a_name_character_after_a_skills_directory_continues_its_name(
-    cited, rendered
-):
+def test_a_name_character_after_a_skills_directory_continues_its_name(cited, rendered):
     assert (
         placeholders.substitute(cited, plugin_root="skill://kit", skills=SKILLS)
         == rendered
@@ -176,9 +176,7 @@ def test_a_plugin_root_that_is_a_skill_renders_below_its_address():
         render("${CLAUDE_PLUGIN_ROOT}/scripts/run.py")
         == "skill://lib/solo/scripts/run.py"
     )
-    assert (
-        render("${CLAUDE_PLUGIN_ROOT}/skills/inner/a.md") == "skill://lib/inner/a.md"
-    )
+    assert render("${CLAUDE_PLUGIN_ROOT}/skills/inner/a.md") == "skill://lib/inner/a.md"
     assert render("${CLAUDE_PLUGIN_ROOT}") == "skill://lib"
 
 
@@ -202,9 +200,12 @@ def test_every_citation_and_the_skill_dir_are_rendered():
         "${CLAUDE_PLUGIN_ROOT}/skills/writing/b.md "
         "${CLAUDE_SKILL_DIR}/c.md"
     )
-    assert placeholders.substitute(
-        text, plugin_root="skill://kit", skill_dir="skill://kit/cite", skills=SKILLS
-    ) == "skill://kit/writing/a.md skill://kit/writing/b.md skill://kit/cite/c.md"
+    assert (
+        placeholders.substitute(
+            text, plugin_root="skill://kit", skill_dir="skill://kit/cite", skills=SKILLS
+        )
+        == "skill://kit/writing/a.md skill://kit/writing/b.md skill://kit/cite/c.md"
+    )
 
 
 def test_without_skills_the_plugin_root_renders_as_before():

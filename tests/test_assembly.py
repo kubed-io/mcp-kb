@@ -419,8 +419,11 @@ def manifested(tmp_path):
         root,
         "sp/.claude-plugin/plugin.json",
         json.dumps(
-            {"keywords": ["tdd", "testing"], "description": "From the manifest.",
-             "version": "9.9"}
+            {
+                "keywords": ["tdd", "testing"],
+                "description": "From the manifest.",
+                "version": "9.9",
+            }
         ),
     )
     _write(root, "sp/commands/plan.md", "---\ndescription: Plan.\n---\nPlan.\n")
@@ -429,7 +432,9 @@ def manifested(tmp_path):
         "sp/agents/helper.md",
         "---\nname: helper\ndescription: Helps.\n---\nHelp.\n",
     )
-    _catalog(root, {"name": "sp", "source": "./sp", "version": "1.0", "tags": ["entry"]})
+    _catalog(
+        root, {"name": "sp", "source": "./sp", "version": "1.0", "tags": ["entry"]}
+    )
     commit_all(root)
     return root
 
@@ -467,7 +472,9 @@ async def test_a_manifests_keywords_tag_nothing(manifested, tmp_path):
 
     port = _free_port()
     server = uvicorn.Server(
-        uvicorn.Config(server_of(kb).http_app(), host="127.0.0.1", port=port, log_level="error")
+        uvicorn.Config(
+            server_of(kb).http_app(), host="127.0.0.1", port=port, log_level="error"
+        )
     )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
@@ -1151,14 +1158,17 @@ def test_fetched_descriptions_are_scrubbed(tmp_path):
     plugins = [fake_plugin("p", tmp_path, description=f"see {secret}")]
     lib = {"name": "lib", "marketplace": "m", "plugins": ["p"]}
     assert "hunter2" not in _assembled(tmp_path, lib, plugins).description
-    assert "hunter2" not in _assembled(
-        tmp_path,
-        lib,
-        plugins,
-        marketplaces={
-            "m": MarketplaceState("m", "lab://market", description=f"see {secret}")
-        },
-    ).description
+    assert (
+        "hunter2"
+        not in _assembled(
+            tmp_path,
+            lib,
+            plugins,
+            marketplaces={
+                "m": MarketplaceState("m", "lab://market", description=f"see {secret}")
+            },
+        ).description
+    )
 
 
 def test_notes_and_list_skills_carry_through(tmp_path):
@@ -1176,8 +1186,13 @@ def test_a_snapshot_strips_library_text_before_the_index_uses_it(tmp_path):
     plugin = fake_plugin("p", tmp_path)
     skills = tuple(
         Skill(
-            name=n, library="", folder="", description=f"{n}.", path=tmp_path / n,
-            plugin="p", root=tmp_path,
+            name=n,
+            library="",
+            folder="",
+            description=f"{n}.",
+            path=tmp_path / n,
+            plugin="p",
+            root=tmp_path,
         )
         for n in ("a", "b")
     )
@@ -1229,7 +1244,6 @@ def test_a_blank_description_falls_through_to_the_next_tier(
     picks = pick_libraries(config, [plugin], marketplaces=states)
     [lib] = assemble_libraries(picks, [plugin], marketplaces=states)
     assert lib.description == "P words."
-
 
 
 async def test_selector_ignores_library_categories(market, tmp_path):
@@ -1288,7 +1302,10 @@ async def test_a_private_and_a_public_marketplace_serve_side_by_side(tmp_path):
 
     assert health["plugins"]["a@public"]["fetch"].startswith("pub://")
     assert health["plugins"]["b@private"]["fetch"].startswith("priv://")
-    assert await _skills(kb) == ["skill://both/a/a/SKILL.md", "skill://both/b/b/SKILL.md"]
+    assert await _skills(kb) == [
+        "skill://both/a/a/SKILL.md",
+        "skill://both/b/b/SKILL.md",
+    ]
 
 
 async def test_the_selector_reads_marketplaces_in_their_declared_order(tmp_path):
@@ -1440,7 +1457,9 @@ def test_a_marketplace_shows_its_catalogue_name_only_when_it_differs(tmp_path):
 
 
 def test_a_marketplace_error_is_logged_once(caplog):
-    after = {"marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "gone"}}}
+    after = {
+        "marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "gone"}}
+    }
 
     with caplog.at_level(logging.INFO, logger="kubed.mcp_kb.catalogue.snapshot"):
         log_changes({}, after)
@@ -1450,7 +1469,9 @@ def test_a_marketplace_error_is_logged_once(caplog):
         ("WARNING", "marketplace m: gone")
     ]
 
-    changed = {"marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "moved"}}}
+    changed = {
+        "marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "moved"}}
+    }
     with caplog.at_level(logging.INFO, logger="kubed.mcp_kb.catalogue.snapshot"):
         log_changes(after, changed)
 

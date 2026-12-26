@@ -303,9 +303,7 @@ def _base(source: SourceConfig) -> str:
     return source.url.removeprefix("git+").rstrip("/")
 
 
-def _fetch(
-    config: Config, source: SourceConfig, path: str, ref: object
-) -> Fetch:
+def _fetch(config: Config, source: SourceConfig, path: str, ref: object) -> Fetch:
     """The fetch for a repository under a declared source, through the grammar.
 
     Spelled as an address and parsed rather than built, so a path out of a

@@ -62,8 +62,7 @@ async def test_a_clash_is_renamed_and_its_rename_clash_unserved(kb_url):
         {
             "plugin": "second@live-other",
             "path": "agents/reviewer.md",
-            "reason": "clash_reviewer@second is already served by plugin "
-            "'second@live'",
+            "reason": "clash_reviewer@second is already served by plugin 'second@live'",
         }
     ]
     assert clash["agents"] == 2

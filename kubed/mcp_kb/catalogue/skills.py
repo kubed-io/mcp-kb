@@ -36,6 +36,7 @@ from .conform import NAME, NAME_MAX, naming_problem  # noqa: F401
 if TYPE_CHECKING:
     from ..plugins import Plugin
 
+
 @dataclass(frozen=True)
 class Skill:
     """One skill on disk, as one library serves it.

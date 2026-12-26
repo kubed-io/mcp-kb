@@ -14,6 +14,7 @@ python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[test]"
 ruff check .
+ruff format --check .
 pytest
 ```
 
@@ -25,6 +26,10 @@ the wiki tests skip without it.
 
 [Ruff][] checks the whole checkout, tests included. Its rules and the one documented exception are
 under `[tool.ruff.lint]` in [`pyproject.toml`](pyproject.toml), and the line limit is 88 columns.
+Ruff also formats the Python, but not the Markdown or the wiki (`[tool.ruff.format]`): `ruff format .`
+fixes whatever `ruff format --check .` flags. The commit that first formatted everything is listed in
+[`.git-blame-ignore-revs`](.git-blame-ignore-revs), and GitHub's blame skips it. To make a local
+`git blame` skip it too, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
 
 ## Python versions
 
@@ -164,7 +169,7 @@ draft runs none of them.
 | Check | What it is |
 |---|---|
 | `PR Tasks` | assigns you, and fails if `CHANGELOG.md` has no new `[Unreleased]` entry. The `no changelog` label skips it |
-| `Test / Test results` | `ruff check .` and the full pytest suite on every leg (3.11 and 3.15 on a pull request), gathered into one check |
+| `Test / Test results` | `ruff check .`, `ruff format --check .` and the full pytest suite on every leg (3.11 and 3.15 on a pull request), gathered into one check |
 | `Package / Package` | builds the sdist and wheel, runs `twine check --strict`, then installs the wheel clean and imports it |
 | `Checks` | never fails: collects what failed into a `checks-report` artifact |
 | `Lint / Dependency Audit`, `Lint / Dockerfile Lint`, `Lint / OpenAPI Spec` | [`lint.yml`](.github/workflows/lint.yml): [pip-audit][], [hadolint][] and a [Redocly][] lint of the generated spec |

@@ -48,9 +48,7 @@ def create_app(
     """
     config = knowledge_base.config
     if loaded is None:
-        loaded = load_config(
-            sections=SECTIONS, components=components(), config=config
-        )
+        loaded = load_config(sections=SECTIONS, components=components(), config=config)
     elif loaded.config is not config:
         raise ValueError(
             "loaded= is a load of another config: load the knowledge base's own"

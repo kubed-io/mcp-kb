@@ -152,8 +152,7 @@ async def test_a_second_plugin_serving_a_claimed_file_uri_fails(tmp_path):
     health = await _health(kb)
 
     assert _conflict(health) == {
-        "second": "conflict: skill://lib/shared/a.md is already served by"
-        " plugin 'lib'"
+        "second": "conflict: skill://lib/shared/a.md is already served by plugin 'lib'"
     }
     assert await _serves(kb, "skill://lib/shared/a.md") == "first a\n"
     assert kb.index.visible() == []
@@ -197,8 +196,7 @@ async def test_a_later_file_inside_an_earlier_plugins_skill_fails_its_plugin(tmp
     health = await _health(kb)
 
     assert _conflict(health) == {
-        "second": "conflict: skill://lib/x/notes.md is already served by"
-        " plugin 'lib'"
+        "second": "conflict: skill://lib/x/notes.md is already served by plugin 'lib'"
     }
     async with Client(server_of(kb)) as client:
         with pytest.raises(Exception, match="not found"):

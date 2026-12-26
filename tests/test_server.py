@@ -153,7 +153,9 @@ async def test_empty_config_still_serves(tmp_path):
 async def test_a_failed_fetch_does_not_take_the_others_down(skills_dir):
     """One bad fetch must not stop the rest of the catalogue from loading, and
     every plugin reading it carries the fetch's error."""
-    raw = make_config(skills_dir).model_dump(mode="json", by_alias=True, exclude_none=True)
+    raw = make_config(skills_dir).model_dump(
+        mode="json", by_alias=True, exclude_none=True
+    )
     raw["plugins"].append({"name": "gone", "source": "file:///no/such/dir"})
     raw["libraries"].append({"name": "gone", "plugins": ["gone"]})
     config = Config.model_validate(raw)

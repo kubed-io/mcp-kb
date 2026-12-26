@@ -157,7 +157,9 @@ def test_a_corrupt_corrections_record_makes_the_export_incomplete(tmp_path):
 def test_the_live_writer_keeps_a_renamed_folder_and_refuses_a_corrupt_record(tmp_path):
     root = _exports(tmp_path).ensure(V, _named("a-b"))
     moved = {"from": "s/A B", "to": "s/a-b"}
-    write_record(root, {"s/a-b": {"folder": moved, "name": {"from": "A B", "to": "a-b"}}})
+    write_record(
+        root, {"s/a-b": {"folder": moved, "name": {"from": "A B", "to": "a-b"}}}
+    )
 
     record_correction(root, "s/a-b", None)
     assert read_record(root) == {"s/a-b": {"folder": moved}}
@@ -186,19 +188,24 @@ def test_a_served_path_is_translated_on_whole_segments():
     assert served_path(moves, "skills/MFA Deepdive/references/a.md") == (
         "skills/mfa-deepdive/references/a.md"
     )
-    assert served_path(moves, "skills/MFA Deepdive2/a.md") == "skills/MFA Deepdive2/a.md"
+    assert (
+        served_path(moves, "skills/MFA Deepdive2/a.md") == "skills/MFA Deepdive2/a.md"
+    )
     assert served_path(moves, "skills") == "skills"
     assert served_path({}, "x/y") == "x/y"
 
 
 def test_a_folder_map_keeps_only_a_rename_within_one_directory(tmp_path):
     root = _exports(tmp_path).ensure(V, _named("a-b"))
-    write_record(root, {
-        "s/a-b": {"folder": {"from": "s/A B", "to": "s/a-b"}},
-        "x": {"folder": {"from": "../x", "to": "x"}},
-        "y/z": {"folder": {"from": "w/Z", "to": "y/z"}},
-        "q": {"folder": "q"},
-    })
+    write_record(
+        root,
+        {
+            "s/a-b": {"folder": {"from": "s/A B", "to": "s/a-b"}},
+            "x": {"folder": {"from": "../x", "to": "x"}},
+            "y/z": {"folder": {"from": "w/Z", "to": "y/z"}},
+            "q": {"folder": "q"},
+        },
+    )
     assert folder_map(root) == {"s/A B": "s/a-b"}
 
 
@@ -253,7 +260,7 @@ def test_a_reader_holding_an_export_is_never_interrupted_by_a_rebuild(tmp_path):
 def test_a_delete_leaves_the_version_named_space_before_it_removes_anything(
     tmp_path, monkeypatch
 ):
-    """"A delete is a rename first": interrupt the rmtree and what is left must
+    """ "A delete is a rename first": interrupt the rmtree and what is left must
     be a ``.discard-`` nothing will read, never a truncated tree at a version's
     own name that a later export would trust."""
     root = _exports(tmp_path).ensure(V, _build("first"))
