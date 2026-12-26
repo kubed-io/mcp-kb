@@ -196,17 +196,13 @@ def test_each_status_documents_every_field_report_can_produce():
 
 
 def test_health_documents_every_top_level_field():
-    props = set(build_spec()["components"]["schemas"]["Health"]["properties"])
-    assert props == {
+    health = build_spec()["components"]["schemas"]["Health"]
+    fields = {
         "status", "generation", "built", "skills", "prompts", "agents",
         "marketplaces", "libraries", "plugins", "fetches",
     }
-
-
-def test_the_health_document_names_marketplace_status():
-    schemas = build_spec()["components"]["schemas"]
-    assert "MarketplaceStatus" in schemas
-    assert "marketplaces" in schemas["Health"]["required"]
+    assert set(health["properties"]) == fields
+    assert set(health["required"]) == fields
 
 
 def test_reindex_extends_health_with_rebuilt():

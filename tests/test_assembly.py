@@ -118,7 +118,10 @@ async def test_a_marketplace_library_lists_its_entries_as_plugins(market, tmp_pa
     library = health["libraries"]["obs"]
     assert library["plugins"] == ["lgtm@obs", "k6@obs"]
     assert library["skills"] == 2 and library["prompts"] == 1
-    assert health["marketplaces"]["obs"]["skipped"] == [
+    assert "skipped" not in library
+    marketplace = health["marketplaces"]["obs"]
+    assert marketplace["plugins"] == ["lgtm@obs", "k6@obs"]
+    assert marketplace["skipped"] == [
         {"plugin": "cli", "reason": "source type npm is not supported"}
     ]
     lgtm = health["plugins"]["lgtm@obs"]
@@ -1149,28 +1152,6 @@ def test_a_lone_entry_of_another_marketplace_is_not_the_main_plugin(tmp_path):
 
 
 # -- a marketplace on /health (HTTP-51, HTTP-53) --------------------------------
-
-
-def test_a_marketplace_holds_its_own_skips_and_its_libraries_none(market, tmp_path):
-    kb = KnowledgeBase(
-        Config.model_validate(
-            {
-                "marketplaces": [{"name": "m", "source": f"file://{market}"}],
-                "libraries": [
-                    {"name": "obs", "marketplace": "m"},
-                    {"name": "perf", "plugins": ["k6@m"]},
-                ],
-            }
-        ),
-        tmp_path / "cache",
-    )
-
-    entry = kb.status["marketplaces"]["m"]
-    assert entry["plugins"] == ["lgtm@m", "k6@m"]
-    assert entry["skipped"] == [
-        {"plugin": "cli", "reason": "source type npm is not supported"}
-    ]
-    assert [lib for lib in kb.status["libraries"].values() if "skipped" in lib] == []
 
 
 def test_an_unreadable_marketplace_costs_only_its_own_picks(tmp_path):
