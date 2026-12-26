@@ -376,7 +376,7 @@ def _named(catalogue, uri="skill://flatsource/alpha"):
 
 @pytest.mark.unit
 def test_under_a_prefix_a_skill_past_the_limit_is_in_no_index(skills_dir):
-    # 1022 characters, one address: 1025 under kb+, 1024 under a+.
+    # 1022 characters, one address: 1025 under kb+, 1024 under a+, the limit itself.
     _describe(skills_dir, "flatsource/alpha", "skill://flatsource " + "x" * 1003)
     catalogue = _catalogue_of(skills_dir)
 
@@ -396,15 +396,6 @@ def test_a_folder_index_counts_no_skill_a_prefix_leaves_out(skills_dir):
 
     assert f"{row}2 skills\n" in catalogue.read("skill://deepsource/_index.md")
     assert f"{row}1 skill\n" in catalogue.under(*KB).read("skill://deepsource/_index.md")
-
-
-@pytest.mark.unit
-def test_a_prefix_that_reaches_the_limit_exactly_keeps_the_skill(skills_dir):
-    # 1021 characters, one address: 1024 under kb+, the limit itself.
-    _describe(skills_dir, "flatsource/alpha", "skill://flatsource " + "x" * 1002)
-    catalogue = _catalogue_of(skills_dir)
-
-    assert _named(catalogue.under(*KB)) == (True, True, True)
 
 
 @pytest.mark.unit
