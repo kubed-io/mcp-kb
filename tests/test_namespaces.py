@@ -253,3 +253,31 @@ def test_a_v11_skill_row_carrying_a_folder_is_never_read(superpowers, tmp_path):
 
     assert Index.read(path).fetches.keys() == raw["fetches"].keys()
     assert _addresses(_kb(tmp_path, **superpowers)) == _addresses(kb)
+
+
+async def test_library_true_serves_what_a_written_out_library_serves(tmp_path):
+    market = tmp_path / "market"
+    _skill(market, "m/skills/own", "own")
+    _skill(market, "other/skills/beside", "beside")
+    _catalog(
+        market, {"name": "m", "source": "./m"}, {"name": "other", "source": "./other"}
+    )
+    declared = {"name": "m", "source": f"file://{market}"}
+
+    served = []
+    for config in (
+        {"marketplaces": [{**declared, "library": True}]},
+        {"marketplaces": [declared], "libraries": [{"name": "m", "marketplace": "m"}]},
+    ):
+        kb = _kb(tmp_path, **config)
+        served.append(
+            (
+                kb.status["libraries"]["m"],
+                kb.status["plugins"],
+                _addresses(kb),
+            )
+        )
+
+    assert served[0] == served[1]
+    assert _library(kb, "m").main == "m@m"
+    assert served[0][2] == ["m/other/beside", "m/own"]

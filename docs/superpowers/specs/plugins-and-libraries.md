@@ -166,11 +166,10 @@ errors. A failed plugin serves nothing in any library and carries `status: faile
 Mismatch: the code has no resolveDependencies, and still reads a library's source as a marketplace
 of the library's name.
 
-**LIB-2.** *(proposed)* A library's plugins are the union of three ways to pick them: `marketplace`
-(every entry of that marketplace), `plugins` (by id) and `pluginSelector` (by query), and then the
-plugins those depend on (LIB-34).
-Mismatch: the code's first way is `source`, the entries of the marketplace at that address, and it
-follows no dependency.
+**LIB-2.** A library's plugins are the union of three ways to pick them: `marketplace`
+(every entry of that marketplace), `plugins` (by id) and `pluginSelector` (by query). *(proposed)*
+Then the plugins those depend on are added (LIB-34).
+Mismatch: the code follows no dependency.
 
 **LIB-3.** Loading the config refuses a library with none of the three, one with both
 `marketplace` and `pluginSelector`, a `marketplace` that names no declared marketplace, a `plugins`
@@ -346,12 +345,11 @@ Mismatch: the code fetches and harvests every declared plugin and every entry of
 
 ## What a library says
 
-**LIB-23.** *(proposed)* A library's **resolved description** is the first non-blank of: its
+**LIB-23.** A library's **resolved description** is the first non-blank of: its
 configured `description`; the top-level `description` of the marketplace its `marketplace` key
 names, else that catalogue's `metadata.description` (non-strings ignored); its plugins'
 descriptions, each trimmed, blanks and duplicates dropped, one per line in the library's plugin
 order; else `""`. URL userinfo in the second and third is masked.
-Mismatch: the code takes the second from the marketplace at the library's `source`.
 
 **LIB-24.** `notes` follows the resolved description, whichever tier it came from.
 

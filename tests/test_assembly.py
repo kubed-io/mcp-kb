@@ -1027,3 +1027,71 @@ async def test_the_selector_reads_marketplaces_in_their_declared_order(tmp_path)
     health = await _health(kb)
 
     assert health["libraries"]["gathered"]["plugins"] == ["x@z", "y@a"]
+
+
+def _entries_market(tmp_path, *names):
+    root = tmp_path / "market"
+    for name in names:
+        _skill(root, f"{name}/skills/{name}-skill", f"{name}-skill")
+    _catalog(root, *({"name": n, "source": f"./{n}"} for n in names))
+    return root
+
+
+def test_one_picked_entry_is_all_that_serves_of_its_marketplace(tmp_path):
+    root = _entries_market(tmp_path, "a", "b", "c")
+    kb = KnowledgeBase(
+        Config.model_validate(
+            {
+                "marketplaces": [{"name": "m", "source": f"file://{root}"}],
+                "libraries": [{"name": "lib", "plugins": ["b@m"]}],
+            }
+        ),
+        tmp_path / "cache",
+    )
+
+    assert kb.status["libraries"]["lib"]["plugins"] == ["b@m"]
+    assert [s.name for s in kb.index.visible()] == ["b-skill"]
+    assert [a for a in kb.index.visible() if "a-skill" in a.address] == []
+    assert kb.status["plugins"]["a@m"]["libraries"] == []
+
+
+def _assembled_apart(tmp_path, library, plugins, **kwargs):
+    """`assemble_libraries` over marketplaces `grafana-skills`, `m` and `n`."""
+    config = _config(
+        tmp_path,
+        marketplaces=[
+            {"name": name, "source": f"file://{tmp_path}"}
+            for name in ("grafana-skills", "m", "n")
+        ],
+        libraries=[library],
+    )
+    [result] = assemble_libraries(config, plugins, **kwargs)
+    return result
+
+
+def test_a_library_named_apart_takes_its_marketplaces_words(tmp_path):
+    plugin = fake_plugin(
+        "lgtm", tmp_path, id="lgtm@grafana-skills", marketplace="grafana-skills"
+    )
+    result = _assembled_apart(
+        tmp_path,
+        {"name": "obs", "marketplace": "grafana-skills"},
+        [plugin],
+        descriptions={"grafana-skills": "Grafana words."},
+        entries={"grafana-skills": 1},
+    )
+    assert result.description == "Grafana words."
+    assert result.main == "lgtm@grafana-skills"
+
+
+def test_a_lone_entry_of_another_marketplace_is_not_the_main_plugin(tmp_path):
+    """`m`'s one entry was skipped, so it counts but is no plugin; `n`'s is."""
+    solo = fake_plugin("solo", tmp_path, id="solo@n", marketplace="n")
+    result = _assembled_apart(
+        tmp_path,
+        {"name": "obs", "marketplace": "m", "plugins": ["solo@n"]},
+        [solo],
+        entries={"m": 1, "n": 1},
+    )
+    assert result.plugins == ("solo@n",)
+    assert result.main is None

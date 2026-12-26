@@ -671,6 +671,7 @@ def assemble_libraries(
                     lib.name,
                     [by_id[i] for i in resolved],
                     (entries or {}).get(market),
+                    market,
                 ),
                 error=scrub("; ".join(problems)) or None,
                 # Both of these quote fetched content -- a marketplace entry's
@@ -688,20 +689,25 @@ def assemble_libraries(
 
 
 def main_plugin(
-    library: str, plugins: Sequence[Plugin], entries: int | None
+    library: str,
+    plugins: Sequence[Plugin],
+    entries: int | None,
+    marketplace: str | None = None,
 ) -> str | None:
     """The id of the library's main plugin, or None (design D1).
 
     The first of ``plugins`` named like the library; else, when the library's
     marketplace publishes exactly one entry (``entries``, skipped ones
     counted), that entry's plugin -- whatever its path -- unless that one
-    entry was itself skipped; else none. ``plugins`` is the library's resolved
-    list, in its order, and nothing about a request enters into it.
+    entry was itself skipped; else none. ``marketplace`` is the configured
+    name of the marketplace the library names, which need not be the
+    library's. ``plugins`` is the library's resolved list, in its order, and
+    nothing about a request enters into it.
     """
     named = next((p.id for p in plugins if p.name == library), None)
     if named is not None or entries != 1:
         return named
-    return next((p.id for p in plugins if p.marketplace == library), None)
+    return next((p.id for p in plugins if p.marketplace == marketplace), None)
 
 
 def folder_for(library: Library, plugin: Plugin) -> str:
