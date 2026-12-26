@@ -16,7 +16,6 @@ from kubed.mcp_kb.config import (
     ConfigError,
     EnvRef,
     LibraryConfig,
-    MarketplaceConfig,
     PluginConfig,
     Selector,
     SourceConfig,
@@ -55,11 +54,17 @@ plugins:
   source: file:///srv/prompts/grafana
   prompts: ["*.md"]
 
-libraries:
+marketplaces:
 - name: penpot
   source: github://penpot/penpot-ai-kit?ref=efbefc935ee43804502976aa5ec9659a8bb7e207
 - name: grafana
   source: github://grafana/skills?ref=51d33e71e191b409bbd25fc7be2684c610d18166
+
+libraries:
+- name: penpot
+  marketplace: penpot
+- name: grafana
+  marketplace: grafana
   plugins: [homelab-prompts]
 - name: kubed
   description: This homelab's own skills, prompts and agents.
@@ -445,7 +450,8 @@ def test_an_unknown_dialect_is_refused(tmp_path):
 
 def test_a_marketplace_library_with_a_selector_is_refused(tmp_path):
     text = (
-        _sources() + "libraries:\n- name: lib\n  source: gh://o/r\n"
+        _sources() + "marketplaces:\n- name: lib\n  source: gh://o/r\n"
+        "libraries:\n- name: lib\n  marketplace: lib\n"
         "  pluginSelector:\n    categories: [design]\n"
     )
     with pytest.raises(ConfigError, match="takes its shape from the marketplace"):
@@ -455,7 +461,8 @@ def test_a_marketplace_library_with_a_selector_is_refused(tmp_path):
 def test_a_marketplace_library_may_still_add_a_named_plugin(tmp_path):
     text = (
         _sources() + "plugins:\n- name: mine\n  source: gh://o/r\n"
-        "libraries:\n- name: lib\n  source: gh://o/r2\n  plugins: [mine]\n"
+        "marketplaces:\n- name: lib\n  source: gh://o/r2\n"
+        "libraries:\n- name: lib\n  marketplace: lib\n  plugins: [mine]\n"
     )
     config = load_file(write(tmp_path, text))
     assert config.library("lib").plugins == ["mine"]
@@ -475,7 +482,8 @@ def test_a_library_naming_an_undeclared_plugin_is_refused(tmp_path):
 def test_a_library_may_name_a_marketplace_plugin_which_is_checked_later(tmp_path):
     """`entry@library` is resolved once the marketplace is read, not at load."""
     text = (
-        _sources() + "libraries:\n- name: up\n  source: gh://o/r\n"
+        _sources() + "marketplaces:\n- name: up\n  source: gh://o/r\n"
+        "libraries:\n- name: up\n  marketplace: up\n"
         "- name: mine\n  plugins: [grafana-lgtm@up]\n"
     )
     config = load_file(write(tmp_path, text))
@@ -483,8 +491,12 @@ def test_a_library_may_name_a_marketplace_plugin_which_is_checked_later(tmp_path
 
 
 def test_a_library_marketplace_scheme_with_no_source_is_refused(tmp_path):
+    text = (
+        "marketplaces:\n- name: lib\n  source: nope://o/r\n"
+        "libraries:\n- name: lib\n  marketplace: lib\n"
+    )
     with pytest.raises(ConfigError, match="nope"):
-        load_file(write(tmp_path, "libraries:\n- name: lib\n  source: nope://o/r\n"))
+        load_file(write(tmp_path, text))
 
 
 # -- marketplaces --------------------------------------------------------------
@@ -634,22 +646,23 @@ def test_a_library_named_like_a_library_true_marketplace_is_refused():
         )
 
 
-def test_a_library_source_is_read_as_its_own_marketplace_for_now():
-    """P2's alias, until Task 5 moves every fixture and refuses `source`.
-
-    Through kubed-mcp's loader too, which validates its composed model, so the
-    env var and the flag are rewritten as the file is."""
-    libraries = [{"name": "n", "source": "file:///srv/n"}]
-    loaded = (
-        Config.model_validate({"libraries": libraries}),
-        load([], environ={"KB_LIBRARIES": json.dumps(libraries)}).config,
-        load(["--libraries", json.dumps(libraries)], environ={}).config,
+def test_a_library_source_is_refused_with_where_it_moved(tmp_path):
+    """LIB-3, from a mapping, the file, the env var and the flag alike."""
+    message = (
+        "source is no longer a library key: declare the marketplace under marketplaces"
     )
-    for config in loaded:
-        assert config.marketplaces == [
-            MarketplaceConfig(name="n", source="file:///srv/n")
-        ]
-        assert config.libraries[0].marketplace == "n"
+    libraries = [{"name": "n", "source": "file:///srv/n"}]
+    with pytest.raises(ValidationError, match=message):
+        Config.model_validate({"libraries": libraries})
+    path = write(tmp_path, "libraries:\n- name: n\n  source: file:///srv/n\n")
+    for argv, environ, origin in (
+        (["--config-file", str(path)], {}, f"file {path}"),
+        ([], {"KB_LIBRARIES": json.dumps(libraries)}, "env KB_LIBRARIES"),
+        (["--libraries", json.dumps(libraries)], {}, "arg --libraries"),
+    ):
+        line = re.escape(f"libraries[0] ({origin}): ") + ".*" + re.escape(message)
+        with pytest.raises(ConfigError, match=line):
+            load(argv, environ=environ)
 
 
 def test_marketplaces_are_set_by_env_and_flag():
@@ -805,7 +818,10 @@ def test_a_library_lists_a_category_once_in_the_order_given():
 def test_a_library_named_like_the_server_is_refused():
     with pytest.raises(ValidationError, match="the server's own name"):
         Config.model_validate(
-            {"libraries": [{"name": "mcp-kb", "source": "file:///x"}]}
+            {
+                "marketplaces": [{"name": "mcp-kb", "source": "file:///x"}],
+                "libraries": [{"name": "mcp-kb", "marketplace": "mcp-kb"}],
+            }
         )
 
 

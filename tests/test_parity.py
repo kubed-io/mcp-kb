@@ -113,7 +113,10 @@ def penpot_root(tmp_path: Path) -> Path:
 
 def _marketplace(tmp_path: Path, root: Path, name: str = "lib") -> KnowledgeBase:
     config = Config.model_validate(
-        {"libraries": [{"name": name, "source": f"file://{root}"}]}
+        {
+            "marketplaces": [{"name": name, "source": f"file://{root}"}],
+            "libraries": [{"name": name, "marketplace": name}],
+        }
     )
     return KnowledgeBase(config, tmp_path / "cache")
 

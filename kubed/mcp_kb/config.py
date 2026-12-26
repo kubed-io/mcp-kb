@@ -433,6 +433,18 @@ class LibraryConfig(Strict):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
+    @model_validator(mode="before")
+    @classmethod
+    def _no_source(cls, data: object) -> object:
+        # Before `extra="forbid"`, whose "extra inputs" would not say where
+        # the key went.
+        if isinstance(data, Mapping) and "source" in data:
+            raise ValueError(
+                "source is no longer a library key: declare the marketplace "
+                "under marketplaces"
+            )
+        return data
+
     @field_validator("name")
     @classmethod
     def _not_the_servers_name(cls, name: str) -> str:
@@ -506,40 +518,6 @@ class Config(Strict):
         env="CACHE_DIR",
         arg="--cache-dir",
     )
-
-    @model_validator(mode="before")
-    @classmethod
-    def _library_source_alias(cls, data: object) -> object:
-        """A library's ``source`` read as a marketplace of the library's name.
-
-        For now only, so every config written before ``marketplaces:`` keeps
-        its ids, addresses and order until it is moved: the key comes off the
-        library, the library names the marketplace, and the marketplace is
-        appended to ``marketplaces``, in library order. A library holding
-        ``marketplace`` as well is left as written, and fails on the key.
-        """
-        if not isinstance(data, Mapping):
-            return data
-        libraries = data.get("libraries")
-        markets = data.get("marketplaces", [])
-        if not isinstance(libraries, list) or not isinstance(markets, list):
-            return data
-        rewritten: list[object] = []
-        added: list[dict[str, object]] = []
-        for library in libraries:
-            if (
-                isinstance(library, Mapping)
-                and "source" in library
-                and "marketplace" not in library
-            ):
-                library = dict(library)
-                source = library.pop("source")
-                library["marketplace"] = library.get("name")
-                added.append({"name": library.get("name"), "source": source})
-            rewritten.append(library)
-        if not added:
-            return data
-        return {**data, "libraries": rewritten, "marketplaces": [*markets, *added]}
 
     @model_validator(mode="after")
     def _names_are_unique(self) -> Config:

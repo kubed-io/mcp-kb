@@ -76,6 +76,13 @@ def market(tmp_path):
     return root
 
 
+# The `obs` marketplace, served whole as the library `obs`.
+OBS = {
+    "marketplaces": [{"name": "obs", "source": "lab://market"}],
+    "libraries": [{"name": "obs", "marketplace": "obs"}],
+}
+
+
 def _config(tmp_path, **extra):
     return Config.model_validate(
         {
@@ -104,7 +111,7 @@ async def _read(knowledge_base, uri):
 async def test_a_marketplace_library_lists_its_entries_as_plugins(market, tmp_path):
     """Each entry is a plugin id'd `<entry>@<library>`, carrying the entry's
     own category and labels; the uninstallable one is skipped, and said so."""
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
 
@@ -136,8 +143,9 @@ async def test_a_selector_regroups_a_marketplace_plugin_under_its_own_name(
     picks `lgtm@obs` into `logs` as well, and the skill serves at both bases."""
     config = _config(
         tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market"},
+            {"name": "obs", "marketplace": "obs"},
             {"name": "logs", "pluginSelector": {"tags": ["logs"]}},
         ],
     )
@@ -160,8 +168,9 @@ async def test_a_named_marketplace_plugin_adds_beside_a_library(market, tmp_path
     name it did not publish is the library's error, and the rest serves."""
     config = _config(
         tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market"},
+            {"name": "obs", "marketplace": "obs"},
             {"name": "perf", "plugins": ["k6@obs", "nope@obs"]},
         ],
     )
@@ -182,8 +191,9 @@ async def test_two_plugins_on_one_repository_at_one_ref_make_one_clone(
     config = _config(
         tmp_path,
         plugins=[{"name": "mine", "source": "lab://market//k6", "tags": ["own"]}],
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market"},
+            {"name": "obs", "marketplace": "obs"},
             {"name": "own", "plugins": ["mine"]},
         ],
     )
@@ -201,7 +211,8 @@ async def test_two_plugins_on_one_repository_at_one_ref_make_one_clone(
 async def test_a_library_whose_marketplace_is_missing_says_so(market, tmp_path):
     config = _config(
         tmp_path,
-        libraries=[{"name": "obs", "source": "lab://market//lgtm"}],
+        marketplaces=[{"name": "obs", "source": "lab://market//lgtm"}],
+        libraries=[{"name": "obs", "marketplace": "obs"}],
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
@@ -242,7 +253,7 @@ async def test_a_credential_in_an_entry_never_reaches_health(market, tmp_path):
         },
     )
     commit_all(market, "credentials")
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
 
@@ -264,7 +275,7 @@ async def test_an_unreadable_marketplace_is_reported_without_the_cache_path(
     a cache path; the library's error must name the file and nothing above the
     plugin root. The export is made unreadable after one build, and the restart
     -- which reuses the fetch and re-reads the catalog off it -- meets it."""
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     first = KnowledgeBase(config, tmp_path / "cache")
     root = Path(first._fetches["lab://market"].root)
     catalog = root / ".claude-plugin" / "marketplace.json"
@@ -331,7 +342,7 @@ async def test_a_refresh_of_a_marketplace_fetch_serves_an_entry_it_gained(
 ):
     """The marketplace is re-read off the rebuilt tree, so a new entry -- and
     the fetch it may bring -- is served after one refresh, with no restart."""
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     kb = KnowledgeBase(config, tmp_path / "cache")
     assert "skill://obs/tempo/tempo/SKILL.md" not in await _skills(kb)
 
@@ -373,7 +384,7 @@ async def test_a_refresh_reports_the_fetch_a_gained_entry_brought(market, tmp_pa
     for name in ("other", "third"):
         _skill(tmp_path / name, f"skills/{name}", name)
         commit_all(tmp_path / name)
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     kb = KnowledgeBase(config, tmp_path / "cache")
     assert kb.refresh() == []
 
@@ -425,8 +436,9 @@ async def test_a_manifests_keywords_join_the_plugins_labels(manifested, tmp_path
 
     config = _config(
         tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market"},
+            {"name": "obs", "marketplace": "obs"},
             {"name": "tests", "pluginSelector": {"tags": ["tdd"]}},
         ],
     )
@@ -510,7 +522,7 @@ async def test_an_entry_without_a_version_takes_the_manifests(tmp_path):
     _write(root, "sp/.claude-plugin/plugin.json", json.dumps({"version": "9.9"}))
     _catalog(root, {"name": "sp", "source": "./sp"})
     commit_all(root)
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     health = await _health(KnowledgeBase(config, tmp_path / "cache"))
     assert health["plugins"]["sp@obs"]["version"] == "9.9"
 
@@ -522,7 +534,7 @@ async def test_an_entrys_version_stands_beside_a_manifest_without_one(tmp_path):
     _write(root, "sp/.claude-plugin/plugin.json", json.dumps({"keywords": ["tdd"]}))
     _catalog(root, {"name": "sp", "source": "./sp", "version": "1.0"})
     commit_all(root)
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     health = await _health(KnowledgeBase(config, tmp_path / "cache"))
     assert health["plugins"]["sp@obs"]["version"] == "1.0"
 
@@ -534,7 +546,7 @@ async def test_a_cold_start_reuses_the_index_and_re_reads_the_marketplace(
     and harvested, from the tree already on disk."""
     from kubed.mcp_kb.sources import SourceLoader
 
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     first = KnowledgeBase(config, tmp_path / "cache")
 
     def must_not_run(*args, **kwargs):
@@ -623,7 +635,9 @@ async def test_a_marketplace_subdir_symlinked_out_of_the_tree_is_the_librarys_er
     """The same guard on the other root, where an escape would have this server
     ingest somebody else's whole catalogue as a library of ours."""
     config = _linked_config(
-        linked, libraries=[{"name": "far", "source": f"file://{linked}//link"}]
+        linked,
+        marketplaces=[{"name": "far", "source": f"file://{linked}//link"}],
+        libraries=[{"name": "far", "marketplace": "far"}],
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
@@ -650,7 +664,9 @@ async def test_a_marketplace_json_symlinked_out_of_the_tree_is_not_read(
     """``is_file()`` follows a link, so a tree could point at a catalogue it
     does not hold. The library reports no marketplace rather than reading it."""
     config = _linked_config(
-        linked, libraries=[{"name": "near", "source": f"file://{linked}//market"}]
+        linked,
+        marketplaces=[{"name": "near", "source": f"file://{linked}//market"}],
+        libraries=[{"name": "near", "marketplace": "near"}],
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
@@ -715,9 +731,13 @@ async def test_a_library_whose_marketplace_failed_is_not_refused_a_category_or_t
     """
     config = _config(
         tmp_path,
-        libraries=[
+        marketplaces=[
             {"name": "obs", "source": "lab://market"},
             {"name": "far", "source": "lab://nowhere"},
+        ],
+        libraries=[
+            {"name": "obs", "marketplace": "obs"},
+            {"name": "far", "marketplace": "far"},
         ],
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
@@ -745,8 +765,9 @@ async def test_a_category_listed_only_by_a_library_that_is_down_is_not_refused(
     happen to be failing while another serves."""
     config = _config(
         tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market"},
+            {"name": "obs", "marketplace": "obs"},
             {"name": "devlib", "plugins": ["nope@obs"], "categories": ["dev"]},
         ],
     )
@@ -775,7 +796,10 @@ async def test_editing_a_local_marketplace_is_picked_up_by_a_refresh(tmp_path):
     lgtm = {"name": "lgtm", "source": "./lgtm"}
     _catalog(root, lgtm)
     config = Config.model_validate(
-        {"libraries": [{"name": "obs", "source": f"file://{root}"}]}
+        {
+            "marketplaces": [{"name": "obs", "source": f"file://{root}"}],
+            "libraries": [{"name": "obs", "marketplace": "obs"}],
+        }
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
     key = f"file://{root}"
@@ -972,8 +996,9 @@ async def test_selector_ignores_library_categories(market, tmp_path):
     a selector on that category picks up nothing of a library that merely lists it."""
     config = _config(
         tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market", "categories": ["dev"]},
+            {"name": "obs", "marketplace": "obs", "categories": ["dev"]},
             {"name": "devs", "pluginSelector": {"categories": ["dev"]}},
         ],
     )

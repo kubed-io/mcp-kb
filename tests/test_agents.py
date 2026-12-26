@@ -130,8 +130,9 @@ def agents_tree(tmp_path: Path) -> AgentsTree:
                 {"name": "lone", "source": f"file://{lone}"},
                 {"name": "drive", "source": f"file://{drive}"},
             ],
+            "marketplaces": [{"name": "drawio", "source": f"file://{market}"}],
             "libraries": [
-                {"name": "drawio", "source": f"file://{market}"},
+                {"name": "drawio", "marketplace": "drawio"},
                 {"name": "lone", "plugins": ["lone"]},
                 {"name": "drive", "plugins": ["drive"]},
             ],
@@ -589,9 +590,13 @@ def _mix(tree: AgentsTree) -> Config:
     _write(other, "agents/diagrammer.md", _agent("diagrammer"))
     return Config.model_validate(
         {
-            "libraries": [
+            "marketplaces": [
                 {"name": "drawio", "source": f"file://{tree.root / 'market'}"},
                 {"name": "other", "source": f"file://{other}"},
+            ],
+            "libraries": [
+                {"name": "drawio", "marketplace": "drawio"},
+                {"name": "other", "marketplace": "other"},
                 {
                     "name": "mix",
                     "plugins": ["drawio@drawio", "extra@drawio", "extra@other"],

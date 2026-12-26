@@ -74,15 +74,22 @@ def market(
     name: str = "lib",
     extra: list[dict] | None = None,
 ) -> Config:
-    """A marketplace library ``name`` publishing ``entries``, over ``files``."""
+    """A marketplace library ``name`` publishing ``entries``, over ``files``.
+
+    ``extra`` are more marketplaces, each written out as a library of its name.
+    """
     root = tmp_path / name
     _write(root, files)
     _write(
         root,
         {".claude-plugin/marketplace.json": json.dumps({"name": name, "plugins": entries})},
     )
+    markets = [{"name": name, "source": f"file://{root}"}, *(extra or [])]
     return Config.model_validate(
-        {"libraries": [{"name": name, "source": f"file://{root}"}, *(extra or [])]}
+        {
+            "marketplaces": markets,
+            "libraries": [{"name": m["name"], "marketplace": m["name"]} for m in markets],
+        }
     )
 
 

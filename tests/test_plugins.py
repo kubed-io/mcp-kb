@@ -260,8 +260,9 @@ def test_marketplace_fetches_are_the_libraries_that_have_a_catalog():
     named plugins has no catalog to read and must not appear."""
     here = config(
         plugins=[{"name": "mine", "source": "github://o/r"}],
+        marketplaces=[{"name": "grafana", "source": "github://grafana/skills?ref=v1"}],
         libraries=[
-            {"name": "grafana", "source": "github://grafana/skills?ref=v1"},
+            {"name": "grafana", "marketplace": "grafana"},
             {"name": "kubed", "plugins": ["mine"]},
         ],
     )
