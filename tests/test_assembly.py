@@ -17,7 +17,7 @@ import pytest
 from fastmcp import Client
 
 from kubed.mcp_kb import KnowledgeBase
-from kubed.mcp_kb.catalogue.index import now
+from kubed.mcp_kb.catalogue.index import Index, now
 from kubed.mcp_kb.catalogue.skills import Skill
 from kubed.mcp_kb.catalogue.snapshot import (
     Harvest,
@@ -710,7 +710,7 @@ async def test_a_plugin_json_symlinked_out_of_the_root_is_not_read(linked, tmp_p
     health = await _health(kb)
 
     assert health["plugins"]["m"]["status"] == "ok"
-    assert health["plugins"]["m"].get("version") != "6.6"
+    assert "version" not in health["plugins"]["m"]
     assert await _skills(kb) == ["skill://kit/m/m/SKILL.md"]
 
 
@@ -895,6 +895,117 @@ async def test_a_tag_only_a_listed_plugin_carries_is_known(market, tmp_path):
         "The scope names things that exist, but nothing in any library carries"
         " the combination: tags logs."
     )
+
+
+WANT = {
+    "marketplaces": [{"name": "obs", "source": "lab://market"}],
+    "libraries": [{"name": "picked", "pluginSelector": {"tags": ["want"]}}],
+}
+
+
+def _tagged(name, tmp_path, *tags):
+    return {**_elsewhere(name, tmp_path), "tags": list(tags)}
+
+
+def _repos(tmp_path, *names):
+    for name in names:
+        _skill(tmp_path / name, f"skills/{name}", name)
+        commit_all(tmp_path / name)
+
+
+async def test_a_refresh_fetches_a_gained_entry_only_when_a_selector_picks_it(
+    market, tmp_path
+):
+    """LIB-42, HTTP-14: of two entries a refresh gains, the one a selector
+    picks is fetched and reported in `rebuilt`, the other is `listed`."""
+    _repos(tmp_path, "other", "third")
+    kb = KnowledgeBase(_config(tmp_path, **WANT), tmp_path / "cache")
+
+    _catalog(market, _tagged("other", tmp_path, "want"), _elsewhere("third", tmp_path))
+    commit_all(market, "gain two")
+
+    assert kb.refresh() == ["lab://market", "lab://other"]
+    assert kb.status["plugins"]["third@obs"]["status"] == "listed"
+    assert (await _reindex(kb))["rebuilt"] == ["lab://market", "lab://other"]
+
+
+async def test_a_plugin_no_longer_held_drops_its_fetch(market, tmp_path):
+    """LIB-42, SRC-48: a plugin whose tag is dropped is held no more, and the
+    fetch only it needed leaves `fetches` and `index.json`."""
+    _repos(tmp_path, "other", "third")
+    _catalog(
+        market,
+        _tagged("other", tmp_path, "want"),
+        _tagged("third", tmp_path, "want"),
+    )
+    commit_all(market, "both wanted")
+    kb = KnowledgeBase(_config(tmp_path, **WANT), tmp_path / "cache")
+    assert "lab://third" in kb.status["fetches"]
+
+    _catalog(market, _tagged("other", tmp_path, "want"), _elsewhere("third", tmp_path))
+    commit_all(market, "drop third's tag")
+    kb.refresh()
+
+    assert "lab://third" not in kb.status["fetches"]
+    assert "lab://third" not in Index.read(kb.index_path).fetches
+    assert kb.status["plugins"]["third@obs"]["status"] == "listed"
+
+
+async def test_a_fetch_a_held_plugin_shares_stays(market, tmp_path):
+    """PLG-7, LIB-22: a fetch another library's plugin still holds outlives the
+    entry that stopped being held; only that entry goes `listed`."""
+    _repos(tmp_path, "other")
+    _catalog(market, _tagged("other", tmp_path, "want"))
+    commit_all(market, "other wanted")
+    config = _config(
+        tmp_path,
+        marketplaces=WANT["marketplaces"],
+        plugins=[{"name": "pinned", "source": "lab://other"}],
+        libraries=[
+            *WANT["libraries"],
+            {"name": "pinning", "plugins": ["pinned"]},
+        ],
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+    assert kb.status["plugins"]["other@obs"]["status"] == "ok"
+
+    _catalog(market, _elsewhere("other", tmp_path))
+    commit_all(market, "drop other's tag")
+    kb.refresh()
+
+    assert kb.status["plugins"]["other@obs"]["status"] == "listed"
+    assert "lab://other" in kb.status["fetches"]
+    assert "lab://other" in Index.read(kb.index_path).fetches
+
+
+async def test_a_reused_index_drops_fetches_nothing_holds(market, tmp_path):
+    """LIB-42, SRC-37: a boot on a reused index drops a stored record no held
+    plugin needs, from `fetches` and from the index it writes back."""
+    from dataclasses import replace
+
+    _repos(tmp_path, "other", "third")
+    _catalog(
+        market,
+        _tagged("other", tmp_path, "want"),
+        _elsewhere("third", tmp_path),
+    )
+    commit_all(market, "other wanted")
+    config = _config(tmp_path, **WANT)
+    first = KnowledgeBase(config, tmp_path / "cache")
+    stored = Index.read(first.index_path)
+    extra = replace(stored.fetches["lab://other"], key="lab://third")
+    Index(
+        version=stored.version,
+        built=stored.built,
+        config_hash=stored.config_hash,
+        fetches={**stored.fetches, "lab://third": extra},
+    ).write(first.index_path)
+    assert "lab://third" in Index.read(first.index_path).fetches
+
+    second = KnowledgeBase(config, tmp_path / "cache")
+
+    assert "lab://third" not in second.status["fetches"]
+    assert "lab://third" not in Index.read(second.index_path).fetches
 
 
 def test_held_lists_each_pick_once_in_library_order():

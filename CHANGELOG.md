@@ -33,10 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **BREAKING:** a library no longer takes `source`. Move its address to `marketplaces:` with `library: true`, or, for a library with its own `description`, `notes`, `categories` or `listSkills`, keep it under `libraries:` with `marketplace:` set to the marketplace's name. Ids and addresses stay the same, and the first start after upgrading refetches every source once.
 - **BREAKING:** `/health` reports a marketplace's `skipped` entries and `error` under `marketplaces`; a library whose marketplace can't be read says so in one line.
+- **BREAKING:** a `plugin.json`'s `keywords` no longer tag a plugin for `?tag=` or a selector: tag the plugin where it is listed.
 - An entry on another repository is fetched through its marketplace's own source when that source covers the host.
 - A plugin or marketplace whose path is in a git submodule now fails with an error that says so.
-- A `plugin.json`'s `keywords` no longer tag a plugin for `?tag=` or a selector: tag the plugin where it is listed.
-- A plugin that no library picks is no longer downloaded, and `/health` shows it as `listed`; a broken address or refused credentials on it no longer stop the server.
+- A plugin that no library picks is no longer downloaded, and `/health` shows it as `listed`, without a `root`; refused credentials on it no longer stop the server.
 - A skill or command line that is only `@${CLAUDE_PLUGIN_ROOT}/…` or, in a skill, `@${CLAUDE_SKILL_DIR}/…` now serves that file's text, as Claude Code reads it.
 - `<plugin>:<skill>` and `<plugin>:<skill>/<path>` names and `${CLAUDE_PLUGIN_ROOT}` now read as `skill://` addresses in every Markdown file of a skill and in rules.
 - A `SKILL.md`'s frontmatter is now served as written: `${CLAUDE_SKILL_DIR}` and `${CLAUDE_PLUGIN_ROOT}` in it are no longer filled in.
