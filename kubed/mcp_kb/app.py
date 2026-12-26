@@ -19,7 +19,7 @@ from kubed.mcp import LoadedConfig, QuickMCP, load_config
 
 from . import routes
 from .catalogue.uris import Catalogue
-from .config import BUILTIN_SCHEMES, SECTIONS, SERVER_NAME
+from .config import BUILTIN_SCHEMES, SECTIONS, SERVER_NAME, components
 from .health import CatalogueHealth
 from .mcp import resources
 from .mcp.announce import AnnounceChanges
@@ -48,9 +48,7 @@ def create_app(
     """
     config = knowledge_base.config
     if loaded is None:
-        loaded = load_config(
-            sections=SECTIONS, components=(CatalogueHealth(),), config=config
-        )
+        loaded = load_config(sections=SECTIONS, components=components(), config=config)
     elif loaded.config is not config:
         raise ValueError(
             "loaded= is a load of another config: load the knowledge base's own"

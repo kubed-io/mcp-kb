@@ -84,6 +84,9 @@ RESERVED_NAMES = frozenset({INDEX, INDEX_JSON, LIBRARY_FILES})
 DIRECTORY = "inode/directory"
 # Distinct scopes a catalogue remembers listings for before starting over.
 MEMO_LIMIT = 64
+# The longest description a skill's build keeps, measured as written with the
+# request's prefix in it (SKL-45, SKL-69).
+DESCRIPTION_LIMIT = 1024
 
 
 _V = TypeVar("_V")
@@ -309,6 +312,9 @@ class Catalogue:
         # Keyed by scope first, so they are bounded by MEMO_LIMIT as ``_memo`` is.
         self._dirs: dict[Scope, dict[tuple[str, str], dict[str, str]]] = {}
         self._names: dict[Scope, dict[tuple[str, str], QualifiedNames]] = {}
+        # This catalogue as each gateway prefix leaves it (``under``), bounded by
+        # MEMO_LIMIT as ``_memo`` is, since a prefix is the client's choice.
+        self._under: dict[str, Catalogue] = {}
 
     # -- listing ------------------------------------------------------------
 
@@ -376,6 +382,31 @@ class Catalogue:
         narrowed._files = self._files
         narrowed._texts = self._texts
         return narrowed
+
+    def under(self, prefix: str, write: Callable[[str], str]) -> Catalogue:
+        """This catalogue less the skills ``prefix`` takes past the limit (SKL-69).
+
+        A skill's description, as written, is measured with the prefix written
+        in by ``write``, and one longer than ``DESCRIPTION_LIMIT`` fails its
+        build under that prefix, so nothing read under it may name the skill.
+        ``write`` is the caller's: kb's ``catalogue`` imports no kubed-mcp.
+
+        Memoised per prefix, which assumes one writer per prefix: the caller's
+        one helper. The memo goes with the generation, and is dropped whole
+        past ``MEMO_LIMIT`` prefixes.
+        """
+        found = self._under.get(prefix)
+        if found is not None:
+            return found
+        past = [
+            skill.address
+            for skill in self._index.visible(EVERYTHING)
+            if len(write(skill.written_description)) > DESCRIPTION_LIMIT
+        ]
+        if len(self._under) >= MEMO_LIMIT:
+            self._under.clear()
+        found = self._under[prefix] = self.without(past)
+        return found
 
     def visible_skills(self, scope: Scope = EVERYTHING) -> list[Skill]:
         """Every skill ``scope`` admits, by address."""
@@ -749,9 +780,7 @@ class Catalogue:
             return None
         skills = [s for s in self._in_library(library, scope) if _in(s, folder)]
         prefix = f"{folder}/" if folder else ""
-        files = [
-            f for f in self._library_files(library, scope) if f.startswith(prefix)
-        ]
+        files = [f for f in self._library_files(library, scope) if f.startswith(prefix)]
         if not skills and not files:
             return None
 
@@ -778,9 +807,7 @@ class Catalogue:
                 found.setdefault(rel, entry(rel, text, mime_for(rel)))
         return sorted(found.values(), key=lambda e: e.uri)
 
-    def _index_body(
-        self, library: str, folder: str | None, scope: Scope
-    ) -> str | None:
+    def _index_body(self, library: str, folder: str | None, scope: Scope) -> str | None:
         """One index: what sits directly in a library, or in one folder of it.
 
         A folder below this one is one line, its own ``_index.md`` with a count
@@ -804,9 +831,7 @@ class Catalogue:
             f"{index_uri(library, child)}: {_count(count)}"
             for child, count in sorted(below.items())
         ]
-        direct = sorted(
-            (s for s in under if s.folder == here), key=lambda s: s.address
-        )
+        direct = sorted((s for s in under if s.folder == here), key=lambda s: s.address)
         lines += [f"{uri_for(skill)}: {skill.description}" for skill in direct]
         files = [] if here else self._library_files(library, scope)
         if files:

@@ -76,8 +76,8 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 
-from kubed.mcp import Field as Item
 from kubed.mcp import (
+    Component,
     LoadedConfig,
     ServerSettings,
     TelemetrySettings,
@@ -85,6 +85,8 @@ from kubed.mcp import (
     config_schema,
     load_config,
 )
+from kubed.mcp import Field as Item
+from kubed.mcp.auth import OidcAuth, TokenAuth
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -787,6 +789,17 @@ SECTIONS: tuple[type[BaseModel], ...] = (Config, Server, Telemetry)
 built-ins kb changes. ``delivery`` is kubed-mcp's as it is."""
 
 
+def components() -> tuple[Component, ...]:
+    """The components of one load: kubed-mcp's two sign-ins, then kb's health.
+
+    A fresh set on every call, because kubed-mcp refuses one component twice
+    (AUTH-2): a load takes one set, and a server is built over one load. The
+    sign-ins bring their own `auth` and `oidc` sections, which is why
+    ``SECTIONS`` does not list them.
+    """
+    return (TokenAuth(), OidcAuth(), CatalogueHealth())
+
+
 KB_TRANSPORTS: tuple[str, ...] = ("stdio", "http")
 """The transports kb serves, of kubed-mcp's four."""
 
@@ -806,7 +819,7 @@ def load(argv: Sequence[str], environ: Mapping[str, str] | None = None) -> Loade
     try:
         loaded = load_config(
             sections=SECTIONS,
-            components=(CatalogueHealth(),),
+            components=components(),
             argv=list(argv),
             environ=environ,
         )
@@ -824,4 +837,6 @@ def load(argv: Sequence[str], environ: Mapping[str, str] | None = None) -> Loade
 
 def schema() -> dict:
     """The composed config's JSON Schema, with each item's env var and flag."""
-    return config_schema(*SECTIONS)
+    return config_schema(
+        *SECTIONS, *(c.section for c in components() if c.section is not None)
+    )

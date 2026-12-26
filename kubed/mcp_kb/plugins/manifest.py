@@ -73,8 +73,7 @@ class Manifest:
 
 
 def manifest_file(root: Path) -> str | None:
-    """Which of ``MANIFEST_FILES`` the plugin ships, root-relative: the one read.
-    """
+    """Which of ``MANIFEST_FILES`` the plugin ships, root-relative: the one read."""
     return next((name for name in MANIFEST_FILES if readable(root, name)), None)
 
 
@@ -187,9 +186,7 @@ def _paths(value: object, field: str, notes: list[str]) -> tuple[str, ...] | Non
 
 def _commands(
     value: object, notes: list[str]
-) -> tuple[
-    tuple[str, ...] | None, tuple[str, ...], tuple[str, ...]
-]:
+) -> tuple[tuple[str, ...] | None, tuple[str, ...], tuple[str, ...]]:
     """A ``commands`` key: folder patterns, listed files and the folders.
 
     An object map serves nothing, and says so; like any declared ``commands``

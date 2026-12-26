@@ -58,7 +58,12 @@ def _commit(repo, root, body, parents, message):
     repo.index.add_all()
     repo.index.write()
     return repo.create_commit(
-        "refs/heads/main", SIGNATURE, SIGNATURE, message, repo.index.write_tree(), parents
+        "refs/heads/main",
+        SIGNATURE,
+        SIGNATURE,
+        message,
+        repo.index.write_tree(),
+        parents,
     )
 
 
@@ -197,7 +202,9 @@ def test_a_subdirectory_is_the_plugins_root_and_not_the_fetchs(origin, tmp_path)
 
 @pytest.mark.unit
 def test_a_subdirectory_that_is_not_in_the_tree_fails_the_plugin(origin, tmp_path):
-    knowledge_base = KnowledgeBase(_config(origin, subdir="nowhere"), tmp_path / "cache")
+    knowledge_base = KnowledgeBase(
+        _config(origin, subdir="nowhere"), tmp_path / "cache"
+    )
 
     plugin = knowledge_base.status["plugins"]["library"]
     assert plugin["status"] == "failed"
@@ -376,7 +383,9 @@ def test_a_marketplace_in_a_submodule_says_so(submodules, tmp_path):
     knowledge_base = KnowledgeBase(config, tmp_path / "cache")
 
     status = knowledge_base.status
-    assert status["libraries"]["market"]["error"] == "marketplace market could not be read"
+    assert (
+        status["libraries"]["market"]["error"] == "marketplace market could not be read"
+    )
     assert status["marketplaces"]["market"]["error"] == _in_a_submodule(
         "vendored", f"lab://{name}"
     )
@@ -406,13 +415,24 @@ def test_both_loaders_name_a_submodule(submodules, tmp_path):
         (b"\tpath =\n\tnowhere\n", "nowhere"),
         (b"\tpath = nowhere\n\xff\n", "nowhere"),
     ],
-    ids=["no file", "a longer name", "a last segment", "the root", "no value", "not UTF-8"],
+    ids=[
+        "no file",
+        "a longer name",
+        "a last segment",
+        "the root",
+        "no value",
+        "not UTF-8",
+    ],
 )
-def test_a_path_gitmodules_does_not_list_is_not_a_directory(gitmodules, subdir, tmp_path):
+def test_a_path_gitmodules_does_not_list_is_not_a_directory(
+    gitmodules, subdir, tmp_path
+):
     """A submodule the file has no entry for cannot be told from a missing folder."""
     if gitmodules is not None:
         (tmp_path / ".gitmodules").write_bytes(gitmodules)
-    assert not_in(subdir, "lab://r", tmp_path) == f"{subdir} is not a directory in lab://r"
+    assert (
+        not_in(subdir, "lab://r", tmp_path) == f"{subdir} is not a directory in lab://r"
+    )
 
 
 @pytest.mark.unit

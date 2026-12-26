@@ -36,7 +36,9 @@ from tests.test_assembly import (
 def _plugin(tmp_path, name, marketplace="m", needs=()):
     """A plugin of `marketplace` (None: declared) needing `needs`, each a
     name or a (name, marketplace) pair."""
-    deps = tuple(Dependency(*n) if isinstance(n, tuple) else Dependency(n) for n in needs)
+    deps = tuple(
+        Dependency(*n) if isinstance(n, tuple) else Dependency(n) for n in needs
+    )
     pid = name if marketplace is None else f"{name}@{marketplace}"
     return pid, fake_plugin(
         name, tmp_path, id=pid, marketplace=marketplace, dependencies=deps
@@ -48,9 +50,7 @@ def _index(tmp_path, *specs):
 
 
 def _pick(*own, switch=True, main=None):
-    library = LibraryConfig(
-        name="lib", plugins=list(own), resolveDependencies=switch
-    )
+    library = LibraryConfig(name="lib", plugins=list(own), resolveDependencies=switch)
     return Pick(library, tuple(own), (), main)
 
 
@@ -64,9 +64,7 @@ def _pull(pick, plugins, states=None):
 
 
 def test_drawio_pulls_in_modeling(tmp_path):
-    plugins = _index(
-        tmp_path, ("drawio", "ts", ["modeling"]), ("modeling", "ts")
-    )
+    plugins = _index(tmp_path, ("drawio", "ts", ["modeling"]), ("modeling", "ts"))
 
     pulled = _pull(_pick("drawio@ts"), plugins, _states("ts"))
 
@@ -88,9 +86,7 @@ def test_a_chain_is_followed_breadth_first(tmp_path):
 
 
 def test_two_askers_are_both_listed(tmp_path):
-    plugins = _index(
-        tmp_path, ("a", "m", ["c"]), ("b", "m", ["c"]), ("c", "m")
-    )
+    plugins = _index(tmp_path, ("a", "m", ["c"]), ("b", "m", ["c"]), ("c", "m"))
 
     pulled = _pull(_pick("a@m", "b@m"), plugins)
 
@@ -136,9 +132,7 @@ def test_an_own_pick_keeps_its_place_and_is_not_listed(tmp_path):
 
 
 def test_a_declared_plugins_bare_name_is_a_declared_plugin(tmp_path):
-    plugins = _index(
-        tmp_path, ("kit", None, ["core"]), ("core", None), ("core", "m")
-    )
+    plugins = _index(tmp_path, ("kit", None, ["core"]), ("core", None), ("core", "m"))
 
     pulled = _pull(_pick("kit"), plugins)
 
@@ -175,9 +169,7 @@ def test_a_configured_name_never_answers_for_another_catalogue(tmp_path):
 
 
 def test_two_catalogues_sharing_a_name_answer_in_marketplace_order(tmp_path):
-    plugins = _index(
-        tmp_path, ("p", "m", [("x", "shared")]), ("x", "a"), ("x", "b")
-    )
+    plugins = _index(tmp_path, ("p", "m", [("x", "shared")]), ("x", "a"), ("x", "b"))
     states = [
         MarketplaceState(name="a", fetch="a", catalogue_name="shared"),
         MarketplaceState(name="b", fetch="b", catalogue_name="shared"),
@@ -252,11 +244,7 @@ def test_resolve_dependencies_defaults_on():
         is False
     )
     config = Config.model_validate(
-        {
-            "marketplaces": [
-                {"name": "m", "source": "file:///tmp/m", "library": True}
-            ]
-        }
+        {"marketplaces": [{"name": "m", "source": "file:///tmp/m", "library": True}]}
     )
     assert config.served_libraries[0].resolve_dependencies is True
 
@@ -562,7 +550,11 @@ async def test_health_shows_an_unresolved_dependency(talent):
     health = await _health(kb)
 
     assert health["libraries"]["diagrams"]["unresolved"] == [
-        {"plugin": "drawio@ts", "dependency": "nope", "reason": "ts lists no plugin nope"},
+        {
+            "plugin": "drawio@ts",
+            "dependency": "nope",
+            "reason": "ts lists no plugin nope",
+        },
         {
             "plugin": "drawio@ts",
             "dependency": "x@elsewhere",
@@ -681,7 +673,8 @@ async def test_the_cap_keeps_own_picks_first(talent):
     _skill(talent, "other/skills/other-two", "other-two")
     _manifest(talent / "other", "other", ["modeling"])
     kb = KnowledgeBase(
-        _ts(talent, {"name": "diagrams", "plugins": ["other@ts"]}), talent.parent / "cache"
+        _ts(talent, {"name": "diagrams", "plugins": ["other@ts"]}),
+        talent.parent / "cache",
     )
 
     with serve_http(kb) as url:

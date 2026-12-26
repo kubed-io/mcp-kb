@@ -76,7 +76,13 @@ def agents_tree(tmp_path: Path) -> AgentsTree:
                         "name": "drawio",
                         "source": "./plugins/drawio",
                         "category": "diagrams",
-                        "keywords": ["drawio", "diagrams.net", "diagrams", "mxgraph", "mcp"],
+                        "keywords": [
+                            "drawio",
+                            "diagrams.net",
+                            "diagrams",
+                            "mxgraph",
+                            "mcp",
+                        ],
                     },
                     {
                         "name": "extra",
@@ -160,7 +166,10 @@ def test_a_description_has_its_whitespace_collapsed(tmp_path):
     ("text", "reason"),
     [
         ("---\nname: a\n---\nBody\n", "its description must be a non-empty string"),
-        ("---\nname: 3\ndescription: d\n---\nBody\n", "its name must be a non-empty string"),
+        (
+            "---\nname: 3\ndescription: d\n---\nBody\n",
+            "its name must be a non-empty string",
+        ),
         (
             "---\nname: a\ndescription: ''\n---\nBody\n",
             "its description must be a non-empty string",
@@ -253,7 +262,10 @@ def test_agent_skip_rows_are_the_layers(tmp_path):
 
     skipped = kb.status["plugins"]["extra@drawio"]["skipped"]
     assert skipped == [
-        {"path": "agents/broken.md", "reason": "its description must be a non-empty string"},
+        {
+            "path": "agents/broken.md",
+            "reason": "its description must be a non-empty string",
+        },
         {
             "path": "agents/latin.md",
             "reason": "'utf-8' codec can't decode byte 0xe9 in position 11:"
@@ -274,7 +286,9 @@ def test_agent_skip_rows_are_the_layers(tmp_path):
 def test_a_nameless_agent_serves_under_its_stem_and_is_not_skipped(tmp_path):
     """Review Focus 2: no frontmatter ``name`` is the file's stem, not a skip."""
     kb = _kit_agent(
-        tmp_path, _agent("a"), **{"agents/helper.md": "---\ndescription: d\n---\nBody.\n"}
+        tmp_path,
+        _agent("a"),
+        **{"agents/helper.md": "---\ndescription: d\n---\nBody.\n"},
     )
 
     assert "kit_helper" in _served(kb)
@@ -306,10 +320,13 @@ def test_an_agent_only_the_layer_finds_is_not_served(tmp_path, monkeypatch, capl
     kbs = [
         r.getMessage() for r in caplog.records if r.name == "kubed.mcp_kb.mcp.skills"
     ]
-    assert kbs.count(
-        "agent file agents/a.md of plugin kit is not served:"
-        " kb's harvest did not find it"
-    ) == 1
+    assert (
+        kbs.count(
+            "agent file agents/a.md of plugin kit is not served:"
+            " kb's harvest did not find it"
+        )
+        == 1
+    )
     assert kb.status["plugins"]["kit"]["agents"] == 0
 
 
@@ -598,7 +615,7 @@ def _mix(tree: AgentsTree) -> Config:
                     "name": "mix",
                     "plugins": ["drawio@drawio", "extra@drawio", "extra@other"],
                 },
-            ]
+            ],
         }
     )
 
@@ -743,9 +760,7 @@ def test_a_conflicting_plugin_serves_no_agents(tmp_path):
     _entries(
         tree,
         before=[("first", {"commands/draw.md": command})],
-        after=[
-            ("copy", {"commands/draw.md": command, "agents/c.md": _agent("clone")})
-        ],
+        after=[("copy", {"commands/draw.md": command, "agents/c.md": _agent("clone")})],
     )
 
     knowledge_base = tree.knowledge_base(tmp_path / "cache")
@@ -850,9 +865,9 @@ def test_the_definition(tmp_path):
     assert definition["modelRoutingHint"] == {"role": "medium", "vision": False}
     assert definition["tools"] == []
     assert definition["_meta"][AGENT_META] == KB_META
-    assert definition["_meta"]["io.kubed/agent"]["frontmatter"] == KB_META[
-        "frontmatter"
-    ]
+    assert (
+        definition["_meta"]["io.kubed/agent"]["frontmatter"] == KB_META["frontmatter"]
+    )
 
 
 def test_a_blank_body_and_no_model_leave_their_fields_out(tmp_path):
@@ -1076,7 +1091,9 @@ def test_an_out_of_scope_agent_is_absent(tmp_path):
             for name in ("drawio_diagrammer", "nobody"):
                 with pytest.raises(MCPError) as error:
                     await ext_request(client, "agents/get", name=name)
-                failures.append((error.value.code, error.value.message, error.value.data))
+                failures.append(
+                    (error.value.code, error.value.message, error.value.data)
+                )
         return failures
 
     with serve_http(knowledge_base) as url:

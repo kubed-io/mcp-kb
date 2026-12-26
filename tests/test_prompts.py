@@ -199,7 +199,10 @@ async def test_a_missing_required_argument_is_refused(skills_dir, prompts_dir, c
             with pytest.raises(MCPError) as caught:
                 await client.get_prompt("flatsource_hello", {})
     assert caught.value.error.code == INVALID_PARAMS
-    assert caught.value.error.message == "Prompt 'flatsource_hello' needs the argument who."
+    assert (
+        caught.value.error.message
+        == "Prompt 'flatsource_hello' needs the argument who."
+    )
     assert not [r for r in caplog.records if r.levelno >= logging.INFO]
 
 

@@ -25,6 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `/health` counts the rules served, in total, for each library and for each plugin.
+- **Sign in, off by default:** set `AUTH_TOKEN`, the `OIDC_*` issuer or both, and `/mcp` and `/reindex` ask for a bearer.
+
+### Fixed
+
+- An index read through a gateway prefix no longer names a skill that can't be read under that prefix.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

@@ -9,13 +9,14 @@ import frontmatter
 import pygit2
 import pytest
 from kubed.mcp import DeliverySettings, load_config
+from pydantic import BaseModel
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.app import create_app
 from kubed.mcp_kb.catalogue import harvest
 from kubed.mcp_kb.catalogue.prompts import parse_prompt, stem
 from kubed.mcp_kb.catalogue.skills import LibraryFiles, load_skills
-from kubed.mcp_kb.config import SECTIONS, Config
+from kubed.mcp_kb.config import SECTIONS, Config, components
 from kubed.mcp_kb.plugins import Fetch, Globs, Plugin
 
 # The WebDAV server fixture lives in its own module -- it is a server, not a
@@ -39,7 +40,12 @@ def commit_all(root: Path, message: str = "seed") -> str:
     repo.index.add_all()
     repo.index.write()
     oid = repo.create_commit(
-        "refs/heads/main", SIGNATURE, SIGNATURE, message, repo.index.write_tree(), parents
+        "refs/heads/main",
+        SIGNATURE,
+        SIGNATURE,
+        message,
+        repo.index.write_tree(),
+        parents,
     )
     return str(oid)
 
@@ -148,6 +154,20 @@ def extension_kb(config: Config, cache: Path) -> KnowledgeBase:
     """
     loaded = load_config(
         sections=SECTIONS, config=[config, DeliverySettings(via="extension")]
+    )
+    kb = KnowledgeBase(loaded.config, cache)
+    _APPS[kb] = create_app(kb, loaded=loaded)
+    return kb
+
+
+def kb_with_sign_in(config: Config, cache: Path, *settings: BaseModel) -> KnowledgeBase:
+    """A knowledge base whose app loads kb's components, as ``main`` does.
+
+    ``settings`` are sections loaded over ``config``: kubed-mcp's ``AuthSettings``
+    or ``OidcSettings`` set sign-in, and with none nothing is set.
+    """
+    loaded = load_config(
+        sections=SECTIONS, components=components(), config=[config, *settings]
     )
     kb = KnowledgeBase(loaded.config, cache)
     _APPS[kb] = create_app(kb, loaded=loaded)
@@ -420,7 +440,11 @@ def make_config(
             if libraries is not None and name not in libraries:
                 continue
             path = base / name
-            source = f"file://{path}" if refresh is None else f"local://{path.relative_to('/')}"
+            source = (
+                f"file://{path}"
+                if refresh is None
+                else f"local://{path.relative_to('/')}"
+            )
             if is_prompts:
                 declared = [
                     {
@@ -443,9 +467,11 @@ def make_config(
                 ]
             plugins += declared
             members.setdefault(name, []).extend(p["name"] for p in declared)
-    sources = [] if refresh is None else [
-        {"name": "local", "url": "file:///", "refresh": refresh}
-    ]
+    sources = (
+        []
+        if refresh is None
+        else [{"name": "local", "url": "file:///", "refresh": refresh}]
+    )
     return Config.model_validate(
         {
             "sources": sources,

@@ -133,9 +133,7 @@ async def test_a_lone_entry_is_main_whatever_its_path(tmp_path, where):
         tmp_path,
         plugins=[{"name": "n8n-house", "source": f"file://{tmp_path / 'house'}"}],
         marketplaces=[{"name": "n8n", "source": f"file://{market}"}],
-        libraries=[
-            {"name": "n8n", "marketplace": "n8n", "plugins": ["n8n-house"]}
-        ],
+        libraries=[{"name": "n8n", "marketplace": "n8n", "plugins": ["n8n-house"]}],
     )
 
     assert _library(kb, "n8n").main == "x@n8n"

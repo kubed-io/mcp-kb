@@ -6,8 +6,11 @@ from pathlib import Path
 
 import pytest
 from kubed.mcp import TelemetrySettings, config_schema
-from pydantic import ValidationError
+from kubed.mcp.auth import AuthSettings, OidcSettings
+from pydantic import SecretStr, ValidationError
+from starlette.testclient import TestClient
 
+from kubed.mcp_kb.app import create_app
 from kubed.mcp_kb.config import (
     CREDENTIAL_REFUSAL,
     SECTIONS,
@@ -23,6 +26,7 @@ from kubed.mcp_kb.config import (
     load,
     schema,
 )
+from kubed.mcp_kb.server import KnowledgeBase
 
 SKETCH = """
 sources:
@@ -106,7 +110,11 @@ def test_the_sketch_config_parses(tmp_path):
     config = load_file(write(tmp_path, SKETCH))
 
     assert [s.name for s in config.sources] == ["nextcloud", "github"]
-    assert [p.name for p in config.plugins] == ["drive", "team-notes", "homelab-prompts"]
+    assert [p.name for p in config.plugins] == [
+        "drive",
+        "team-notes",
+        "homelab-prompts",
+    ]
     assert [lib.name for lib in config.libraries] == [
         "penpot",
         "grafana",
@@ -187,9 +195,7 @@ def test_an_undeclared_source_name_is_a_key_error(tmp_path):
 
 
 def test_a_file_source_needs_no_auth_and_no_scheme_entry(tmp_path):
-    config = load_file(
-        write(tmp_path, "sources:\n- name: local\n  url: file:///srv\n")
-    )
+    config = load_file(write(tmp_path, "sources:\n- name: local\n  url: file:///srv\n"))
     assert config.source("local").backend == "file"
 
 
@@ -216,9 +222,7 @@ def test_a_refused_load_carries_no_unscrubbed_context(tmp_path):
 
 def test_a_relative_file_url_is_refused(tmp_path):
     with pytest.raises(ConfigError, match="absolute"):
-        load_file(
-            write(tmp_path, "sources:\n- name: a\n  url: file://relative/path\n")
-        )
+        load_file(write(tmp_path, "sources:\n- name: a\n  url: file://relative/path\n"))
 
 
 @pytest.mark.parametrize("name", ["Bad", "-a", "a-", "a" * 65, "a/b", ".."])
@@ -661,9 +665,7 @@ def test_duplicate_source_names_are_refused(tmp_path):
 
 
 def test_duplicate_plugin_names_are_refused(tmp_path):
-    text = (
-        "plugins:\n- name: a\n  source: file:///a\n- name: a\n  source: file:///b\n"
-    )
+    text = "plugins:\n- name: a\n  source: file:///a\n- name: a\n  source: file:///b\n"
     with pytest.raises(ConfigError, match="duplicate"):
         load_file(write(tmp_path, text))
 
@@ -947,7 +949,9 @@ def test_kb_serves_stdio_or_http_alone(transport):
 
 def test_a_files_transport_is_refused_by_its_file(tmp_path):
     path = write(tmp_path, "transport: sse\n")
-    with pytest.raises(ConfigError, match=re.escape(f"transport (file {path}): kb serves")):
+    with pytest.raises(
+        ConfigError, match=re.escape(f"transport (file {path}): kb serves")
+    ):
         load(["--config-file", str(path)], environ={})
 
 
@@ -1003,18 +1007,29 @@ def test_log_level_reads_case_insensitively_and_a_flag_beats_it():
 @pytest.mark.unit
 def test_graceful_timeout_is_a_server_item():
     assert load([], environ={}).config.server.graceful_timeout == 15
-    assert load([], environ={"GRACEFUL_TIMEOUT": "30"}).config.server.graceful_timeout == 30
+    assert (
+        load([], environ={"GRACEFUL_TIMEOUT": "30"}).config.server.graceful_timeout
+        == 30
+    )
     flagged = load(["--graceful-timeout", "5"], environ={"GRACEFUL_TIMEOUT": "30"})
     assert flagged.config.server.graceful_timeout == 5
 
 
 def test_the_schema_is_the_composed_one():
     published = schema()
-    assert published == config_schema(*SECTIONS)
+    assert published == config_schema(*SECTIONS, AuthSettings, OidcSettings)
     props = published["properties"]
     assert {
-        "sources", "plugins", "libraries", "cache_dir",
-        "transport", "server", "telemetry", "delivery",
+        "sources",
+        "plugins",
+        "libraries",
+        "cache_dir",
+        "transport",
+        "server",
+        "telemetry",
+        "delivery",
+        "auth",
+        "oidc",
     } <= set(props)
     assert "serving" not in props
     assert (
@@ -1024,13 +1039,85 @@ def test_the_schema_is_the_composed_one():
     ) == ("stdio", "TRANSPORT", "--transport")
     assert props["transport"]["enum"] == ["stdio", "http", "sse", "streamable-http"]
     assert (props["sources"]["env"], props["sources"]["arg"]) == (
-        "KB_SOURCES", "--sources"
+        "KB_SOURCES",
+        "--sources",
     )
     assert (props["cache_dir"]["env"], props["cache_dir"]["arg"]) == (
-        "CACHE_DIR", "--cache-dir"
+        "CACHE_DIR",
+        "--cache-dir",
     )
     server = published["$defs"]["Server"]["properties"]
     assert server["host"]["default"] == "0.0.0.0"
     assert "transport" not in server
     profiles = published["$defs"]["Telemetry"]["properties"]["profiles"]
     assert profiles["sensitive"] is True and "default" not in profiles
+
+
+# -- sign-in (CFG-22, CFG-23, CFG-24) ------------------------------------------
+
+
+def _post_mcp(tmp_path, environ, bearer=None, *, before=None):
+    loaded = load([], environ=environ)
+    app = create_app(KnowledgeBase(loaded.config, tmp_path / "cache"), loaded=loaded)
+    if before:
+        before()
+    headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
+    with TestClient(app.server.http_app()) as http:
+        return http.post("/mcp", headers=headers, json={}).status_code
+
+
+def test_a_token_from_the_environment_closes_mcp(tmp_path):
+    env = {"AUTH_TOKEN": "s3cret"}
+    assert _post_mcp(tmp_path, env) == 401
+    assert _post_mcp(tmp_path, env, "s3cret") != 401
+
+
+def test_a_token_is_read_once(tmp_path, monkeypatch):
+    def change():
+        monkeypatch.setenv("AUTH_TOKEN", "other")
+
+    env = {"AUTH_TOKEN": "s3cret"}
+    assert _post_mcp(tmp_path, env, "s3cret", before=change) != 401
+    assert _post_mcp(tmp_path, env, "other", before=change) == 401
+
+
+def test_each_way_sets_the_token_and_the_issuer(tmp_path):
+    def token(loaded):
+        return loaded.config.auth.token.get_secret_value()
+
+    assert token(load([], environ={"AUTH_TOKEN": "t1"})) == "t1"
+    assert token(load(["--auth-token", "t2"], environ={})) == "t2"
+    path = write(tmp_path, "auth:\n  token: t3\n")
+    assert token(load(["--config-file", str(path)], environ={})) == "t3"
+    assert load([], environ={"AUTH_TOKEN": ""}).config.auth.token is None
+    with pytest.raises(ValidationError, match="token"):
+        AuthSettings(token=SecretStr(""))
+
+    items = {
+        "issuer": "https://id.example.com",
+        "audience": "kb",
+        "jwks_uri": "https://id.example.com/jwks",
+        "roles_claim": "groups",
+    }
+    by_env = load(
+        [],
+        environ={f"OIDC_{k.upper()}": v for k, v in items.items()}
+        | {"OIDC_ROLES": "a, b,"},
+    )
+    argv = ["--oidc-roles", "a, b,"]
+    for k, v in items.items():
+        argv += ["--oidc-" + k.replace("_", "-"), v]
+    by_flag = load(argv, environ={})
+    for loaded in (by_env, by_flag):
+        oidc = loaded.config.oidc
+        assert oidc.issuer == "https://id.example.com"
+        assert oidc.audience == "kb"
+        assert oidc.jwks_uri == "https://id.example.com/jwks"
+        assert oidc.roles == ["a", "b"]
+        assert oidc.roles_claim == "groups"
+
+
+def test_roles_alone_leave_oidc_off(tmp_path):
+    env = {"OIDC_ROLES": "mcp"}
+    assert load([], environ=env).config.oidc.roles == ["mcp"]
+    assert _post_mcp(tmp_path, env) != 401

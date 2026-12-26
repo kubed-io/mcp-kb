@@ -1022,7 +1022,12 @@ def _of(knowledge_base: KnowledgeBase, entry: str) -> set[str]:
 
 def test_an_entry_naming_a_group_folder_serves_every_skill_in_it(talent):
     assert _of(talent, "group") == {
-        "grafana-lgtm", "loki", "tempo", "mimir", "pyroscope", "alloy",
+        "grafana-lgtm",
+        "loki",
+        "tempo",
+        "mimir",
+        "pyroscope",
+        "alloy",
     }
 
 

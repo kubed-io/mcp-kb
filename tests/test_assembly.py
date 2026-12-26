@@ -231,6 +231,7 @@ async def test_a_library_whose_marketplace_is_missing_says_so(market, tmp_path):
         "prompts": 0,
         "files": 0,
         "agents": 0,
+        "rules": 0,
         "error": "marketplace obs could not be read",
     }
     assert health["marketplaces"]["obs"]["error"] == "no marketplace.json under lgtm"
@@ -418,8 +419,11 @@ def manifested(tmp_path):
         root,
         "sp/.claude-plugin/plugin.json",
         json.dumps(
-            {"keywords": ["tdd", "testing"], "description": "From the manifest.",
-             "version": "9.9"}
+            {
+                "keywords": ["tdd", "testing"],
+                "description": "From the manifest.",
+                "version": "9.9",
+            }
         ),
     )
     _write(root, "sp/commands/plan.md", "---\ndescription: Plan.\n---\nPlan.\n")
@@ -428,7 +432,9 @@ def manifested(tmp_path):
         "sp/agents/helper.md",
         "---\nname: helper\ndescription: Helps.\n---\nHelp.\n",
     )
-    _catalog(root, {"name": "sp", "source": "./sp", "version": "1.0", "tags": ["entry"]})
+    _catalog(
+        root, {"name": "sp", "source": "./sp", "version": "1.0", "tags": ["entry"]}
+    )
     commit_all(root)
     return root
 
@@ -466,7 +472,9 @@ async def test_a_manifests_keywords_tag_nothing(manifested, tmp_path):
 
     port = _free_port()
     server = uvicorn.Server(
-        uvicorn.Config(server_of(kb).http_app(), host="127.0.0.1", port=port, log_level="error")
+        uvicorn.Config(
+            server_of(kb).http_app(), host="127.0.0.1", port=port, log_level="error"
+        )
     )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
@@ -669,6 +677,7 @@ async def test_a_marketplace_subdir_symlinked_out_of_the_tree_is_the_librarys_er
         "prompts": 0,
         "files": 0,
         "agents": 0,
+        "rules": 0,
         "error": "marketplace far could not be read",
     }
     assert health["marketplaces"]["far"]["error"] == (
@@ -877,7 +886,7 @@ async def test_a_bad_subdir_fails_only_a_held_plugin(market, tmp_path):
     assert held_row["status"] == "failed" and held_row["error"]
     loose = kb.status["plugins"]["loose"]
     assert loose["status"] == "listed"
-    absent = {"error", "root", "built", "skills", "prompts", "files", "agents"}
+    absent = {"error", "root", "built", "skills", "prompts", "files", "agents", "rules"}
     assert absent.isdisjoint(loose)
 
 
@@ -1149,14 +1158,17 @@ def test_fetched_descriptions_are_scrubbed(tmp_path):
     plugins = [fake_plugin("p", tmp_path, description=f"see {secret}")]
     lib = {"name": "lib", "marketplace": "m", "plugins": ["p"]}
     assert "hunter2" not in _assembled(tmp_path, lib, plugins).description
-    assert "hunter2" not in _assembled(
-        tmp_path,
-        lib,
-        plugins,
-        marketplaces={
-            "m": MarketplaceState("m", "lab://market", description=f"see {secret}")
-        },
-    ).description
+    assert (
+        "hunter2"
+        not in _assembled(
+            tmp_path,
+            lib,
+            plugins,
+            marketplaces={
+                "m": MarketplaceState("m", "lab://market", description=f"see {secret}")
+            },
+        ).description
+    )
 
 
 def test_notes_and_list_skills_carry_through(tmp_path):
@@ -1174,8 +1186,13 @@ def test_a_snapshot_strips_library_text_before_the_index_uses_it(tmp_path):
     plugin = fake_plugin("p", tmp_path)
     skills = tuple(
         Skill(
-            name=n, library="", folder="", description=f"{n}.", path=tmp_path / n,
-            plugin="p", root=tmp_path,
+            name=n,
+            library="",
+            folder="",
+            description=f"{n}.",
+            path=tmp_path / n,
+            plugin="p",
+            root=tmp_path,
         )
         for n in ("a", "b")
     )
@@ -1227,7 +1244,6 @@ def test_a_blank_description_falls_through_to_the_next_tier(
     picks = pick_libraries(config, [plugin], marketplaces=states)
     [lib] = assemble_libraries(picks, [plugin], marketplaces=states)
     assert lib.description == "P words."
-
 
 
 async def test_selector_ignores_library_categories(market, tmp_path):
@@ -1286,7 +1302,10 @@ async def test_a_private_and_a_public_marketplace_serve_side_by_side(tmp_path):
 
     assert health["plugins"]["a@public"]["fetch"].startswith("pub://")
     assert health["plugins"]["b@private"]["fetch"].startswith("priv://")
-    assert await _skills(kb) == ["skill://both/a/a/SKILL.md", "skill://both/b/b/SKILL.md"]
+    assert await _skills(kb) == [
+        "skill://both/a/a/SKILL.md",
+        "skill://both/b/b/SKILL.md",
+    ]
 
 
 async def test_the_selector_reads_marketplaces_in_their_declared_order(tmp_path):
@@ -1438,7 +1457,9 @@ def test_a_marketplace_shows_its_catalogue_name_only_when_it_differs(tmp_path):
 
 
 def test_a_marketplace_error_is_logged_once(caplog):
-    after = {"marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "gone"}}}
+    after = {
+        "marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "gone"}}
+    }
 
     with caplog.at_level(logging.INFO, logger="kubed.mcp_kb.catalogue.snapshot"):
         log_changes({}, after)
@@ -1448,11 +1469,48 @@ def test_a_marketplace_error_is_logged_once(caplog):
         ("WARNING", "marketplace m: gone")
     ]
 
-    changed = {"marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "moved"}}}
+    changed = {
+        "marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "moved"}}
+    }
     with caplog.at_level(logging.INFO, logger="kubed.mcp_kb.catalogue.snapshot"):
         log_changes(after, changed)
 
     assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
         ("WARNING", "marketplace m: gone"),
         ("WARNING", "marketplace m: moved"),
+    ]
+
+
+# A library entry as /health shapes it, serving one rule.
+RULED = {"skills": 1, "prompts": 0, "files": 0, "agents": 0, "rules": 1}
+
+
+def _library_lines(caplog, before, after):
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="kubed.mcp_kb.catalogue.snapshot"):
+        log_changes(before, after)
+    return [(r.levelname, r.getMessage()) for r in caplog.records]
+
+
+def test_a_change_in_rules_alone_logs_the_library_line(caplog):
+    """HTTP-57: the library line names its rules after its agents."""
+    lines = _library_lines(
+        caplog,
+        {"libraries": {"x": RULED}},
+        {"libraries": {"x": {**RULED, "rules": 2}}},
+    )
+    assert lines == [
+        ("INFO", "library x is serving 1 skill, 0 prompts, 0 files and 2 rules")
+    ]
+    agent = {**RULED, "agents": 1}
+    lines = _library_lines(
+        caplog,
+        {"libraries": {"x": agent}},
+        {"libraries": {"x": {**agent, "rules": 2}}},
+    )
+    assert lines == [
+        (
+            "INFO",
+            "library x is serving 1 skill, 0 prompts, 0 files, 1 agent and 2 rules",
+        )
     ]

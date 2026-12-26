@@ -316,7 +316,11 @@ async def test_a_skipped_skills_own_files_neither_serve_nor_fail_the_plugin(tmp_
     config = Config.model_validate(
         {
             "plugins": [
-                {"name": "lib", "source": f"file://{root}", "files": ["skills/bad/**/*"]}
+                {
+                    "name": "lib",
+                    "source": f"file://{root}",
+                    "files": ["skills/bad/**/*"],
+                }
             ],
             "libraries": [{"name": "lib", "plugins": ["lib"]}],
         }
@@ -327,7 +331,9 @@ async def test_a_skipped_skills_own_files_neither_serve_nor_fail_the_plugin(tmp_
     assert status["status"] == "ok"
     assert [entry["path"] for entry in status["skipped"]] == ["skills/bad"]
     async with Client(server_of(kb)) as client:
-        assert "body" in (await client.read_resource("skill://lib/good/SKILL.md"))[0].text
+        assert (
+            "body" in (await client.read_resource("skill://lib/good/SKILL.md"))[0].text
+        )
         with pytest.raises(Exception, match="not found"):
             await client.read_resource("skill://lib/skills/bad/notes.md")
 
@@ -414,7 +420,9 @@ async def test_a_skill_folder_the_layer_skips_is_a_row(tmp_path, caplog):
     assert "Fine." in await _read(kb, "skill://lib/src/ok/SKILL.md")
 
 
-async def test_a_skill_folder_kb_did_not_find_is_said_once(tmp_path, caplog, monkeypatch):
+async def test_a_skill_folder_kb_did_not_find_is_said_once(
+    tmp_path, caplog, monkeypatch
+):
     """A skill folder the layer skips that kb's harvest never found is not the
     plugin's row, as an agent file's is not (D4); kb says it once, in the
     layer's place."""

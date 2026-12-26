@@ -141,10 +141,7 @@ def test_a_scope_is_truthy_as_soon_as_it_narrows():
 
 
 def test_a_repeated_parameter_is_any_of_and_a_comma_is_all_of(on_http):
-    on_http(
-        query="category=design&category=engineering"
-        "&tag=runbooks,oncall&tag=loki"
-    )
+    on_http(query="category=design&category=engineering&tag=runbooks,oncall&tag=loki")
     scope = requested_scope()
 
     assert scope.categories == frozenset({"design", "engineering"})

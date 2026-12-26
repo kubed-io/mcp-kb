@@ -269,8 +269,7 @@ def test_traversal_cannot_walk_out_of_a_skill(catalogue):
         "skill://deepsource/plugin-a/gamma/../../README.md"
     ) == catalogue.read("skill://deepsource/README.md")
     assert (
-        catalogue.read("skill://deepsource/plugin-a/gamma/../../../etc/passwd")
-        is None
+        catalogue.read("skill://deepsource/plugin-a/gamma/../../../etc/passwd") is None
     )
 
 
@@ -279,7 +278,9 @@ def test_a_skill_file_is_not_reachable_as_a_library_file(catalogue):
     """The two spaces must not overlap, or skill scoping could be bypassed."""
     assert served(catalogue, "skill://deepsource/plugin-a/gamma/SKILL.md") is not None
     pinned = Scope("deepsource", categories=frozenset({"nope"}))
-    assert served(catalogue, "skill://deepsource/plugin-a/gamma/SKILL.md", pinned) is None
+    assert (
+        served(catalogue, "skill://deepsource/plugin-a/gamma/SKILL.md", pinned) is None
+    )
 
 
 @pytest.mark.unit
@@ -338,6 +339,90 @@ def test_mime_types_follow_the_content(catalogue):
 def test_a_files_row_is_tagged_with_its_library(catalogue):
     """A ``_files.md`` row is tagged with its own library and "index", sorted."""
     assert catalogue.entries()[0].tags == ("deepsource", "index")
+
+
+# -- under a gateway prefix (SKL-69) ------------------------------------------
+
+# What kubed-mcp's ``prefixed`` writes for ``kb+``: three characters an address.
+KB = ("kb+", lambda text: text.replace("skill://", "skill://kb/"))
+# And for ``a+``: two.
+A = ("a+", lambda text: text.replace("skill://", "skill://a/"))
+
+
+def _describe(skills_dir, path, description):
+    """Give the skill at ``path`` under ``skills_dir`` the YAML ``description``."""
+    name = path.rsplit("/", 1)[-1]
+    (skills_dir / path).mkdir(parents=True, exist_ok=True)
+    (skills_dir / path / "SKILL.md").write_text(
+        f"---\nname: {name}\ndescription: {description}\n---\nBody.\n"
+    )
+
+
+def _catalogue_of(skills_dir):
+    skills = load_all_skills(skills_dir)
+    return Catalogue(SkillIndex(skills), build_library_files(skills_dir))
+
+
+def _named(catalogue, uri="skill://flatsource/alpha"):
+    """Whether ``catalogue``'s index, directory and hint name the skill at ``uri``."""
+    library = uri.rsplit("/", 1)[0]
+    index = catalogue.read(f"{library}/_index.md") or ""
+    rows = [e.uri for e in catalogue.directory(library) or []]
+    return (
+        f"{uri}/SKILL.md" in index,
+        uri in rows,
+        catalogue.hint(uri) is not None,
+    )
+
+
+@pytest.mark.unit
+def test_under_a_prefix_a_skill_past_the_limit_is_in_no_index(skills_dir):
+    # 1022 characters, one address: 1025 under kb+, 1024 under a+, the limit itself.
+    _describe(skills_dir, "flatsource/alpha", "skill://flatsource " + "x" * 1003)
+    catalogue = _catalogue_of(skills_dir)
+
+    assert _named(catalogue) == (True, True, True)
+    assert _named(catalogue.under(*KB)) == (False, False, False)
+    assert _named(catalogue.under(*A)) == (True, True, True)
+
+
+@pytest.mark.unit
+def test_a_folder_index_counts_no_skill_a_prefix_leaves_out(skills_dir):
+    _describe(skills_dir, "deepsource/skills/plugin-a/epsilon", "Fifth skill.")
+    _describe(
+        skills_dir,
+        "deepsource/skills/plugin-a/gamma",
+        "skill://flatsource " + "x" * 1003,
+    )
+    catalogue = _catalogue_of(skills_dir)
+    row = "skill://deepsource/plugin-a/_index.md: "
+
+    assert f"{row}2 skills\n" in catalogue.read("skill://deepsource/_index.md")
+    assert f"{row}1 skill\n" in catalogue.under(*KB).read(
+        "skill://deepsource/_index.md"
+    )
+
+
+@pytest.mark.unit
+def test_the_limit_measures_the_description_as_written(skills_dir):
+    # 1022 characters as written, 1021 with its two spaces collapsed to one:
+    # 1025 and 1024 under kb+.
+    _describe(
+        skills_dir, "flatsource/alpha", '"skill://flatsource  ' + "x" * 1002 + '"'
+    )
+    catalogue = _catalogue_of(skills_dir)
+
+    assert _named(catalogue.under(*KB)) == (False, False, False)
+
+
+@pytest.mark.unit
+def test_under_with_nothing_past_the_limit_is_the_catalogue_itself(skills_dir):
+    (skills_dir / "flatsource" / "beta" / "SKILL.md").write_text(
+        "---\nname: beta\n---\nBody.\n"
+    )
+    catalogue = _catalogue_of(skills_dir)
+
+    assert catalogue.under(*KB) is catalogue
 
 
 # -- library text -------------------------------------------------------------
@@ -453,7 +538,11 @@ def test_selected_gives_an_untexted_library_a_bare_text_in_name_order():
     cat = Catalogue(
         SkillIndex(skills), LibraryFiles(), libraries=[LibraryText("k", "D.")]
     )
-    assert cat.selected() == [LibraryText("k", "D."), LibraryText("m"), LibraryText("z")]
+    assert cat.selected() == [
+        LibraryText("k", "D."),
+        LibraryText("m"),
+        LibraryText("z"),
+    ]
 
 
 @pytest.mark.unit
@@ -478,7 +567,9 @@ def test_library_index_opens_with_its_text():
     head, rest = before.split("\n\n", 1)
     assert after == f"{head}\n\nD.\nN.\n\n{rest}"
     assert after.startswith("# lib — 2 skills\n\nD.\nN.\n\n")
-    assert texted.read("skill://lib/f/_index.md") == plain.read("skill://lib/f/_index.md")
+    assert texted.read("skill://lib/f/_index.md") == plain.read(
+        "skill://lib/f/_index.md"
+    )
     bare = Catalogue(SkillIndex(skills), LibraryFiles(), libraries=[LibraryText("lib")])
     assert bare.read("skill://lib/_index.md") == before
 

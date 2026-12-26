@@ -122,7 +122,9 @@ def test_it_replaces_local_loader(tmp_path):
 
     assert isinstance(loader, ServedTrees)
     record = knowledge_base._fetches[f"file://{plain}"]
-    assert loader.materialise(f"file://{plain}") == plugin_root(Path(record.root), "", {})
+    assert loader.materialise(f"file://{plain}") == plugin_root(
+        Path(record.root), "", {}
+    )
     with pytest.raises(ValueError, match="file"):
         mcp.add_loader(
             ServedTrees(

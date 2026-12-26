@@ -526,8 +526,21 @@ these: the plugin layer leaves them out, and one reads as nothing (SKL-3). A ski
 hint or rewritten name points at it. The server logs why, once. kb's catalogue is narrowed to what
 the plugin layer serves once per generation, and again after a live re-read (SKL-37). A skill that
 fails only in one view's build, such as under a prefix that takes its description past 1024
-characters, does not read under that view and prefix, and kb's indexes, hints and rewritten names
-under it still name it.
+characters, does not read under that view and prefix. One that fails for its description is in
+none of kb's indexes, hints or instructions' skill names under that prefix (SKL-69). One that fails
+for any other reason is still named in them, and kb's rewritten names under a prefix may name
+either.
+
+**SKL-69.** kb works out for itself which skills a request's prefix takes past SKL-45's
+1024 characters: a skill whose `description` as served, which is its frontmatter's as written
+(SKL-60), is longer than 1024 characters once `kubed.mcp.gateway.prefixed` writes that prefix into
+it, as the plugin layer does (SKL-41). Under that prefix such a skill is treated as absent by
+kb's indexes, hints and instructions: it is in no `_index.md` or `_index.json`, no index's skill
+count (SKL-17, SKL-18) counts it, a read of its directory fails as one of an absent skill does
+(SKL-35), and the instructions' skill names (INS-12) leave it out. Under
+every other prefix, and with none, it is named as before. A request with no prefix costs no such
+check. A live edit to a description reaches the check at the next rebuild, as it reaches a
+listing (SRC-24).
 
 **SKL-46.** An entry describes one conforming skill:
 

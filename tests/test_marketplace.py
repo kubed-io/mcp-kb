@@ -333,9 +333,7 @@ def test_a_url_entry_resolves_through_the_source_that_prefixes_it(tmp_path):
     plugin = only(
         read(
             tmp_path,
-            entry(
-                source={"source": "url", "url": "https://gitlab.com/group/repo.git"}
-            ),
+            entry(source={"source": "url", "url": "https://gitlab.com/group/repo.git"}),
         )
     )
 
@@ -351,9 +349,7 @@ def test_a_url_entrys_git_suffix_does_not_cost_a_second_clone(tmp_path):
     plugin = only(
         read(
             tmp_path,
-            entry(
-                source={"source": "url", "url": "https://gitlab.com/group/repo.git"}
-            ),
+            entry(source={"source": "url", "url": "https://gitlab.com/group/repo.git"}),
             config=here,
         )
     )

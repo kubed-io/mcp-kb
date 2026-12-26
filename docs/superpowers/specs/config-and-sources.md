@@ -65,8 +65,9 @@ the config file with CONFIG_FILE`. `--config` is an unknown flag (CFG-7).
 
 **CFG-4.** The file is YAML with four optional top-level lists `sources`,
 `marketplaces`, `plugins` and `libraries`, a `cache_dir`, a `transport`, and the mappings `server`,
-`telemetry` (CFG-15) and `delivery` (CFG-19). An empty file, or none, is a valid config with all four
-lists empty, kb's run defaults, and every telemetry signal off.
+`telemetry` (CFG-15), `delivery` (CFG-19), `auth` (CFG-22) and `oidc` (CFG-23). An empty file, or
+none, is a valid config with all four lists empty, kb's run defaults, every telemetry signal off
+and no sign-in.
 
 ```yaml
 sources:
@@ -170,6 +171,24 @@ kubed-mcp.
 delivery:
   via: extension
 ```
+
+## Sign-in
+
+**CFG-22.** The optional `auth` mapping is kubed-mcp's `auth` section (its AUTH-3),
+with the one item `token`, set by `AUTH_TOKEN` and `--auth-token` (CFG-1). It is unset by
+default. The token is a credential: it never reaches a log, an error, the index, `/health` or a
+served body, and a config error that names it does not quote it (CFG-8). A blank value leaves it
+unset; an empty one given in code is a config error.
+
+**CFG-23.** The optional `oidc` mapping is kubed-mcp's `oidc` section
+(its AUTH-4), with `issuer`, `audience`, `jwks_uri`, `roles` and `roles_claim`, each set by its
+`OIDC_*` variable and `--oidc-*` flag (CFG-1). `issuer`, `audience` and `jwks_uri` are set
+together or not at all; one or two of them set is a config error that names the missing ones, and
+the server does not start (CFG-7). With none of the three set, OIDC is off.
+
+**CFG-24.** `auth` and `oidc` are read once, when the server is built, so a new
+token or issuer takes a restart. Neither changes what is fetched or harvested, so a restart that
+changes only them rebuilds no fetch. Who gets in is HTTP-23's and HTTP-54's.
 
 ## Sources
 

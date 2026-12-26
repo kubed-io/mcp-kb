@@ -207,12 +207,18 @@ def test_the_shipped_config_loads_the_shipped_shape(tmp_path):
     assert all(status == "ok" for status in statuses.values()), statuses
     assert len(knowledge_base.resources.files("penpot")) == 2
     assert sorted(knowledge_base.status["libraries"]) == [
-        "grafana", "n8n", "penpot", "superpowers",
+        "grafana",
+        "n8n",
+        "penpot",
+        "superpowers",
     ]
     assert knowledge_base.status["libraries"]["penpot"]["plugins"] == [
-        "penpot@penpot", "penpot-shared",
+        "penpot@penpot",
+        "penpot-shared",
     ]
-    assert not any("error" in lib for lib in knowledge_base.status["libraries"].values())
+    assert not any(
+        "error" in lib for lib in knowledge_base.status["libraries"].values()
+    )
 
 
 def test_a_marketplace_entry_brings_its_own_plugin_and_its_own_words(tmp_path):
@@ -221,7 +227,8 @@ def test_a_marketplace_entry_brings_its_own_plugin_and_its_own_words(tmp_path):
     knowledge_base = KnowledgeBase(_rewritten_config(tmp_path), tmp_path / "cache")
 
     assert knowledge_base.status["libraries"]["grafana"]["plugins"] == [
-        "grafana-lgtm@grafana", "grafana-cloud@grafana",
+        "grafana-lgtm@grafana",
+        "grafana-cloud@grafana",
     ]
     entry = knowledge_base.status["plugins"]["grafana-lgtm@grafana"]
     assert (entry["category"], entry["tags"]) == ("observability", ["lgtm"])
@@ -229,7 +236,9 @@ def test_a_marketplace_entry_brings_its_own_plugin_and_its_own_words(tmp_path):
     # plugin.json declares select nothing.
     superpowers = knowledge_base.status["plugins"]["superpowers@superpowers"]
     assert (superpowers["category"], superpowers["tags"], superpowers["keywords"]) == (
-        None, [], [],
+        None,
+        [],
+        [],
     )
 
 

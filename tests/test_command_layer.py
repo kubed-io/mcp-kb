@@ -133,8 +133,7 @@ async def test_every_leading_part_of_a_namespace_is_a_folder(tmp_path):
     assert "prompt://lib/top.md: D." in index.splitlines()
     assert "prompt://lib/sub: A folder of prompts in lib/sub" in index.splitlines()
     assert (
-        await _text(both, "prompt://lib/sub/_index.md")
-        == "prompt://lib/sub/x.md: D.\n"
+        await _text(both, "prompt://lib/sub/_index.md") == "prompt://lib/sub/x.md: D.\n"
     )
 
     only = _nested(tmp_path / "b", main=False)
@@ -143,8 +142,7 @@ async def test_every_leading_part_of_a_namespace_is_a_folder(tmp_path):
         == "prompt://lib/sub: A folder of prompts in lib/sub\n"
     )
     assert (
-        await _text(only, "prompt://lib/sub/_index.md")
-        == "prompt://lib/sub/x.md: D.\n"
+        await _text(only, "prompt://lib/sub/_index.md") == "prompt://lib/sub/x.md: D.\n"
     )
 
 

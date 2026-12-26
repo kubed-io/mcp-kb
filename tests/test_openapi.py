@@ -12,6 +12,8 @@ import jsonschema
 import pytest
 import yaml
 from kubed.mcp import load_config
+from kubed.mcp.auth import AuthSettings
+from pydantic import SecretStr
 from starlette.testclient import TestClient
 
 from kubed.mcp_kb import KnowledgeBase
@@ -19,7 +21,7 @@ from kubed.mcp_kb.app import create_app
 from kubed.mcp_kb.config import SECTIONS, Config, Server
 from kubed.mcp_kb.sources import SourceError, SourceLoader
 from kubed.mcp_kb.spec import build_spec
-from tests.conftest import key_of, make_config, server_of
+from tests.conftest import kb_with_sign_in, key_of, make_config, server_of
 
 pytestmark = pytest.mark.unit
 
@@ -132,10 +134,68 @@ def test_it_is_openapi_31():
     assert build_spec()["openapi"] == "3.1.0"
 
 
-def test_the_document_validates():
+@pytest.mark.parametrize("sign_in", [False, True])
+def test_the_validator_takes_both_variants(sign_in):
     """Validated with a real validator, not just eyeballed."""
     validator = pytest.importorskip("openapi_spec_validator")
-    validator.validate(build_spec())
+    validator.validate(build_spec(sign_in=sign_in))
+
+
+def test_nothing_set_declares_no_scheme():  # HTTP-21
+    spec = build_spec()
+    assert spec["security"] == []
+    assert "securitySchemes" not in spec["components"]
+    assert "Unauthorized" not in spec["components"]["schemas"]
+    reindex = spec["paths"]["/reindex"]["post"]
+    assert "security" not in reindex
+    assert "401" not in reindex["responses"]
+
+
+def test_signed_in_declares_one_bearer_scheme():  # HTTP-59
+    spec = build_spec(sign_in=True)
+    assert spec["security"] == []
+    schemes = spec["components"]["securitySchemes"]
+    assert list(schemes) == ["bearer"]
+    assert set(schemes["bearer"]) == {"type", "scheme", "description"}
+    assert (schemes["bearer"]["type"], schemes["bearer"]["scheme"]) == (
+        "http",
+        "bearer",
+    )
+    reindex = spec["paths"]["/reindex"]["post"]
+    assert reindex["security"] == [{"bearer": []}]
+    refused = reindex["responses"]["401"]
+    assert refused["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/Unauthorized"
+    }
+    assert "WWW-Authenticate" in refused["headers"]
+
+
+@pytest.mark.parametrize("token", [None, "s3cret"])
+def test_the_served_document_is_the_checked_variant(skills_dir, cache, token):  # D3
+    given = () if token is None else (AuthSettings(token=SecretStr(token)),)
+    kb = kb_with_sign_in(make_config(skills_dir), cache, *given)
+    with TestClient(server_of(kb).http_app()) as http:
+        served = yaml.safe_load(http.get("/openapi.yaml").text)
+    assert served == build_spec(sign_in=token is not None)
+    assert ("securitySchemes" in served["components"]) is (token is not None)
+
+
+def test_a_real_refusal_matches_the_documented_401(skills_dir, cache):
+    kb = kb_with_sign_in(
+        make_config(skills_dir), cache, AuthSettings(token=SecretStr("s3cret"))
+    )
+    spec = build_spec(sign_in=True)
+    documented = spec["paths"]["/reindex"]["post"]["responses"]["401"]
+    with TestClient(server_of(kb).http_app()) as http:
+        refused = http.post("/reindex")
+    assert refused.status_code == 401
+    schema = {
+        **spec["components"]["schemas"]["Unauthorized"],
+        "components": spec["components"],
+    }
+    jsonschema.validate(refused.json(), schema)
+    assert {name.lower() for name in documented["headers"]} <= set(refused.headers)
+    assert refused.headers["WWW-Authenticate"] == "Bearer"
 
 
 # kubed-mcp's probes: its own routes, described only in its own document.
@@ -151,7 +211,9 @@ def test_every_registered_route_kb_owns_is_documented(knowledge_base):
     temporarily (`@mcp.custom_route("/throwaway", methods=["GET"])`) and
     watching it fail before removing it again.
     """
-    registered = {route.path for route in server_of(knowledge_base)._additional_http_routes}
+    registered = {
+        route.path for route in server_of(knowledge_base)._additional_http_routes
+    }
     assert registered - PROBES - {"/openapi.yaml"} == set(build_spec()["paths"])
 
 
@@ -187,6 +249,24 @@ def test_with_openapi_on_kubed_mcps_document_answers(skills_dir, cache):  # HTTP
     assert "/reindex" not in document["paths"]
 
 
+def test_with_openapi_on_and_a_token_kubed_mcps_document_stays_open_and_leaves_out_reindex(
+    skills_dir, cache
+):  # HTTP-18, HTTP-56, HTTP-58
+    kb = kb_with_sign_in(
+        make_config(skills_dir),
+        cache,
+        Server(openapi=True),
+        AuthSettings(token=SecretStr("s3cret")),
+    )
+    with TestClient(server_of(kb).http_app()) as http:
+        served = http.get("/openapi.yaml")
+        assert http.get("/openapi.json").status_code == 200
+        assert http.get("/config.schema.json").status_code == 200
+        assert http.post("/reindex").status_code == 401
+    assert served.status_code == 200
+    assert "/reindex" not in yaml.safe_load(served.text)["paths"]
+
+
 def test_with_openapi_off_kbs_document_answers_after_start(knowledge_base):
     with TestClient(server_of(knowledge_base).http_app()) as http:
         served = http.get("/openapi.yaml")
@@ -198,17 +278,49 @@ def test_each_status_documents_every_field_report_can_produce():
     """Every key `snapshot.status[...]` or `snapshot.stats(key)` can add."""
     schemas = build_spec()["components"]["schemas"]
     assert set(schemas["FetchStatus"]["properties"]) == {
-        "status", "built", "fingerprint", "live", "error", "revalidated",
-        "fetched", "cooling",
+        "status",
+        "built",
+        "fingerprint",
+        "live",
+        "error",
+        "revalidated",
+        "fetched",
+        "cooling",
     }
     assert set(schemas["PluginStatus"]["properties"]) == {
-        "status", "fetch", "root", "category", "tags", "keywords", "version",
-        "libraries", "skills", "prompts", "files", "agents", "built", "error",
-        "skipped", "notes", "corrected",
+        "status",
+        "fetch",
+        "root",
+        "category",
+        "tags",
+        "keywords",
+        "version",
+        "libraries",
+        "skills",
+        "prompts",
+        "files",
+        "agents",
+        "rules",
+        "built",
+        "error",
+        "skipped",
+        "notes",
+        "corrected",
     }
     assert set(schemas["LibraryStatus"]["properties"]) == {
-        "description", "categories", "plugins", "skills", "prompts", "files",
-        "agents", "error", "conflicts", "renamed", "unserved", "dependencies",
+        "description",
+        "categories",
+        "plugins",
+        "skills",
+        "prompts",
+        "files",
+        "agents",
+        "rules",
+        "error",
+        "conflicts",
+        "renamed",
+        "unserved",
+        "dependencies",
         "unresolved",
     }
 
@@ -216,8 +328,17 @@ def test_each_status_documents_every_field_report_can_produce():
 def test_health_documents_every_top_level_field():
     health = build_spec()["components"]["schemas"]["Health"]
     fields = {
-        "status", "generation", "built", "skills", "prompts", "agents",
-        "marketplaces", "libraries", "plugins", "fetches",
+        "status",
+        "generation",
+        "built",
+        "skills",
+        "prompts",
+        "agents",
+        "rules",
+        "marketplaces",
+        "libraries",
+        "plugins",
+        "fetches",
     }
     assert set(health["properties"]) == fields
     assert set(health["required"]) == fields
@@ -294,7 +415,11 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
     assert body["libraries"]["ghost"]["error"]
     assert body["libraries"]["needy"]["dependencies"] == {"deepsource": ["needy"]}
     assert body["libraries"]["needy"]["unresolved"] == [
-        {"plugin": "needy", "dependency": "nope", "reason": "no plugin named nope is declared"}
+        {
+            "plugin": "needy",
+            "dependency": "nope",
+            "reason": "no plugin named nope is declared",
+        }
     ]
     assert body["marketplaces"]["shop"]["name"] == "upstream"
     assert body["marketplaces"]["shop"]["skipped"]
@@ -375,11 +500,13 @@ async def test_a_failed_fetch_carries_only_its_status_and_error(every_status):
     is checked here rather than the field list, which a superset satisfies."""
     transport = httpx.ASGITransport(app=server_of(every_status).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
-        fetches = (await http.get("/health")).json()["components"]["catalogue"]["fetches"]
+        fetches = (await http.get("/health")).json()["components"]["catalogue"][
+            "fetches"
+        ]
 
-    assert [
-        set(info) for info in fetches.values() if info["status"] == "failed"
-    ] == [{"status", "error"}]
+    assert [set(info) for info in fetches.values() if info["status"] == "failed"] == [
+        {"status", "error"}
+    ]
     for info in fetches.values():
         if info["status"] != "failed":
             assert info["built"] and info["fingerprint"] is not None
@@ -411,6 +538,8 @@ async def test_health_counts_the_agents_and_validates(tmp_path):
 
     assert health["agents"] == 5
     assert reindex["agents"] == 5
+    assert health["rules"] == 0
+    assert reindex["rules"] == 0
     assert health["libraries"]["drawio"]["renamed"]
     validate("Health", health)
     validate("Reindex", reindex)
@@ -419,13 +548,23 @@ async def test_health_counts_the_agents_and_validates(tmp_path):
 def test_an_unserved_agent_validates_against_the_library_schema():
     row = {"plugin": "extra@drawio", "path": "agents/a.md", "reason": "taken"}
     library = {
-        "description": "d", "categories": [], "plugins": [], "skills": 0,
-        "prompts": 0, "agents": 0, "files": 0, "unserved": [row],
+        "description": "d",
+        "categories": [],
+        "plugins": [],
+        "skills": 0,
+        "prompts": 0,
+        "agents": 0,
+        "rules": 0,
+        "files": 0,
+        "unserved": [row],
         "renamed": {"diagrammer@extra": "drawio has diagrammer"},
     }
     validate("LibraryStatus", library)
     with pytest.raises(jsonschema.ValidationError):
         validate("LibraryStatus", {**library, "unserved": [{"plugin": "x"}]})
+    without_rules = {k: v for k, v in library.items() if k != "rules"}
+    with pytest.raises(jsonschema.ValidationError):
+        validate("LibraryStatus", without_rules)
 
 
 def test_without_the_distribution_the_version_is_the_placeholder(monkeypatch):

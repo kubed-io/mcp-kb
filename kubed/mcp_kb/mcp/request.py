@@ -36,6 +36,7 @@ TAG_HEADER = "kb-tag"
 TAG_ALIAS = "x-skill-tags"
 TAG_PARAM_ALIAS = "tags"
 
+
 def _read(
     header: str,
     param: str,
@@ -78,8 +79,6 @@ def requested_scope() -> Scope:
     library = _read(LIBRARY_HEADER, LIBRARY_PARAM, LIBRARY_ALIAS)
     return Scope.parse(
         library[0] if library else "",
-        _read(
-            CATEGORY_HEADER, CATEGORY_PARAM, CATEGORY_ALIAS, CATEGORY_PARAM_ALIAS
-        ),
+        _read(CATEGORY_HEADER, CATEGORY_PARAM, CATEGORY_ALIAS, CATEGORY_PARAM_ALIAS),
         _read(TAG_HEADER, TAG_PARAM, TAG_ALIAS, TAG_PARAM_ALIAS),
     )

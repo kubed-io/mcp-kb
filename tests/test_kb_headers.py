@@ -27,7 +27,15 @@ ALPHA = ["skill://alpha/_files.md", "skill://alpha/one/SKILL.md"]
 # (setting, new header, new param, old header, old param, value, uris it gives)
 SETTINGS = [
     ("library", "Kb-Library", "library", "X-Skill-Library", None, "gamma", GAMMA),
-    ("category", "Kb-Category", "category", "X-Skill-Categories", "categories", "dev", DEV),
+    (
+        "category",
+        "Kb-Category",
+        "category",
+        "X-Skill-Categories",
+        "categories",
+        "dev",
+        DEV,
+    ),
     ("tag", "Kb-Tag", "tag", "X-Skill-Tags", "tags", "x", ALPHA),
 ]
 IDS = [row[0] for row in SETTINGS]
@@ -72,7 +80,10 @@ async def test_new_header_beats_its_alias_for_the_prefix(server_url):  # noqa: F
 
 async def test_precedence_runs_header_then_param(server_url):  # noqa: F811
     # old header beats new param; new param beats old param
-    assert await _uris(f"{server_url}?library=alpha", {"X-Skill-Library": "gamma"}) == GAMMA
+    assert (
+        await _uris(f"{server_url}?library=alpha", {"X-Skill-Library": "gamma"})
+        == GAMMA
+    )
     assert await _uris(f"{server_url}?category=dev&categories=ops", {}) == DEV
 
 
