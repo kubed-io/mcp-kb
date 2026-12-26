@@ -31,7 +31,7 @@ if TYPE_CHECKING:
         PluginConfig,
         SourceConfig,
     )
-    from .manifest import Components
+    from .manifest import Components, Dependency
 
 
 @dataclass(frozen=True)
@@ -136,6 +136,10 @@ class Plugin:
     # ``plugin.json`` off disk, so ``entry_for`` hands it each ``served``, and
     # ``QuietSelection`` drops its note that ``upstream`` is no folder (SRC-57).
     moved_skills: tuple[tuple[str, str], ...] = ()
+    # The plugins this one needs (PLG-28). ``marketplace._plugin`` sets the
+    # entry's; ``with_manifest`` then makes it the manifest's items, then the
+    # entry's, each once.
+    dependencies: tuple[Dependency, ...] = ()
     # A marketplace entry as its catalogue publishes it, less ``source``: what
     # kubed-mcp merges with the plugin's ``plugin.json``. None for a declared
     # plugin. Not compared or hashed, as a dict cannot be, and everything it

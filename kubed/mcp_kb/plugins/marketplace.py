@@ -162,6 +162,7 @@ def _plugin(
     where, subdir = _where(
         raw.get("source"), fetch=fetch, address=address, config=config, own=own
     )
+    entry = _components(raw)
     return Plugin(
         id=f"{name}@{marketplace.name}",
         name=name,
@@ -174,7 +175,8 @@ def _plugin(
         subdir=subdir,
         globs=Globs(),
         marketplace=marketplace.name,
-        entry=_components(raw),
+        entry=entry,
+        dependencies=entry.dependencies,
         strict=raw.get("strict") is not False,
         manifest_entry={k: v for k, v in raw.items() if k != "source"},
     )

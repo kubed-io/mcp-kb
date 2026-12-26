@@ -72,9 +72,15 @@ class Library:
 
     ``plugins`` is the union the config described -- the marketplace's
     entries, then the ``plugins:`` list, then the selector's matches --
-    deduplicated in that order. ``error`` is why part of that could not be
-    resolved (the marketplace could not be read, a named plugin does not
-    exist); the library still serves the rest.
+    deduplicated in that order, then the plugins those depend on (LIB-34).
+    ``error`` is why part of that could not be resolved (the marketplace
+    could not be read, a named plugin does not exist); the library still
+    serves the rest.
+
+    ``dependencies`` maps each plugin pulled in to the ids that asked for it
+    (LIB-37), and ``unresolved`` holds one ``{plugin, dependency, reason}`` row
+    per dependency that named no plugin (LIB-36): the pick's, as
+    ``pull_dependencies`` left them.
 
     ``main`` is the id of the plugin whose skills sit at ``<library>/<name>``,
     or None: every other plugin's sit at ``<library>/<plugin name>/<name>``
@@ -91,6 +97,8 @@ class Library:
     notes: str = ""
     list_skills: bool = True
     categories: tuple[str, ...] = ()
+    dependencies: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    unresolved: tuple[Mapping[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -388,7 +396,8 @@ def with_manifest(
       the entry's appended to the manifest's, and a default folder they leave
       unread is noted (PLG-23);
     - only a Claude-format plugin -- one with a manifest, or a marketplace
-      entry -- has agents at all.
+      entry -- has agents at all;
+    - ``dependencies`` are the manifest's, then the entry's, each once (PLG-28).
 
     ``None`` for a kind is ``harvest.DEFAULTS``, or for skills the scan alone.
     A manifest that does not parse raises, and so does a ``strict: false``
@@ -476,6 +485,9 @@ def with_manifest(
         completed = replace(
             completed,
             description=plugin.description or manifest.description or "",
+            dependencies=tuple(
+                dict.fromkeys((*found.dependencies, *listed.dependencies))
+            ),
             # Claude Code's calculatePluginVersion: plugin.json beats an entry;
             # a declared plugin's own `version:` is the operator's override.
             version=(manifest.version or plugin.version)
@@ -655,12 +667,20 @@ class Pick:
     the names it picks that no plugin answers to (LIB-6); and ``main`` its main
     plugin's id, or None (SKL-59), decided here so that nothing a fetch brings
     can move an address.
+
+    ``dependencies`` maps each plugin pulled in through a dependency to the ids
+    that asked for it, in the order found; a pick's own plugin is never a key
+    (LIB-37). ``unresolved`` holds one ``{plugin, dependency, reason}`` row for
+    each dependency that named no plugin, scrubbed (LIB-36). Both are empty until
+    ``pull_dependencies`` fills them in.
     """
 
     library: LibraryConfig
     plugins: tuple[str, ...]
     missing: tuple[str, ...]
     main: str | None
+    dependencies: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    unresolved: tuple[Mapping[str, str], ...] = ()
 
 
 def pick_libraries(
@@ -732,7 +752,8 @@ def assemble_libraries(
     ``plugins`` is every plugin, the held ones completed by their manifests:
     only a held plugin's description is read, for the third tier of a
     library's description, which is the first non-empty of: configured, its
-    marketplace's, its plugins' joined by newlines (LIB-23).
+    marketplace's, its plugins' joined by newlines (LIB-23). Its plugins are
+    every one it holds, so the plugins pulled in follow its own picks there.
 
     A library picking a marketplace whose catalogue could not be read says
     only LIB-12's line, and the marketplace's own ``error`` and its skips are
@@ -764,6 +785,8 @@ def assemble_libraries(
                 plugins=pick.plugins,
                 main=pick.main,
                 error=scrub("; ".join(problems)) or None,
+                dependencies=pick.dependencies,
+                unresolved=pick.unresolved,
             )
         )
     return libraries
@@ -1084,6 +1107,10 @@ def _serve_library(
         entry["error"] = lib.error
     if conflicts:
         entry["conflicts"] = conflicts
+    if lib.dependencies:
+        entry["dependencies"] = {k: list(v) for k, v in lib.dependencies.items()}
+    if lib.unresolved:
+        entry["unresolved"] = [dict(row) for row in lib.unresolved]
     return entry, skills
 
 

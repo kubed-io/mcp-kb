@@ -9,21 +9,40 @@ What it says is *not* trusted as a path. A published manifest is fetched
 content, and a component path that escapes the plugin root is dropped rather
 than raised: one bad entry must not cost the whole plugin, and nothing outside
 the root may be served whatever a manifest asks for.
+
+``dependencies`` is the eighth field read: the plugins this one needs, each a
+``Dependency`` (PLG-28). An item that is no plugin name is dropped with a note
+that quotes nothing.
 """
 
 from __future__ import annotations
 
 import glob
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from ..catalogue.harvest import readable
+from ..config import NAME
 
 MANIFEST_FILES = (".claude-plugin/plugin.json", "plugin.json")
 
 
 COMPONENT_KEYS = ("skills", "commands", "agents", "hooks", "outputStyles", "themes")
+
+
+@dataclass(frozen=True)
+class Dependency:
+    """A plugin another plugin needs: its name, and the marketplace it is in."""
+
+    name: str
+    marketplace: str | None = None
+
+    def __str__(self) -> str:
+        if self.marketplace is None:
+            return self.name
+        return f"{self.name}@{self.marketplace}"
 
 
 @dataclass(frozen=True)
@@ -40,6 +59,7 @@ class Components:
     mcp_servers: tuple[str, ...] = ()  # names from an inline object
     mcp_files: tuple[str, ...] = ()  # paths a string mcpServers names
     named: frozenset[str] = frozenset()  # which of COMPONENT_KEYS are present
+    dependencies: tuple[Dependency, ...] = ()
     notes: tuple[str, ...] = ()
 
 
@@ -105,6 +125,7 @@ def read_components(data: dict) -> Components:
     commands, command_files, command_dirs = _commands(data.get("commands"), notes)
     agents = _agents(data.get("agents"), notes)
     servers, files = _mcp(data.get("mcpServers"), notes)
+    dependencies = _dependencies(data.get("dependencies"), notes)
     return Components(
         skills=skills,
         commands=commands,
@@ -114,8 +135,46 @@ def read_components(data: dict) -> Components:
         mcp_servers=servers,
         mcp_files=files,
         named=frozenset(key for key in COMPONENT_KEYS if key in data),
+        dependencies=dependencies,
         notes=tuple(notes),
     )
+
+
+def _dependencies(value: object, notes: list[str]) -> tuple[Dependency, ...]:
+    """The ``dependencies`` list (PLG-28): names, never trusted as anything else.
+
+    An item is ``<name>``, ``<name>@<marketplace>`` split at its first ``@``, or
+    an object with a string ``name`` and, when the key is there, a string
+    ``marketplace``. A ``version`` is never read. Each kept part is a plugin
+    name, and a dropped item is noted by its position alone.
+    """
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        raise ValueError("dependencies must be a list")
+    kept: list[Dependency] = []
+    for position, item in enumerate(value, 1):
+        found = _dependency(item)
+        if found is None:
+            notes.append(f"dependencies item {position} is not a plugin name")
+        else:
+            kept.append(found)
+    return tuple(dict.fromkeys(kept))
+
+
+def _dependency(item: object) -> Dependency | None:
+    if isinstance(item, str):
+        name, at, market = item.partition("@")
+        parts = (name, market) if at else (name,)
+    elif isinstance(item, dict):
+        parts = (item.get("name"),)
+        if "marketplace" in item:
+            parts = (*parts, item["marketplace"])
+    else:
+        return None
+    if not all(isinstance(part, str) and re.fullmatch(NAME, part) for part in parts):
+        return None
+    return Dependency(*parts)
 
 
 def _paths(value: object, field: str, notes: list[str]) -> tuple[str, ...] | None:

@@ -82,9 +82,8 @@ lists, in catalogue order. It holds its `skipped` rows (LIB-20) when there are a
 its catalogue cannot be read (LIB-12), and its catalogue's own `name` when that differs from the
 configured one (LIB-41). A `libraries` entry holds none of a marketplace's skips, and of a
 marketplace's error only LIB-12's one line. The shapes are the OpenAPI document's
-`MarketplaceStatus` and `LibraryStatus`. *(proposed)* A `libraries` entry also holds the
+`MarketplaceStatus` and `LibraryStatus`. A `libraries` entry also holds the
 `dependencies` map (LIB-37) and the `unresolved` rows (LIB-36), each present only when not empty.
-Mismatch: the code has no dependencies map and no unresolved rows.
 
 **HTTP-52.** A plugin that no library holds (LIB-42) has `status: listed`, its fetch
 key, its category and labels, and an empty `libraries`. It has no counts, `built`,
