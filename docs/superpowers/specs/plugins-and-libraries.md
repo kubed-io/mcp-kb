@@ -1,9 +1,10 @@
 # Plugins and libraries
 
 A **plugin** is a folder of skills, prompts and library files at an address under a source. A
-**library** picks plugins: from a marketplace, by name, or by query. This file covers how plugins
-are declared, how a `plugin.json` and a `marketplace.json` are read, how libraries resolve, and what
-happens when plugins collide. Sources and fetching are in
+**marketplace** lists plugins, and a **library** picks the ones it serves: every entry of one
+marketplace, by id, or by query, and what those depend on. This file covers how plugins and
+marketplaces are declared, how a `plugin.json` and a `marketplace.json` are read, how libraries
+resolve, what is fetched, and what happens when plugins collide. Sources and fetching are in
 [config-and-sources.md](config-and-sources.md); what a skill is, and the harvest conventions, are in
 [skills.md](skills.md); prompt dialects are in [prompts.md](prompts.md).
 
@@ -80,8 +81,10 @@ not a `commands` declaration. Dialects are in [prompts.md](prompts.md).
 **PLG-13.** A plugin's manifest is the first of `.claude-plugin/plugin.json` and `plugin.json`
 under its root. A manifest that is a symlink resolving outside the root is not read.
 
-**PLG-14.** Seven fields are read: `description`, `version`, `keywords`, `skills`, `commands`,
-`agents` and `mcpServers`. Every other field, `name` included, is ignored.
+**PLG-14.** *(proposed)* Eight fields are read: `description`, `version`, `keywords`, `skills`,
+`commands`, `agents`, `mcpServers` and `dependencies` (PLG-28). Every other field, `name` included,
+is ignored.
+Mismatch: the code reads seven, and ignores `dependencies`.
 
 **PLG-15.** A manifest that is not readable JSON, or not a JSON object, fails the plugin.
 `keywords`, `skills` and `agents` each take one string or a list of strings, and `commands` takes
@@ -94,12 +97,20 @@ dropped with a note (PLG-26) and the rest are kept. A `commands` path ending `.m
 any other names a directory, read recursively for `*.md` (PLG-25). Either is a path, not a glob
 (PLG-21).
 
+**PLG-28.** *(proposed)* A `dependencies` list, in a manifest or a marketplace entry, holds items
+that are each a string, `<name>` or `<name>@<marketplace>`, or an object with a string `name` and
+an optional string `marketplace` and `version`. Any other item is dropped with a note (PLG-26). A
+value that is not a list fails the plugin when a manifest holds it (PLG-15), and skips the entry
+when an entry holds it (LIB-19). `version` is ignored, and no note says so. A plugin's
+dependencies are its manifest's items, then its entry's, each once.
+
 **PLG-17.** The manifest and the marketplace entry complete the plugin, for declared plugins and
 marketplace entries alike. The manifest's `description` is used only when the plugin's own is
 empty. Its `version` overrides a marketplace entry's, as in Claude Code, while a declared plugin's
-own `version:` overrides the manifest's; either side fills in when the other has none. Its
-`keywords` are appended to the plugin's, duplicates dropped. Each kind of component is decided by
-the first rule that applies:
+own `version:` overrides the manifest's; either side fills in when the other has none.
+Its `keywords` count for nothing beyond PLG-15's check: a plugin's labels are what its declaration (PLG-2) or its
+entry (LIB-13) says, the same for a selector (LIB-43), a tag scope (SCP-14) and `/health`.
+Each kind of component is decided by the first rule that applies:
 
 | Kind | Rule |
 |---|---|
@@ -107,8 +118,8 @@ the first rule that applies:
 | prompts | a declared plugin's own `prompts:` is exactly what it serves (LIB-33); a manifest or an entry that sets `commands` serves the manifest's then the entry's, without the conventions (PLG-21, LIB-30); otherwise the conventions |
 | agents | a plugin with neither a manifest nor an entry has none (AGT-4); a manifest or an entry that sets `agents` names the manifest's then the entry's (PLG-22, LIB-30); otherwise the `agents/` folder |
 
-`files` never comes from a manifest or an entry. The manifest is read on every assembly, so its
-keywords reach selectors, scopes and `/health`.
+`files` never comes from a manifest or an entry. The manifest of a fetched plugin is read on every
+assembly.
 
 ## Inside one plugin
 
@@ -129,10 +140,10 @@ plugin serves.
 | a prompt | kb's command reader cannot parse it (PRM-4) |
 | an agent | the name its folders and frontmatter `name` build is not a usable name (AGT-5) |
 
-**PLG-19.** A plugin **fails** when its fetch has no servable tree, its root is refused (PLG-8), its
-manifest is refused (PLG-15), its entry conflicts with its manifest (LIB-31), or reading its files
-errors. A failed plugin serves nothing in any library and carries `status: failed` and an `error` in
-`/health`. No other plugin or library is affected.
+**PLG-19.** A plugin a library holds (LIB-42) **fails** when its fetch has no servable tree, its
+root is refused (PLG-8), its manifest is refused (PLG-15), its entry conflicts with its manifest
+(LIB-31), or reading its files errors. A failed plugin serves nothing in any library and carries
+`status: failed` and an `error` in `/health`. No other plugin or library is affected.
 
 ## Libraries
 
@@ -144,29 +155,41 @@ errors. A failed plugin serves nothing in any library and carries `status: faile
 | `description` | string | `""` |
 | `notes` | string | `""` |
 | `listSkills` | boolean | `true` |
-| `source` | an address (PLG-3) | none |
+| `marketplace` | the name of a marketplace (LIB-39) | none |
 | `plugins` | list of plugin ids | `[]` |
 | `pluginSelector` | `{categories: [..], tags: [..]}` | none |
 | `categories` | list of strings | `[]` |
+| `resolveDependencies` *(proposed)* | boolean | `true` |
 
-**LIB-2.** A library's plugins are the union of three ways to pick them: `source` (every entry of
-the marketplace there), `plugins` (by id) and `pluginSelector` (by query).
+Mismatch: the code has no resolveDependencies.
 
-**LIB-3.** Loading the config refuses a library with none of the three, a library with both
-`source` and `pluginSelector`, and a `plugins` item without `@` that names no declared plugin. An
-item with `@` names a marketplace entry and is not checked at load.
+**LIB-2.** A library's plugins are the union of three ways to pick them: `marketplace`
+(every entry of that marketplace), `plugins` (by id) and `pluginSelector` (by query). *(proposed)*
+Then the plugins those depend on are added (LIB-34).
+Mismatch: the code follows no dependency.
 
-**LIB-4.** Libraries resolve in two phases. First every marketplace is read and its entries join
-the declared plugins. Then each library resolves against that whole set, each plugin completed by
-its manifest: its marketplace's entries in catalogue order, then its `plugins` in listed order,
-then its selector's matches. Duplicates keep their first place.
+**LIB-3.** Loading the config refuses a library with none of the three, one with both
+`marketplace` and `pluginSelector`, a `marketplace` that names no declared marketplace, a `plugins`
+item without `@` that names no declared plugin, and an item `<entry>@<marketplace>` whose
+`<marketplace>` names no declared marketplace. Whether that marketplace lists the entry is known
+only once it is read (LIB-6). A library holding `source` is refused with
+`source is no longer a library key: declare the marketplace under marketplaces`.
 
-**LIB-5.** The selector runs over declared plugins in config order, then every marketplace's
-entries in library order, so a selector can gather entries from any marketplace.
+**LIB-4.** Libraries resolve in phases. First every marketplace's catalogue is read,
+and its entries join the declared plugins in one list. Then each library picks from that list: the
+entries of its `marketplace` in catalogue order, then its `plugins` in listed order, then its
+selector's matches. Duplicates keep their first place. Each plugin picked is then fetched and
+completed by its manifest (LIB-42). *(proposed)* The plugins it depends on are appended (LIB-34),
+each fetched and completed in turn.
+Mismatch: the code appends no dependency.
 
-**LIB-6.** A `plugins` item with `@` that matches no plugin is an `error` on the library,
-`no plugin named '<id>'; <library> publishes: <names>` (the list is left off when that marketplace
-publishes nothing). The rest of the library serves.
+**LIB-5.** The selector runs over declared plugins in config order, then every
+marketplace's entries in `marketplaces:` order, so a selector can gather entries from any
+marketplace.
+
+**LIB-6.** A `plugins` item `<entry>@<marketplace>` that matches no plugin is an `error`
+on the library, `no plugin named '<id>'; <marketplace> publishes: <names>` (the list is left off
+when that marketplace publishes nothing). The rest of the library serves.
 
 ## The selector
 
@@ -176,21 +199,51 @@ with no category matches no non-empty list. A comma inside a category is refused
 **LIB-8.** Each `tags` item is a group, and a comma inside an item means all of: `["ui,tokens",
 penpot]` is (ui and tokens) or penpot. Blank pieces are dropped.
 
-**LIB-9.** A plugin matches when its category matches and some tag group is a subset of its
-labels. An empty field constrains nothing, so `pluginSelector: {}` selects every plugin. A
+**LIB-9.** A plugin matches when its category matches and some tag group is a subset
+of its labels as they are known before a fetch (LIB-43). An empty field constrains nothing, so `pluginSelector: {}` selects every plugin. A
 selector never reads a library's `categories`.
+
+**LIB-43.** A selector reads only what is known before a fetch: a declared plugin's
+`category`, `tags` and `keywords`, and an entry's (LIB-13). A plugin's manifest never changes what a
+selector matches, since its `keywords` count for nothing (PLG-17).
 
 ## Marketplaces
 
-**LIB-10.** A library with a `source` is a marketplace library. Its marketplace root is the fetch's
-tree joined with the address's subdir.
+**LIB-39.** A marketplace is an entry under the top-level `marketplaces:` list with
+these keys. Any other key fails the config.
+
+| Key | Type | Default |
+|---|---|---|
+| `name` | string, same pattern as a plugin name, unique among marketplaces | required |
+| `source` | an address (PLG-3) | required |
+| `library` | boolean (LIB-40) | `false` |
+
+**LIB-10.** A marketplace's root is its fetch's tree joined with its address's
+subdir.
+
+**LIB-40.** A marketplace with `library: true` is also a library of its name, as if
+`libraries:` held `{name: <marketplace>, marketplace: <marketplace>}` with every other key at its
+default, so its description is the marketplace's (LIB-23). A library that needs a `description`,
+`notes`, `categories`, `listSkills: false` or `resolveDependencies: false` is written out under
+`libraries:` with `marketplace: <marketplace>` instead. Loading the config refuses `library: true`
+on a marketplace named `mcp-kb`, and a `libraries:` entry named like a marketplace with
+`library: true`. These libraries come after the `libraries:` list, in `marketplaces:` order.
+
+**LIB-41.** A marketplace's configured `name` is the one kb uses: in ids (LIB-13), in a
+library's `marketplace` and `plugins`, and in `/health`. When its catalogue's own `name` differs,
+`/health` shows that one under the marketplace (HTTP-51). *(proposed)* A dependency may name the
+marketplace by either (LIB-35): a name that is one marketplace's configured `name` never resolves to
+another, and of two marketplaces whose catalogues share a `name`, the first in `marketplaces:` order
+answers to it.
+Mismatch: no dependency is resolved, so nothing reads a catalogue's name.
 
 **LIB-11.** The catalogue is the first of `.claude-plugin/marketplace.json`,
 `.github/plugin/marketplace.json` and `.agents/plugins/marketplace.json` under that root. A file
 that is a symlink resolving outside the root is not read.
 
-**LIB-12.** When the catalogue cannot be read, the library carries an `error` and still serves its
-`plugins` list:
+**LIB-12.** When the catalogue cannot be read, the marketplace lists no plugin and
+carries an `error` in `/health` (HTTP-51). A library whose `marketplace` it is carries the `error`
+`marketplace <name> could not be read`, and a library still serves the rest of what it holds.
 
 | Case | `error` |
 |---|---|
@@ -202,11 +255,13 @@ that is a symlink resolving outside the root is not read.
 | the JSON is nested too deeply to parse | `<file> is nested too deeply to read` |
 | the JSON is not an object with a `plugins` list | `<file> must be an object holding a plugins list` |
 
-**LIB-13.** Each entry becomes a plugin with id `<entry name>@<library>`, and with the entry's
-`name`, `description` (`""` unless a string), `category` (a string or none), `tags` and `keywords`
-(lists; non-string items dropped, any other type read as empty) and `version`, which the plugin's
-own `plugin.json` overrides when it sets one (PLG-17). Other entry fields are ignored, except as
-LIB-14 and LIB-31 say.
+**LIB-13.** Each entry becomes a plugin with id `<entry name>@<marketplace>`, the
+marketplace's configured `name` (LIB-41), and with the entry's `name`, `description` (`""` unless a
+string), `category` (a string or none), `tags` and `keywords` (lists; non-string items dropped, any
+other type read as empty) and `version`, which the plugin's own `plugin.json` overrides when it sets
+one (PLG-17). Other entry fields are ignored, except as LIB-14 and LIB-31 say. *(proposed)* An entry's
+dependencies are read as PLG-28 says.
+Mismatch: the code ignores an entry's dependencies.
 
 **LIB-14.** An entry's `skills`, `commands`, `agents` and `mcpServers` are read as a manifest's are
 (PLG-15, PLG-16), except that a wrong type skips the entry (LIB-19) rather than failing it, and its
@@ -219,9 +274,15 @@ sets `files`.
 | Form | Read as |
 |---|---|
 | a string (`"./"`, `"./plugins/x"`) | a subdir under the marketplace's own subdir, in the marketplace's own fetch |
-| `{source: github, repo, sha\|ref}` | `repo` under the declared git source whose URL is `https://github.com` |
-| `{source: url, url, sha\|ref}` | the repository below the declared git source whose URL prefixes `url` |
+| `{source: github, repo, sha\|ref}` | `repo` under a declared git source whose URL is `https://github.com`, chosen by LIB-44 |
+| `{source: url, url, sha\|ref}` | the repository below a declared git source whose URL prefixes `url`, chosen by LIB-44 |
 | `{source: git-subdir, url, path, sha\|ref}` | as `url`, with `path` as the subdir |
+
+**LIB-44.** For a `github`, `url` or `git-subdir` entry, the declared git source is the
+marketplace's own one, the source its address's scheme names, when that one fits (its URL is
+`https://github.com`, or prefixes `url`), and otherwise the first declared source that fits, in
+config order. So a private marketplace read through a source with `auth` fetches its entries on
+that host through the same source.
 
 **LIB-16.** A string source drops `.` segments. Its `..` segments may climb back only through what
 it added, never above the marketplace's subdir.
@@ -248,11 +309,12 @@ names is executed or unpacked:
 | `git-subdir` with a blank `path` | `a git-subdir entry needs a path` |
 | `sha` or `ref` that is not a string | `<field> must be text naming a commit or a ref` |
 | `skills` or `agents` that is not a string or a list of strings, or `commands` that is none of those nor an object | `<field> must be a string or a list of strings` |
+| `dependencies` that is not a list *(proposed)* | `dependencies must be a list` |
 | any other `source` type (`npm`, `archive`, `command`, …) | `source type <kind> is not supported` |
 | an address the parse refuses | the parse's message |
 
-**LIB-20.** Each skip is a row `{plugin, reason}` under the library's `skipped` in `/health`, with
-`plugin` set to `?` for a nameless entry. A skip never costs the other entries. A reason names a
+**LIB-20.** Each skip is a row `{plugin, reason}` under the marketplace's `skipped` in
+`/health` (HTTP-51), with `plugin` set to `?` for a nameless entry. A skip never costs the other entries. A reason names a
 host, never a URL, and URL userinfo in any row is masked.
 
 **LIB-21.** The catalogue is re-read from its tree on every assembly, cold start and refresh alike,
@@ -261,12 +323,25 @@ so a refreshed marketplace serves the entries it holds at that refresh.
 **LIB-22.** No config key overrides a marketplace entry's fields. A plugin declared against the
 same address serves beside it, with its own metadata and globs, from the same fetch.
 
+## What is fetched
+
+**LIB-42.** A library **holds** the plugins it picks (LIB-4). *(proposed)* It also holds the
+plugins it pulls in (LIB-34). Reading the marketplaces costs their own fetches alone. kb builds a
+plugin's fetch only once a library holds the plugin, and harvests only the plugins some library
+holds. A plugin, listed or declared, that no library holds is never fetched or harvested, so
+nothing about its fetch or its root is known: `/health` reports it with `status: listed` (HTTP-52),
+never `failed`. A refresh at which a library starts holding a plugin builds its fetch then, and a
+fetch that no marketplace and no held plugin needs any more leaves the generation, `index.json` and
+`/health`'s `fetches`.
+Mismatch: the code pulls in no dependency.
+
 ## What a library says
 
-**LIB-23.** A library's **resolved description** is the first non-blank of: its configured
-`description`; its marketplace's top-level `description`, else `metadata.description` (non-strings
-ignored); its plugins' descriptions, each trimmed, blanks and duplicates dropped, one per line in
-the library's plugin order; else `""`. URL userinfo in the second and third is masked.
+**LIB-23.** A library's **resolved description** is the first non-blank of: its
+configured `description`; the top-level `description` of the marketplace its `marketplace` key
+names, else that catalogue's `metadata.description` (non-strings ignored); its plugins'
+descriptions, each trimmed, blanks and duplicates dropped, one per line in the library's plugin
+order; else `""`. URL userinfo in the second and third is masked.
 
 **LIB-24.** `notes` follows the resolved description, whichever tier it came from.
 
@@ -305,6 +380,34 @@ reason naming no cache path and no credential. A prompt name a plugin earlier in
 is one such refusal: `conflict: prompt <name> is already served by plugin <owner>`. Its skills,
 agents and prompts then read as absent in that library, and the library's `skills`, `agents` and
 `prompts` counts leave them out; its library files still serve.
+
+## Dependencies
+
+**LIB-34.** *(proposed)* With `resolveDependencies` on, a library appends the dependencies (PLG-28)
+of its plugins after its own picks (LIB-4), transitively and in the order found, each once, so a
+cycle ends. A plugin the library holds already keeps its earlier place. So the library's own picks
+win a conflict (LIB-28, LIB-29) and the listing cap (SKL-64). Dependencies are read before any
+conflict is decided, so a plugin that conflicts still brings its own. A plugin that fails (PLG-19)
+brings its entry's alone, since its manifest was not read.
+
+**LIB-35.** *(proposed)* A dependency `<name>` names the entry `<name>` of the declaring plugin's
+own marketplace, or, for a plugin declared under `plugins:`, the declared plugin `<name>`. A
+dependency `<name>@<m>`, or an object with `marketplace: <m>`, names the entry `<name>` of the
+marketplace whose configured `name` is `<m>`, else of the one whose catalogue `name` is `<m>`
+(LIB-41).
+
+**LIB-36.** *(proposed)* kb never declares, fetches or reads a marketplace for a dependency. A
+dependency naming a marketplace the config does not declare, or an entry its marketplace does not
+list, is **unresolved**: a row `{plugin, dependency, reason}` under the library's `unresolved` in
+`/health`. The plugin that needs it serves. A dependency that fails (PLG-19) is still placed, and
+claims nothing.
+
+**LIB-37.** *(proposed)* A plugin pulled in is never the library's main plugin (SKL-59). The
+library's `dependencies` in `/health` maps each plugin pulled in to the ids of the plugins that
+asked for it, in the order found. A plugin the library picked itself is not listed there.
+
+**LIB-38.** *(proposed)* With `resolveDependencies: false`, dependencies change nothing but the
+notes PLG-28 writes.
 
 ## Reading a plugin the way Claude Code does
 

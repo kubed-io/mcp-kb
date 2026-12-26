@@ -10,7 +10,8 @@ import json
 
 import pytest
 
-from kubed.mcp_kb.config import Config, LibraryConfig
+from kubed.mcp_kb.catalogue.snapshot import MarketplaceState, marketplace_named
+from kubed.mcp_kb.config import Config, MarketplaceConfig
 from kubed.mcp_kb.plugins import Globs, fetch_for
 from kubed.mcp_kb.plugins.address import parse_address
 from kubed.mcp_kb.plugins.marketplace import (
@@ -94,15 +95,15 @@ def marketplace(tmp_path, data, *, where=MARKETPLACE_FILES[0], subdir=""):
 
 
 def read(tmp_path, data, *, source="github://grafana/skills?ref=abc", **kwargs):
-    """Read a catalog written into ``tmp_path`` for a library at ``source``."""
+    """Read a catalog written into ``tmp_path`` for a marketplace at ``source``."""
     here = kwargs.pop("config", config())
-    library = LibraryConfig(name="grafana", source=source)
+    market = MarketplaceConfig(name="grafana", source=source)
     address = parse_address(source)
     root = tmp_path / address.subdir if address.subdir else tmp_path
     marketplace(tmp_path, data, subdir=address.subdir, **kwargs)
     return read_marketplace(
         root,
-        library=library,
+        marketplace=market,
         fetch=fetch_for(here, address),
         address=address,
         config=here,
@@ -523,8 +524,9 @@ def test_a_file_with_no_plugins_list_is_an_error(tmp_path):
         read(tmp_path, {"name": "empty"})
 
 
-def test_an_unnamed_marketplace_answers_to_its_library(tmp_path):
-    assert read(tmp_path, {"plugins": []}).name == "grafana"
+def test_an_unnamed_marketplace_has_no_catalogue_name(tmp_path):
+    """LIB-41: the configured name is kb's, so none is borrowed for the catalogue."""
+    assert read(tmp_path, {"plugins": []}).name is None
 
 
 def test_marketplace_description_top_level_then_metadata(tmp_path):
@@ -549,3 +551,91 @@ def test_a_blank_marketplace_description_defers_to_metadata(tmp_path):
         "plugins": [],
     }
     assert read(tmp_path, catalog).description == "Meta words."
+
+
+# -- read by name, through its own source first (LIB-13, LIB-41, LIB-44) --------
+
+TWO_HOSTS = {
+    "sources": [
+        {"name": "pub", "url": "git+https://github.com"},
+        {"name": "priv", "url": "git+https://github.com"},
+    ]
+}
+
+
+def read_at(tmp_path, source, entries, *, name="talent", **extra):
+    """Entries read from a marketplace called ``name`` at ``source``."""
+    here = config(**{**TWO_HOSTS, **extra})
+    address = parse_address(source)
+    marketplace(tmp_path, {"name": "other", "plugins": entries})
+    return read_marketplace(
+        tmp_path,
+        marketplace=MarketplaceConfig(name=name, source=source),
+        fetch=fetch_for(here, address),
+        address=address,
+        config=here,
+    )
+
+
+def test_an_entry_id_names_its_marketplace(tmp_path):
+    catalog = read_at(
+        tmp_path, "pub://org/market", [{"name": "grafana", "source": "./"}]
+    )
+
+    plugin = only(catalog)
+    assert plugin.id == "grafana@talent"
+    assert plugin.marketplace == "talent"
+
+
+ENTRIES = [
+    {"name": "g", "source": {"source": "github", "repo": "org/x"}},
+    {"name": "u", "source": {"source": "url", "url": "https://github.com/org/x"}},
+    {
+        "name": "s",
+        "source": {
+            "source": "git-subdir",
+            "url": "https://github.com/org/x",
+            "path": "sub",
+        },
+    },
+]
+
+
+def test_a_marketplace_entry_goes_through_its_own_source_first(tmp_path):
+    private = read_at(tmp_path, "priv://org/market", ENTRIES)
+    public = read_at(tmp_path, "pub://org/market", ENTRIES)
+
+    assert [p.fetch.key for p in private.plugins] == ["priv://org/x"] * 3
+    assert [p.fetch.key for p in public.plugins] == ["pub://org/x"] * 3
+
+
+def test_a_file_marketplace_takes_the_first_source_that_fits(tmp_path):
+    catalog = read_at(tmp_path, f"file://{tmp_path}", ENTRIES[:1])
+
+    assert only(catalog).fetch.key == "pub://org/x"
+
+
+def test_an_own_source_that_does_not_fit_falls_back(tmp_path):
+    catalog = read_at(
+        tmp_path,
+        "gl://org/market",
+        ENTRIES,
+        sources=[
+            {"name": "pub", "url": "git+https://github.com"},
+            {"name": "gl", "url": "git+https://gitlab.example.com"},
+        ],
+    )
+
+    assert [p.fetch.key for p in catalog.plugins] == ["pub://org/x"] * 3
+
+
+def test_a_name_finds_its_marketplace_as_lib41_says():
+    a = MarketplaceState(name="a", fetch="pub://org/a", catalogue_name="shared")
+    b = MarketplaceState(name="b", fetch="pub://org/b", catalogue_name="a")
+    c = MarketplaceState(name="c", fetch="pub://org/c", catalogue_name="shared")
+    states = [a, b, c]
+
+    assert marketplace_named("a", states) is a
+    assert marketplace_named("shared", states) is a
+    assert marketplace_named("b", states) is b
+    assert marketplace_named("nope", states) is None

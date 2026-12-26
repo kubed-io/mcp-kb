@@ -299,7 +299,10 @@ def _market(root, description, *skills, plugin_description=None):
 
 def _library_config(root, **library):
     return Config.model_validate(
-        {"libraries": [{"name": "lib", "source": f"file://{root}", **library}]}
+        {
+            "marketplaces": [{"name": "lib", "source": f"file://{root}"}],
+            "libraries": [{"name": "lib", "marketplace": "lib", **library}],
+        }
     )
 
 

@@ -13,12 +13,12 @@ Two units of work. ``build_fetch`` does the blocking part for a *tree*
 ``index.json`` holds. ``build_plugin`` does the harvest of one *plugin* out of
 such a tree (find the skills, parse frontmatter, find the prompt, agent and
 other files) and hands back a ``Harvest``. A harvest is in memory only, and is
-redone for every plugin on every generation: it is a local walk, and a harvest
-kept across generations is one the lists that chose it can move out from under
-(SRC-48). ``build_snapshot`` then assigns every plugin to the libraries that
-select it and gives each its copy of the plugin's skills. That split is what
-lets a refresh rebuild one fetch and keep the rest, and what lets a cold start
-fetch *nothing* and still serve.
+redone for every held plugin (LIB-42) on every generation: it is a local walk,
+and a harvest kept across generations is one the lists that chose it can move
+out from under (SRC-48). ``build_snapshot`` then gives each library that holds
+a plugin its copy of the plugin's skills, and lists every other plugin. That
+split is what lets a refresh rebuild one fetch and keep the rest, and what lets
+a cold start fetch *nothing* and still serve.
 
 A failed fetch or plugin is a record, not an exception. One unreachable
 repository must not empty the catalogue of everything else, so the failure
@@ -39,7 +39,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
-from ..config import Config, scrub
+from ..config import Config, LibraryConfig, scrub
 from ..mcp.scope import EVERYTHING, Scope
 from ..plugins import Fetch, Globs, Plugin
 from ..plugins.manifest import (
@@ -78,9 +78,9 @@ class Library:
 
     ``main`` is the id of the plugin whose skills sit at ``<library>/<name>``,
     or None: every other plugin's sit at ``<library>/<plugin name>/<name>``
-    (see ``main_plugin``). Decided here, from the config and what the
-    marketplace publishes, so no request's scope and no serving outcome can
-    move an address.
+    (see ``main_plugin``). Decided by ``pick_libraries``, from the config and
+    what the marketplace publishes, so no request's scope, no fetch and no
+    serving outcome can move an address.
     """
 
     name: str
@@ -88,10 +88,48 @@ class Library:
     plugins: tuple[str, ...]
     error: str | None = None
     main: str | None = None
-    skipped: tuple[dict[str, str], ...] = ()
     notes: str = ""
     list_skills: bool = True
     categories: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class MarketplaceState:
+    """One configured marketplace as this generation read it (HTTP-51).
+
+    ``name`` is the configured name, the one kb uses (LIB-41), and
+    ``catalogue_name`` its ``marketplace.json``'s own, when it has one.
+    ``plugins`` is the ids it lists, in catalogue order, and ``entries`` how
+    many entries it publishes, skipped ones included. ``error`` is why its
+    catalogue could not be read, already unrooted and scrubbed: a marketplace
+    with one lists no plugin, and each library picking it says only LIB-12's
+    line. ``skipped``'s values and ``catalogue_name`` arrive scrubbed too,
+    because the builder of a state (``server._assemble``) scrubs them and
+    ``/health`` publishes all three as they are.
+    """
+
+    name: str
+    fetch: str
+    plugins: tuple[str, ...] = ()
+    skipped: tuple[dict[str, str], ...] = ()
+    error: str | None = None
+    catalogue_name: str | None = None
+    description: str = ""
+    entries: int = 0
+
+
+def marketplace_named(
+    name: str, marketplaces: Sequence[MarketplaceState]
+) -> MarketplaceState | None:
+    """The marketplace ``name`` answers to (LIB-41), or None.
+
+    A configured name never resolves to another marketplace; else the first in
+    ``marketplaces:`` order whose catalogue has that name answers to it.
+    """
+    configured = next((m for m in marketplaces if m.name == name), None)
+    if configured is not None:
+        return configured
+    return next((m for m in marketplaces if m.catalogue_name == name), None)
 
 
 @dataclass(frozen=True)
@@ -334,10 +372,10 @@ def with_manifest(
     """The plugin completed by its own manifest, and the globs it serves.
 
     A ``plugin.json`` is the publisher's word on the plugin, read once here.
-    Its ``keywords`` join the plugin's labels -- obra/superpowers is tagged
-    nowhere but there -- and its ``description`` fills in only what the entry
-    or the config left empty. Its ``version`` beats a marketplace entry's, as
-    in Claude Code, while a declared plugin's own ``version:`` beats it (PLG-17).
+    Its ``keywords`` are type-checked and otherwise ignored (PLG-17); its
+    ``description`` fills in only what the entry or the config left empty.
+    Its ``version`` beats a marketplace entry's, as in Claude Code, while a
+    declared plugin's own ``version:`` beats it (PLG-17).
 
     The components merge as Claude Code merges them, per kind:
 
@@ -443,7 +481,6 @@ def with_manifest(
             version=(manifest.version or plugin.version)
             if plugin.marketplace
             else (plugin.version or manifest.version),
-            keywords=tuple(dict.fromkeys((*plugin.keywords, *manifest.keywords))),
         )
     globs = Globs(
         skills=skills,
@@ -610,48 +647,113 @@ def build_plugin(plugin: Plugin, root: Path, *, globs: Globs) -> Harvest:
 # -- the cheap half: libraries, then the snapshot -------------------------------
 
 
-def assemble_libraries(
+@dataclass(frozen=True)
+class Pick:
+    """One served library's picks, made off the index before anything is fetched.
+
+    ``plugins`` is the ids it picks, in LIB-4's order, each once; ``missing``
+    the names it picks that no plugin answers to (LIB-6); and ``main`` its main
+    plugin's id, or None (SKL-59), decided here so that nothing a fetch brings
+    can move an address.
+    """
+
+    library: LibraryConfig
+    plugins: tuple[str, ...]
+    missing: tuple[str, ...]
+    main: str | None
+
+
+def pick_libraries(
     config: Config,
-    plugins: list[Plugin],
+    plugins: Sequence[Plugin],
     *,
-    errors: dict[str, str] | None = None,
-    skipped: dict[str, tuple[dict[str, str], ...]] | None = None,
-    descriptions: dict[str, str] | None = None,
-    entries: dict[str, int] | None = None,
-) -> list[Library]:
-    """Each library's plugins, in config order: marketplace, ``plugins:``, selector.
+    marketplaces: Mapping[str, MarketplaceState] | None = None,
+) -> list[Pick]:
+    """Each served library's picks, in config order: marketplace, ``plugins:``,
+    selector (LIB-4).
 
-    ``errors`` and ``skipped`` are what reading each marketplace produced,
-    keyed by library name: the caller materialised and read them, this only
-    reports them beside what the library still serves. A ``plugins:`` entry
-    with an ``@`` in it names a marketplace plugin that may not exist -- the
-    config could not check that -- so a missing one becomes the library's
-    error and the rest of the library serves.
+    The libraries are ``config.served_libraries``: the written-out ones, then
+    one per ``library: true`` marketplace (LIB-40). ``plugins`` is the index --
+    every declared plugin and every marketplace's entries, none of them fetched
+    -- and only what it already knows is read: ids, names, marketplaces and
+    labels (LIB-9).
 
-    ``descriptions`` is each marketplace library's upstream description. A
-    library's own is the first non-empty of: configured, upstream, its
-    plugins' joined by newlines.
-
-    ``entries`` is how many entries each marketplace library's catalog
-    publishes, skipped ones included; a library whose marketplace could not
-    be read has none, and so no main plugin by the lone-entry rule.
+    ``marketplaces`` is what reading each marketplace produced, keyed by its
+    configured name. Its ``entries`` counts the skipped ones too; one that
+    could not be read has none, and so its library has no main plugin by the
+    lone-entry rule. A ``plugins:`` entry with an ``@`` in it names a
+    marketplace plugin that may not exist -- the config could not check that
+    -- so a missing one is recorded, for the library's error, and the rest is
+    picked.
     """
     by_id = {plugin.id: plugin for plugin in plugins}
-    libraries: list[Library] = []
-    for lib in config.libraries:
-        problems = [errors[lib.name]] if errors and lib.name in errors else []
+    picks: list[Pick] = []
+    for lib in config.served_libraries:
+        market = lib.marketplace
+        state = (marketplaces or {}).get(market) if market else None
         ids: list[str] = []
-        if lib.source:
-            ids += [p.id for p in plugins if p.marketplace == lib.name]
-        missing = [name for name in lib.plugins if name not in by_id]
+        if market:
+            ids += [p.id for p in plugins if p.marketplace == market]
         ids += [name for name in lib.plugins if name in by_id]
         if lib.plugin_selector is not None:
             ids += [p.id for p in select(plugins, lib.plugin_selector)]
-        upstream = (descriptions or {}).get(lib.name, "")
         resolved = tuple(dict.fromkeys(ids))
-        own = [by_id[i].description for i in resolved]
-        if missing:
-            problems.append(_no_such_plugins(missing, plugins))
+        picks.append(
+            Pick(
+                library=lib,
+                plugins=resolved,
+                missing=tuple(name for name in lib.plugins if name not in by_id),
+                main=main_plugin(
+                    lib.name,
+                    [by_id[i] for i in resolved],
+                    None if state is None else state.entries,
+                    market,
+                ),
+            )
+        )
+    return picks
+
+
+def held(libraries: Iterable[Pick] | Iterable[Library]) -> tuple[str, ...]:
+    """Every plugin id the libraries hold (LIB-42), in library order and then
+    each library's, each once. What is fetched and harvested is this, and
+    nothing else computes it."""
+    return tuple(dict.fromkeys(pid for lib in libraries for pid in lib.plugins))
+
+
+def assemble_libraries(
+    picks: Sequence[Pick],
+    plugins: Sequence[Plugin],
+    *,
+    marketplaces: Mapping[str, MarketplaceState] | None = None,
+) -> list[Library]:
+    """Each picked library, built: its words, its error, and its picks.
+
+    ``plugins`` is every plugin, the held ones completed by their manifests:
+    only a held plugin's description is read, for the third tier of a
+    library's description, which is the first non-empty of: configured, its
+    marketplace's, its plugins' joined by newlines (LIB-23).
+
+    A library picking a marketplace whose catalogue could not be read says
+    only LIB-12's line, and the marketplace's own ``error`` and its skips are
+    its own (HTTP-51). A name it picked that nothing answers to is its error
+    too (LIB-6), and the rest of the library serves.
+    """
+    by_id = {plugin.id: plugin for plugin in plugins}
+    libraries: list[Library] = []
+    for pick in picks:
+        lib = pick.library
+        market = lib.marketplace
+        state = (marketplaces or {}).get(market) if market else None
+        problems = (
+            [f"marketplace {market} could not be read"]
+            if state is not None and state.error
+            else []
+        )
+        if pick.missing:
+            problems.append(_no_such_plugins(list(pick.missing), plugins))
+        upstream = state.description if state is not None else ""
+        own = [by_id[i].description for i in pick.plugins]
         libraries.append(
             Library(
                 name=lib.name,
@@ -659,42 +761,34 @@ def assemble_libraries(
                 notes=lib.notes,
                 list_skills=lib.list_skills,
                 categories=tuple(lib.categories),
-                plugins=resolved,
-                main=main_plugin(
-                    lib.name,
-                    [by_id[i] for i in resolved],
-                    (entries or {}).get(lib.name) if lib.source else None,
-                ),
+                plugins=pick.plugins,
+                main=pick.main,
                 error=scrub("; ".join(problems)) or None,
-                # Both of these quote fetched content -- a marketplace entry's
-                # own fields -- and `/health` publishes them unauthenticated,
-                # so they meet the same guard a log line does. The messages are
-                # built from a host rather than a URL where they can be; this
-                # is what stops the next one that is not from being a leak.
-                skipped=tuple(
-                    {key: scrub(value) for key, value in row.items()}
-                    for row in (skipped or {}).get(lib.name, ())
-                ),
             )
         )
     return libraries
 
 
 def main_plugin(
-    library: str, plugins: Sequence[Plugin], entries: int | None
+    library: str,
+    plugins: Sequence[Plugin],
+    entries: int | None,
+    marketplace: str | None = None,
 ) -> str | None:
     """The id of the library's main plugin, or None (design D1).
 
     The first of ``plugins`` named like the library; else, when the library's
     marketplace publishes exactly one entry (``entries``, skipped ones
     counted), that entry's plugin -- whatever its path -- unless that one
-    entry was itself skipped; else none. ``plugins`` is the library's resolved
-    list, in its order, and nothing about a request enters into it.
+    entry was itself skipped; else none. ``marketplace`` is the configured
+    name of the marketplace the library names, which need not be the
+    library's. ``plugins`` is the library's resolved list, in its order, and
+    nothing about a request enters into it.
     """
     named = next((p.id for p in plugins if p.name == library), None)
     if named is not None or entries != 1:
         return named
-    return next((p.id for p in plugins if p.marketplace == library), None)
+    return next((p.id for p in plugins if p.marketplace == marketplace), None)
 
 
 def folder_for(library: Library, plugin: Plugin) -> str:
@@ -715,7 +809,7 @@ def _resolved(configured: str, upstream: str, plugins: list[str]) -> str:
     return scrub(upstream.strip() or joined)
 
 
-def _no_such_plugins(missing: list[str], plugins: list[Plugin]) -> str:
+def _no_such_plugins(missing: list[str], plugins: Sequence[Plugin]) -> str:
     """Which named plugins do not exist, and what their marketplaces publish."""
     parts = []
     for name in missing:
@@ -733,8 +827,13 @@ def build_snapshot(
     fetches: dict[str, FetchRecord],
     harvests: dict[str, Harvest],
     generation: int,
+    marketplaces: Mapping[str, MarketplaceState] | None = None,
 ) -> Snapshot:
     """The catalogue out of this generation's harvests, run on every rebuild.
+
+    ``marketplaces`` is each configured marketplace as this generation read
+    it, in ``marketplaces:`` order; each is an entry under ``status``'s
+    ``marketplaces`` (HTTP-51).
 
     Each library takes its copy of each plugin's skills without touching
     disk. Prompts are not
@@ -754,10 +853,18 @@ def build_snapshot(
     Agent files are not read here either: each plugin's are its
     ``agent_files``, and the plugin layer reads, names and serves them when the
     set is published, which is what fills ``agents`` (``SkillServing._narrowed``).
+
+    A plugin no library holds is a ``listed`` row (HTTP-52) and nothing else:
+    it has no harvest, and its fetch is never revalidated.
     """
     del config  # the libraries are already resolved; kept for the call shape
     by_id = {plugin.id: plugin for plugin in plugins}
-    live_fetches = _live_fetches(plugins, fetches)
+    holding = set(held(libraries))
+    # A fetch a marketplace needs is in ``fetches`` whether or not a library
+    # holds an entry on it, so the fetches to revalidate are read off the held
+    # plugins alone (LIB-42).
+    held_plugins = [plugin for plugin in plugins if plugin.id in holding]
+    live_fetches = _live_fetches(held_plugins, fetches)
     revalidator = Revalidator(live_fetches) if live_fetches else None
     revalidate = None if revalidator is None else revalidator.revalidate
 
@@ -812,8 +919,11 @@ def build_snapshot(
             # What the libraries left out of it: files inside its own skills.
             shadowed.get(plugin.id, []),
         )
+        if plugin.id in holding
+        else _listed_status(plugin)
         for plugin in plugins
     }
+    # Config, not revalidation: a live fetch says so whatever is held on it.
     live_keys = {p.fetch.key for p in plugins if is_live(p.fetch)}
     status_fetches = {
         key: _fetch_status(record, key in live_keys) for key, record in fetches.items()
@@ -854,6 +964,10 @@ def build_snapshot(
         ),
         prompts=(),
         status={
+            "marketplaces": {
+                name: _marketplace_status(state)
+                for name, state in (marketplaces or {}).items()
+            },
             "libraries": status_libraries,
             "plugins": status_plugins,
             "fetches": status_fetches,
@@ -968,11 +1082,25 @@ def _serve_library(
             entry[key] += count
     if lib.error:
         entry["error"] = lib.error
-    if lib.skipped:
-        entry["skipped"] = list(lib.skipped)
     if conflicts:
         entry["conflicts"] = conflicts
     return entry, skills
+
+
+def _marketplace_status(state: MarketplaceState) -> dict:
+    """One marketplace's ``/health`` entry (HTTP-51).
+
+    Its catalogue's own name only where it differs from the configured one,
+    which is the name everything else here uses (LIB-41).
+    """
+    entry: dict = {"fetch": state.fetch, "plugins": list(state.plugins)}
+    if state.skipped:
+        entry["skipped"] = [dict(row) for row in state.skipped]
+    if state.error:
+        entry["error"] = state.error
+    if state.catalogue_name and state.catalogue_name != state.name:
+        entry["name"] = state.catalogue_name
+    return entry
 
 
 def _plugin_status(
@@ -1021,6 +1149,19 @@ def _plugin_status(
     return entry
 
 
+def _listed_status(plugin: Plugin) -> dict:
+    """The ``/health`` entry of a plugin no library holds (HTTP-52): what the
+    index says of it, since nothing of its fetch or its root is known."""
+    return {
+        "status": "listed",
+        "fetch": plugin.fetch.key,
+        "category": plugin.category,
+        "tags": sorted(plugin.tags),
+        "keywords": sorted(plugin.keywords),
+        "libraries": [],
+    }
+
+
 def _fetch_status(record: FetchRecord, live: bool) -> dict:
     """One fetch's ``/health`` entry, which the published contract describes.
 
@@ -1056,7 +1197,8 @@ def log_changes(before: dict[str, dict], after: dict[str, dict]) -> None:
     empty, and on every rebuild after -- and says nothing while it stays as it
     was. A library says what it serves whenever that count or its error
     changes, and once each agent it renames or leaves unserved; a plugin says
-    once what it skips and once why it failed.
+    once what it skips and once why it failed; a marketplace says once why its
+    catalogue could not be read (HTTP-53), and nothing of what it skips.
     """
     for key, now_ in after.get("fetches", {}).items():
         was = before.get("fetches", {}).get(key, {})
@@ -1091,6 +1233,11 @@ def log_changes(before: dict[str, dict], after: dict[str, dict]) -> None:
         for row in now_.get("corrected", ()):
             if row not in said_before:
                 log.info("plugin %s corrects %r: %s", pid, row["path"], _said(row))
+
+    for name, now_ in after.get("marketplaces", {}).items():
+        was = before.get("marketplaces", {}).get(name, {})
+        if now_.get("error") and now_.get("error") != was.get("error"):
+            log.warning("marketplace %s: %s", name, now_["error"])
 
     for name, now_ in after.get("libraries", {}).items():
         was = before.get("libraries", {}).get(name, {})

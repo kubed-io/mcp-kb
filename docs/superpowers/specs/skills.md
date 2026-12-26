@@ -163,14 +163,16 @@ two addresses. A skill's **address** is `<library>/<folder>/<name>`, without an 
 | `grafana-lgtm` | `skills/grafana-lgtm/loki`, declared | `grafana/grafana-lgtm/loki` |
 | `k6` | `skills/k6-load` | `grafana/k6/k6-load` |
 
-**SKL-59.** A library's **main plugin** is decided once per generation from the library's resolved
-plugin list, never from what serves or from what a request's scope admits. It is the first of the
-library's plugins whose name is the library's name. Failing that, when the library's
-`marketplace.json` lists exactly one entry, skipped entries counted, it is that entry's plugin,
-whatever its path, unless that entry was skipped. Otherwise the library has none. The main plugin's
+**SKL-59.** A library's **main plugin** is decided once per generation from the
+library's resolved plugin list, never from what serves or from what a request's scope admits. It is the first of the library's own
+picks whose name is the library's name. Failing that, when the marketplace its `marketplace` key
+names lists exactly one entry, skipped entries counted, it is that entry's plugin, whatever its
+path, unless that entry was skipped. Otherwise the library has none. *(proposed)* A plugin pulled in as a dependency is never the main
+plugin (LIB-37). The main plugin's
 **namespace** is `<library>`, and every other plugin's is `<library>/<plugin name>`: a skill's
 address is its plugin's namespace followed by its name, and a plugin in two libraries has a
 namespace in each. A scope never moves an address (SCP-26).
+Mismatch: the code pulls in no dependency.
 
 **SKL-11.** A skill is identified by its full address, never by its name alone. Two skills of one
 name in different folders or libraries are both served.

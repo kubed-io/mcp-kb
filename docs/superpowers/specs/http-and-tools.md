@@ -54,6 +54,7 @@ top-level fields:
 | `skills` | skills in the current index |
 | `prompts` | prompts currently served |
 | `agents` | agents currently served, across libraries |
+| `marketplaces` | one entry per configured marketplace, keyed by name (HTTP-51) |
 | `libraries` | one entry per configured library, keyed by name |
 | `plugins` | one entry per plugin, declared or from a marketplace, keyed by plugin id |
 | `fetches` | one entry per materialised tree, keyed by fetch key |
@@ -61,16 +62,34 @@ top-level fields:
 Beside it kubed-mcp reports `components.store` (the store's `engine` and `prefix`) and
 `components.telemetry` (the signals on), which kb's document does not describe.
 
-**HTTP-9.** The shape of each `libraries`, `plugins` and `fetches` entry is the one the OpenAPI
-document publishes (`LibraryStatus`, `PluginStatus`, `FetchStatus`). A real response MUST validate
+**HTTP-9.** The shape of each `marketplaces`, `libraries`, `plugins` and `fetches`
+entry is the one the OpenAPI document publishes (`MarketplaceStatus`, `LibraryStatus`,
+`PluginStatus`, `FetchStatus`). A real response MUST validate
 against it. A plugin's `skills`, `prompts` and `agents` are what the plugin layer serves for it,
-from the first library that adds it, and `0` for an `ok` plugin that no library adds. Its `files`
+from the first library that adds it, and `0` for an `ok` plugin that the plugin layer adds in no
+library. A held plugin's (LIB-42) `files`
 are what kb's harvest admitted, whether or not a library serves the plugin. Its `skipped` holds
 kb's rows (PLG-18), then the plugin layer's rows for its skill folders, prompt files and agent
 files, one row per path, each path plugin-relative and no reason naming a cache path. A
 `SKILL.md` deeper than a skill folder is no row. A plugin whose root is its one skill may have a
 reason that names that folder's own name, which for a git fetch is the export's version folder.
 Its `built` is when this generation harvested it. Its `corrected` is SKL-67's.
+A plugin's `tags` and `keywords` are its declaration's or its entry's, never its
+`plugin.json`'s (PLG-17).
+
+**HTTP-51.** A `marketplaces` entry holds its fetch key and the ids of the plugins it
+lists, in catalogue order. It holds its `skipped` rows (LIB-20) when there are any, its `error` when
+its catalogue cannot be read (LIB-12), and its catalogue's own `name` when that differs from the
+configured one (LIB-41). A `libraries` entry holds none of a marketplace's skips, and of a
+marketplace's error only LIB-12's one line. The shapes are the OpenAPI document's
+`MarketplaceStatus` and `LibraryStatus`. *(proposed)* A `libraries` entry also holds the
+`dependencies` map (LIB-37) and the `unresolved` rows (LIB-36), each present only when not empty.
+Mismatch: the code has no dependencies map and no unresolved rows.
+
+**HTTP-52.** A plugin that no library holds (LIB-42) has `status: listed`, its fetch
+key, its category and labels, and an empty `libraries`. It has no counts, `built`,
+`root` or `skipped`, since nothing of it was fetched. `PluginStatus` requires `root` only of a plugin
+whose status is not `listed`.
 
 **HTTP-10.** A `cache: live` fetch's counters (`revalidated`, `fetched`, `cooling`) are read when
 `/health` is called, not when the snapshot was built.
@@ -80,6 +99,11 @@ Its `built` is when this generation harvested it. Its `corrected` is SKL-67's.
 **HTTP-44.** Each row of a plugin's `skipped` is logged once, at `WARNING`, when it first appears:
 `plugin <id> skips '<path>': <reason>`, at boot or at the refresh that adds it. A live re-read
 (SKL-37) logs what it changes as a refresh does.
+
+**HTTP-53.** A marketplace's `error` (HTTP-51) is logged at `WARNING` by the build
+where it differs from the previous generation's, at boot or at a refresh: `marketplace <name>:
+<error>`. An error that stays the same is not logged again. A marketplace's `skipped` rows are not
+logged.
 
 **HTTP-45.** Each skip kb reports logs one line, kb's. The plugin layer's own line for that skip is
 dropped, matched on its template and its number of arguments: a skipped command file, a skipped
@@ -100,15 +124,16 @@ entries include `.`, which covers every path.
 
 ## `POST /reindex`
 
-**HTTP-12.** `/reindex` takes no input. It forces a rebuild of every fetch the config's plugins and
-marketplaces name, without first comparing fingerprints.
+**HTTP-12.** `/reindex` takes no input. It forces a rebuild of every fetch of this
+generation, the marketplaces' and the held plugins' (LIB-42), without first comparing
+fingerprints.
 
 **HTTP-13.** A successful `/reindex` answers `200` with the `/health` body plus `rebuilt`: the fetch
 keys rebuilt by this pass.
 
 **HTTP-14.** `rebuilt` leaves out a fetch whose rebuild failed with the same status and error it
-already had. It includes a fetch first materialised in this pass because a re-read marketplace
-gained an entry on another repository.
+already had. It includes a fetch first materialised in this pass because a re-read
+marketplace gained an entry on another repository that a library holds.
 
 **HTTP-15.** When nothing is rebuilt, no snapshot is swapped in and `generation` does not move.
 

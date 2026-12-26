@@ -8,32 +8,35 @@ through ``/health`` and a real MCP client.
 """
 
 import json
+import logging
 import os
 from pathlib import Path
 
 import httpx
-import pygit2
 import pytest
 from fastmcp import Client
 
 from kubed.mcp_kb import KnowledgeBase
-from kubed.mcp_kb.catalogue.index import now
+from kubed.mcp_kb.catalogue.index import Index, now
 from kubed.mcp_kb.catalogue.skills import Skill
 from kubed.mcp_kb.catalogue.snapshot import (
     Harvest,
     Library,
+    MarketplaceState,
+    Pick,
     assemble_libraries,
     build_snapshot,
+    held,
+    log_changes,
+    pick_libraries,
 )
 from kubed.mcp_kb.catalogue.uris import uri_for
-from kubed.mcp_kb.config import Config
+from kubed.mcp_kb.config import Config, LibraryConfig
 from kubed.mcp_kb.mcp.pins import what_is_wrong
 from kubed.mcp_kb.mcp.scope import Scope
-from tests.conftest import fake_plugin, server_of
+from tests.conftest import commit_all, ext_request, fake_plugin, server_of
 
 pytestmark = pytest.mark.unit
-
-SIGNATURE = pygit2.Signature("Test", "test@example.com", 1700000000, 0)
 
 
 def _write(root, rel, text):
@@ -44,21 +47,6 @@ def _write(root, rel, text):
 
 def _skill(root, rel, name):
     _write(root, f"{rel}/SKILL.md", f"---\nname: {name}\ndescription: {name}.\n---\n")
-
-
-def _commit(root, message="seed"):
-    """Commit everything under ``root``, initialising the repository if need be."""
-    try:
-        repo = pygit2.Repository(str(root))
-        parents = [repo.head.target]
-    except pygit2.GitError:
-        repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
-        parents = []
-    repo.index.add_all()
-    repo.index.write()
-    repo.create_commit(
-        "refs/heads/main", SIGNATURE, SIGNATURE, message, repo.index.write_tree(), parents
-    )
 
 
 def _catalog(root, *entries):
@@ -87,8 +75,15 @@ def market(tmp_path):
         {"name": "k6", "source": "./k6", "category": "testing", "keywords": ["load"]},
         {"name": "cli", "source": {"source": "npm", "package": "x"}},
     )
-    _commit(root)
+    commit_all(root)
     return root
+
+
+# The `obs` marketplace, served whole as the library `obs`.
+OBS = {
+    "marketplaces": [{"name": "obs", "source": "lab://market"}],
+    "libraries": [{"name": "obs", "marketplace": "obs"}],
+}
 
 
 def _config(tmp_path, **extra):
@@ -117,16 +112,19 @@ async def _read(knowledge_base, uri):
 
 
 async def test_a_marketplace_library_lists_its_entries_as_plugins(market, tmp_path):
-    """Each entry is a plugin id'd `<entry>@<library>`, carrying the entry's
+    """Each entry is a plugin id'd `<entry>@<marketplace>`, carrying the entry's
     own category and labels; the uninstallable one is skipped, and said so."""
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
 
     library = health["libraries"]["obs"]
     assert library["plugins"] == ["lgtm@obs", "k6@obs"]
     assert library["skills"] == 2 and library["prompts"] == 1
-    assert library["skipped"] == [
+    assert "skipped" not in library
+    marketplace = health["marketplaces"]["obs"]
+    assert marketplace["plugins"] == ["lgtm@obs", "k6@obs"]
+    assert marketplace["skipped"] == [
         {"plugin": "cli", "reason": "source type npm is not supported"}
     ]
     lgtm = health["plugins"]["lgtm@obs"]
@@ -151,8 +149,9 @@ async def test_a_selector_regroups_a_marketplace_plugin_under_its_own_name(
     picks `lgtm@obs` into `logs` as well, and the skill serves at both bases."""
     config = _config(
         tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market"},
+            {"name": "obs", "marketplace": "obs"},
             {"name": "logs", "pluginSelector": {"tags": ["logs"]}},
         ],
     )
@@ -175,8 +174,9 @@ async def test_a_named_marketplace_plugin_adds_beside_a_library(market, tmp_path
     name it did not publish is the library's error, and the rest serves."""
     config = _config(
         tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market"},
+            {"name": "obs", "marketplace": "obs"},
             {"name": "perf", "plugins": ["k6@obs", "nope@obs"]},
         ],
     )
@@ -197,8 +197,9 @@ async def test_two_plugins_on_one_repository_at_one_ref_make_one_clone(
     config = _config(
         tmp_path,
         plugins=[{"name": "mine", "source": "lab://market//k6", "tags": ["own"]}],
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market"},
+            {"name": "obs", "marketplace": "obs"},
             {"name": "own", "plugins": ["mine"]},
         ],
     )
@@ -216,7 +217,8 @@ async def test_two_plugins_on_one_repository_at_one_ref_make_one_clone(
 async def test_a_library_whose_marketplace_is_missing_says_so(market, tmp_path):
     config = _config(
         tmp_path,
-        libraries=[{"name": "obs", "source": "lab://market//lgtm"}],
+        marketplaces=[{"name": "obs", "source": "lab://market//lgtm"}],
+        libraries=[{"name": "obs", "marketplace": "obs"}],
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
@@ -229,8 +231,9 @@ async def test_a_library_whose_marketplace_is_missing_says_so(market, tmp_path):
         "prompts": 0,
         "files": 0,
         "agents": 0,
-        "error": "no marketplace.json under lgtm",
+        "error": "marketplace obs could not be read",
     }
+    assert health["marketplaces"]["obs"]["error"] == "no marketplace.json under lgtm"
     assert str(tmp_path) not in json.dumps(health)
 
 
@@ -255,12 +258,12 @@ async def test_a_credential_in_an_entry_never_reaches_health(market, tmp_path):
             "source": {"source": "https://user:s3cret@git.example.org/o/r"},
         },
     )
-    _commit(market, "credentials")
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    commit_all(market, "credentials")
+    config = _config(tmp_path, **OBS)
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
 
-    assert health["libraries"]["obs"]["skipped"] == [
+    assert health["marketplaces"]["obs"]["skipped"] == [
         {"plugin": "sneaky", "reason": "no source for git.example.org is declared"},
         {
             "plugin": "sneakier",
@@ -275,10 +278,10 @@ async def test_an_unreadable_marketplace_is_reported_without_the_cache_path(
     market, tmp_path
 ):
     """An OSError quotes the file's absolute path, which for a fetched tree is
-    a cache path; the library's error must name the file and nothing above the
+    a cache path; the marketplace's error must name the file and nothing above the
     plugin root. The export is made unreadable after one build, and the restart
     -- which reuses the fetch and re-reads the catalog off it -- meets it."""
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     first = KnowledgeBase(config, tmp_path / "cache")
     root = Path(first._fetches["lab://market"].root)
     catalog = root / ".claude-plugin" / "marketplace.json"
@@ -289,7 +292,7 @@ async def test_an_unreadable_marketplace_is_reported_without_the_cache_path(
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
 
-    error = health["libraries"]["obs"]["error"]
+    error = health["marketplaces"]["obs"]["error"]
     assert "marketplace.json" in error and "Permission denied" in error
     assert str(tmp_path) not in json.dumps(health)
 
@@ -303,7 +306,7 @@ async def test_an_unreadable_manifest_is_reported_without_the_cache_path(
     plugin's error is published in ``/health`` exactly as a library's is. Built
     once, made unreadable, then met on the restart that reuses the fetch."""
     _write(market, "lgtm/.claude-plugin/plugin.json", '{"version": "1.0"}')
-    _commit(market, "manifest")
+    commit_all(market, "manifest")
     config = _config(
         tmp_path,
         plugins=[{"name": "lgtm", "source": "lab://market//lgtm"}],
@@ -345,7 +348,7 @@ async def test_a_refresh_of_a_marketplace_fetch_serves_an_entry_it_gained(
 ):
     """The marketplace is re-read off the rebuilt tree, so a new entry -- and
     the fetch it may bring -- is served after one refresh, with no restart."""
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     kb = KnowledgeBase(config, tmp_path / "cache")
     assert "skill://obs/tempo/tempo/SKILL.md" not in await _skills(kb)
 
@@ -356,7 +359,7 @@ async def test_a_refresh_of_a_marketplace_fetch_serves_an_entry_it_gained(
         {"name": "k6", "source": "./k6", "category": "testing"},
         {"name": "tempo", "source": "./tempo", "category": "observability"},
     )
-    _commit(market, "add tempo")
+    commit_all(market, "add tempo")
 
     assert kb.refresh() == ["lab://market"]
     health = await _health(kb)
@@ -386,19 +389,19 @@ async def test_a_refresh_reports_the_fetch_a_gained_entry_brought(market, tmp_pa
     and one log line are the only places an operator sees that it was."""
     for name in ("other", "third"):
         _skill(tmp_path / name, f"skills/{name}", name)
-        _commit(tmp_path / name)
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+        commit_all(tmp_path / name)
+    config = _config(tmp_path, **OBS)
     kb = KnowledgeBase(config, tmp_path / "cache")
     assert kb.refresh() == []
 
     lgtm = {"name": "lgtm", "source": "./lgtm"}
     _catalog(market, lgtm, _elsewhere("other", tmp_path))
-    _commit(market, "add other")
+    commit_all(market, "add other")
     assert kb.refresh() == ["lab://market", "lab://other"]
     assert "other." in await _read(kb, "skill://obs/other/other/SKILL.md")
 
     _catalog(market, lgtm, _elsewhere("other", tmp_path), _elsewhere("third", tmp_path))
-    _commit(market, "add third")
+    commit_all(market, "add third")
     body = await _reindex(kb)
     assert body["rebuilt"] == ["lab://market", "lab://other", "lab://third"]
     assert "third." in await _read(kb, "skill://obs/third/third/SKILL.md")
@@ -419,17 +422,22 @@ def manifested(tmp_path):
              "version": "9.9"}
         ),
     )
-    _catalog(root, {"name": "sp", "source": "./sp", "version": "1.0"})
-    _commit(root)
+    _write(root, "sp/commands/plan.md", "---\ndescription: Plan.\n---\nPlan.\n")
+    _write(
+        root,
+        "sp/agents/helper.md",
+        "---\nname: helper\ndescription: Helps.\n---\nHelp.\n",
+    )
+    _catalog(root, {"name": "sp", "source": "./sp", "version": "1.0", "tags": ["entry"]})
+    commit_all(root)
     return root
 
 
-async def test_a_manifests_keywords_join_the_plugins_labels(manifested, tmp_path):
-    """Tagged nowhere but in its plugin.json, the plugin is still selectable:
-    a `pluginSelector` on the keyword picks it, `?tag=` on a real request
-    admits it, and /health shows the merged labels. The manifest's version
-    beats the entry's, as in Claude Code; the description the entry left empty
-    is the manifest's."""
+async def test_a_manifests_keywords_tag_nothing(manifested, tmp_path):
+    """The keywords sit in the plugin's plugin.json alone, so no selector and
+    no `?tag=` finds the plugin by them; its entry's tag still does. The
+    manifest is read all the same: its version beats the entry's, as in Claude
+    Code, and the description the entry left empty is the manifest's."""
     import threading
 
     import uvicorn
@@ -439,18 +447,21 @@ async def test_a_manifests_keywords_join_the_plugins_labels(manifested, tmp_path
 
     config = _config(
         tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market"},
+            {"name": "obs", "marketplace": "obs"},
             {"name": "tests", "pluginSelector": {"tags": ["tdd"]}},
+            {"name": "entry", "pluginSelector": {"tags": ["entry"]}},
         ],
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
 
     entry = health["plugins"]["sp@obs"]
-    assert entry["keywords"] == ["tdd", "testing"] and entry["tags"] == []
+    assert entry["keywords"] == [] and entry["tags"] == ["entry"]
     assert entry["version"] == "9.9", "plugin.json's version beats the entry's"
-    assert health["libraries"]["tests"]["plugins"] == ["sp@obs"]
+    assert health["libraries"]["tests"]["plugins"] == []
+    assert health["libraries"]["entry"]["plugins"] == ["sp@obs"]
     assert kb._plugins[0].description == "From the manifest."
 
     port = _free_port()
@@ -465,19 +476,25 @@ async def test_a_manifests_keywords_join_the_plugins_labels(manifested, tmp_path
         threading.Event().wait(0.05)
     try:
         async with Client(
-            StreamableHttpTransport(f"http://127.0.0.1:{port}/mcp?tag=tdd")
+            StreamableHttpTransport(f"http://127.0.0.1:{port}/mcp?tag=entry")
         ) as client:
             names = sorted(r.name for r in await client.list_resources())
-        async with Client(
-            StreamableHttpTransport(f"http://127.0.0.1:{port}/mcp?tag=testing,tdd")
-        ) as client:
-            both = sorted(r.name for r in await client.list_resources())
+            prompts = sorted(p.name for p in await client.list_prompts())
+            cards = (await ext_request(client, "agents/list"))["agents"]
+        with pytest.raises(Exception) as refused:
+            async with Client(
+                StreamableHttpTransport(f"http://127.0.0.1:{port}/mcp?tag=tdd")
+            ) as client:
+                await client.list_resources()
     finally:
         server.should_exit = True
         thread.join(timeout=5)
-    # `sp` is obs's lone entry and so its main plugin; in `tests` it is not.
-    assert names == ["obs/tdd/SKILL.md", "tests/sp/tdd/SKILL.md"]
-    assert both == names
+    # `sp` is obs's lone entry and so its main plugin; in `entry` it is not.
+    assert names == ["entry/sp/tdd/SKILL.md", "obs/tdd/SKILL.md"]
+    assert prompts == ["entry_plan", "obs_plan"]
+    # once in each library holding `sp`, as the skill and the prompt are
+    assert [card["description"] for card in cards] == ["Helps.", "Helps."]
+    assert "The scope names tag 'tdd', which nothing carries." in str(refused.value)
 
 
 async def test_a_declared_plugin_keeps_its_own_words_over_the_manifests(
@@ -501,7 +518,7 @@ async def test_a_declared_plugin_keeps_its_own_words_over_the_manifests(
 
     (mine,) = kb._plugins
     assert mine.description == "Mine."
-    assert health["plugins"]["mine"]["keywords"] == ["own", "tdd", "testing"]
+    assert health["plugins"]["mine"]["keywords"] == ["own"]
     assert health["plugins"]["mine"]["version"] == "9.9", "left empty, so filled"
 
 
@@ -523,8 +540,8 @@ async def test_an_entry_without_a_version_takes_the_manifests(tmp_path):
     _skill(root, "sp/skills/tdd", "tdd")
     _write(root, "sp/.claude-plugin/plugin.json", json.dumps({"version": "9.9"}))
     _catalog(root, {"name": "sp", "source": "./sp"})
-    _commit(root)
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    commit_all(root)
+    config = _config(tmp_path, **OBS)
     health = await _health(KnowledgeBase(config, tmp_path / "cache"))
     assert health["plugins"]["sp@obs"]["version"] == "9.9"
 
@@ -535,8 +552,8 @@ async def test_an_entrys_version_stands_beside_a_manifest_without_one(tmp_path):
     _skill(root, "sp/skills/tdd", "tdd")
     _write(root, "sp/.claude-plugin/plugin.json", json.dumps({"keywords": ["tdd"]}))
     _catalog(root, {"name": "sp", "source": "./sp", "version": "1.0"})
-    _commit(root)
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    commit_all(root)
+    config = _config(tmp_path, **OBS)
     health = await _health(KnowledgeBase(config, tmp_path / "cache"))
     assert health["plugins"]["sp@obs"]["version"] == "1.0"
 
@@ -548,7 +565,7 @@ async def test_a_cold_start_reuses_the_index_and_re_reads_the_marketplace(
     and harvested, from the tree already on disk."""
     from kubed.mcp_kb.sources import SourceLoader
 
-    config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
+    config = _config(tmp_path, **OBS)
     first = KnowledgeBase(config, tmp_path / "cache")
 
     def must_not_run(*args, **kwargs):
@@ -577,7 +594,7 @@ def linked(tmp_path):
     outside = tmp_path / "outside"
     _skill(outside, "skills/leak", "leak")
     _catalog(outside, {"name": "foreign", "source": "./"})
-    _write(outside, "plugin.json", json.dumps({"keywords": ["foreign"]}))
+    _write(outside, "plugin.json", json.dumps({"version": "6.6"}))
 
     tree = tmp_path / "tree"
     _skill(tree, "good/skills/ok", "ok")
@@ -586,7 +603,7 @@ def linked(tmp_path):
     # A ConfigMap mount, in the shape Kubernetes writes it: the key is a link
     # to `..data`, which is a link to the current timestamped directory.
     _skill(tree, "mounted/skills/mine", "mine")
-    _write(tree, "mounted/..2026_09_18/plugin.json", json.dumps({"keywords": ["m"]}))
+    _write(tree, "mounted/..2026_09_18/plugin.json", json.dumps({"version": "7"}))
     (tree / "mounted" / "..data").symlink_to("..2026_09_18")
     (tree / "mounted" / "plugin.json").symlink_to("..data/plugin.json")
     _write(tree, "market/.gitkeep", "")
@@ -637,7 +654,9 @@ async def test_a_marketplace_subdir_symlinked_out_of_the_tree_is_the_librarys_er
     """The same guard on the other root, where an escape would have this server
     ingest somebody else's whole catalogue as a library of ours."""
     config = _linked_config(
-        linked, libraries=[{"name": "far", "source": f"file://{linked}//link"}]
+        linked,
+        marketplaces=[{"name": "far", "source": f"file://{linked}//link"}],
+        libraries=[{"name": "far", "marketplace": "far"}],
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
@@ -650,8 +669,11 @@ async def test_a_marketplace_subdir_symlinked_out_of_the_tree_is_the_librarys_er
         "prompts": 0,
         "files": 0,
         "agents": 0,
-        "error": f"link is not a directory in file://{linked}",
+        "error": "marketplace far could not be read",
     }
+    assert health["marketplaces"]["far"]["error"] == (
+        f"link is not a directory in file://{linked}"
+    )
     assert await _skills(kb) == []
 
 
@@ -661,18 +683,23 @@ async def test_a_marketplace_json_symlinked_out_of_the_tree_is_not_read(
     """``is_file()`` follows a link, so a tree could point at a catalogue it
     does not hold. The library reports no marketplace rather than reading it."""
     config = _linked_config(
-        linked, libraries=[{"name": "near", "source": f"file://{linked}//market"}]
+        linked,
+        marketplaces=[{"name": "near", "source": f"file://{linked}//market"}],
+        libraries=[{"name": "near", "marketplace": "near"}],
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
 
-    assert health["libraries"]["near"]["error"] == "no marketplace.json under market"
+    assert health["libraries"]["near"]["error"] == "marketplace near could not be read"
+    assert health["marketplaces"]["near"]["error"] == (
+        "no marketplace.json under market"
+    )
     assert health["libraries"]["near"]["plugins"] == []
 
 
 async def test_a_plugin_json_symlinked_out_of_the_root_is_not_read(linked, tmp_path):
     """The plugin serves what it holds, uncompleted: an external manifest's
-    description and keywords are not its publisher's word on it."""
+    version is not its publisher's word on it."""
     config = Config.model_validate(
         {
             "plugins": [{"name": "m", "source": f"file://{linked}//manifested"}],
@@ -683,7 +710,7 @@ async def test_a_plugin_json_symlinked_out_of_the_root_is_not_read(linked, tmp_p
     health = await _health(kb)
 
     assert health["plugins"]["m"]["status"] == "ok"
-    assert health["plugins"]["m"]["keywords"] == []
+    assert "version" not in health["plugins"]["m"]
     assert await _skills(kb) == ["skill://kit/m/m/SKILL.md"]
 
 
@@ -703,7 +730,7 @@ async def test_an_in_root_symlinked_subdir_and_manifest_still_serve(linked, tmp_
     health = await _health(kb)
 
     assert health["plugins"]["inner"]["status"] == "ok"
-    assert health["plugins"]["mounted"]["keywords"] == ["m"]
+    assert health["plugins"]["mounted"]["version"] == "7"
     assert await _skills(kb) == [
         "skill://kit/inner/ok/SKILL.md",
         "skill://kit/mounted/mine/SKILL.md",
@@ -723,9 +750,13 @@ async def test_a_library_whose_marketplace_failed_is_not_refused_a_category_or_t
     """
     config = _config(
         tmp_path,
-        libraries=[
+        marketplaces=[
             {"name": "obs", "source": "lab://market"},
             {"name": "far", "source": "lab://nowhere"},
+        ],
+        libraries=[
+            {"name": "obs", "marketplace": "obs"},
+            {"name": "far", "marketplace": "far"},
         ],
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
@@ -753,8 +784,9 @@ async def test_a_category_listed_only_by_a_library_that_is_down_is_not_refused(
     happen to be failing while another serves."""
     config = _config(
         tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market"},
+            {"name": "obs", "marketplace": "obs"},
             {"name": "devlib", "plugins": ["nope@obs"], "categories": ["dev"]},
         ],
     )
@@ -765,6 +797,224 @@ async def test_a_category_listed_only_by_a_library_that_is_down_is_not_refused(
     assert what_is_wrong(scope, config, kb.snapshot) is None
     problem = what_is_wrong(Scope.parse(categories=["nada"]), config, kb.snapshot)
     assert problem.startswith("The scope names category 'nada'")
+
+
+# -- only what a library holds is fetched (LIB-42, HTTP-52) ---------------------
+
+
+def _recording(monkeypatch):
+    """Every key `SourceLoader.materialise` is called with, in call order."""
+    from kubed.mcp_kb.sources import SourceLoader
+
+    real = SourceLoader.materialise
+    keys = []
+
+    def recorded(loader, key):
+        keys.append(key)
+        return real(loader, key)
+
+    monkeypatch.setattr(SourceLoader, "materialise", recorded)
+    return keys
+
+
+async def test_only_the_picked_entry_on_another_repository_is_fetched(
+    market, tmp_path, monkeypatch
+):
+    for name in ("other", "third"):
+        _skill(tmp_path / name, f"skills/{name}", name)
+        commit_all(tmp_path / name)
+    _catalog(market, _elsewhere("other", tmp_path), _elsewhere("third", tmp_path))
+    commit_all(market, "two entries elsewhere")
+    config = _config(
+        tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
+        libraries=[{"name": "picked", "plugins": ["other@obs"]}],
+    )
+    keys = _recording(monkeypatch)
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    assert keys == ["lab://market", "lab://other"]
+    assert kb.status["plugins"]["third@obs"] == {
+        "status": "listed",
+        "fetch": "lab://third",
+        "category": None,
+        "tags": [],
+        "keywords": [],
+        "libraries": [],
+    }
+    assert "lab://third" not in kb.status["fetches"]
+
+
+async def test_an_unpicked_entry_beside_a_picked_one_is_listed_on_the_same_fetch(
+    market, tmp_path, monkeypatch
+):
+    config = _config(
+        tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
+        libraries=[{"name": "picked", "plugins": ["lgtm@obs"]}],
+    )
+    keys = _recording(monkeypatch)
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    assert keys == ["lab://market"]
+    assert kb.status["plugins"]["k6@obs"]["status"] == "listed"
+    assert kb.status["plugins"]["lgtm@obs"]["status"] == "ok"
+    assert list(kb.status["fetches"]) == ["lab://market"]
+
+
+async def test_a_bad_subdir_fails_only_a_held_plugin(market, tmp_path):
+    config = _config(
+        tmp_path,
+        plugins=[
+            {"name": "held", "source": "lab://market//nope"},
+            {"name": "loose", "source": "lab://market//nope"},
+        ],
+        libraries=[{"name": "picked", "plugins": ["held"]}],
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    held_row = kb.status["plugins"]["held"]
+    assert held_row["status"] == "failed" and held_row["error"]
+    loose = kb.status["plugins"]["loose"]
+    assert loose["status"] == "listed"
+    absent = {"error", "root", "built", "skills", "prompts", "files", "agents"}
+    assert absent.isdisjoint(loose)
+
+
+async def test_a_tag_only_a_listed_plugin_carries_is_known(market, tmp_path):
+    config = _config(
+        tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
+        libraries=[{"name": "picked", "plugins": ["k6@obs"]}],
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    assert kb.status["plugins"]["lgtm@obs"]["status"] == "listed"
+    # Known, so not SCP-31's row 7; and nothing served carries it, so row 9.
+    assert what_is_wrong(Scope.parse(tags=["logs"]), config, kb.snapshot) == (
+        "The scope names things that exist, but nothing in any library carries"
+        " the combination: tags logs."
+    )
+
+
+WANT = {
+    "marketplaces": [{"name": "obs", "source": "lab://market"}],
+    "libraries": [{"name": "picked", "pluginSelector": {"tags": ["want"]}}],
+}
+
+
+def _tagged(name, tmp_path, *tags):
+    return {**_elsewhere(name, tmp_path), "tags": list(tags)}
+
+
+def _repos(tmp_path, *names):
+    for name in names:
+        _skill(tmp_path / name, f"skills/{name}", name)
+        commit_all(tmp_path / name)
+
+
+async def test_a_refresh_fetches_a_gained_entry_only_when_a_selector_picks_it(
+    market, tmp_path
+):
+    """LIB-42, HTTP-14: of two entries a refresh gains, the one a selector
+    picks is fetched and reported in `rebuilt`, the other is `listed`."""
+    _repos(tmp_path, "other", "third")
+    kb = KnowledgeBase(_config(tmp_path, **WANT), tmp_path / "cache")
+
+    _catalog(market, _tagged("other", tmp_path, "want"), _elsewhere("third", tmp_path))
+    commit_all(market, "gain two")
+
+    assert kb.refresh() == ["lab://market", "lab://other"]
+    assert kb.status["plugins"]["third@obs"]["status"] == "listed"
+    assert (await _reindex(kb))["rebuilt"] == ["lab://market", "lab://other"]
+
+
+async def test_a_plugin_no_longer_held_drops_its_fetch(market, tmp_path):
+    """LIB-42, SRC-48: a plugin whose tag is dropped is held no more, and the
+    fetch only it needed leaves `fetches` and `index.json`."""
+    _repos(tmp_path, "other", "third")
+    _catalog(
+        market,
+        _tagged("other", tmp_path, "want"),
+        _tagged("third", tmp_path, "want"),
+    )
+    commit_all(market, "both wanted")
+    kb = KnowledgeBase(_config(tmp_path, **WANT), tmp_path / "cache")
+    assert "lab://third" in kb.status["fetches"]
+
+    _catalog(market, _tagged("other", tmp_path, "want"), _elsewhere("third", tmp_path))
+    commit_all(market, "drop third's tag")
+    kb.refresh()
+
+    assert "lab://third" not in kb.status["fetches"]
+    assert "lab://third" not in Index.read(kb.index_path).fetches
+    assert kb.status["plugins"]["third@obs"]["status"] == "listed"
+
+
+async def test_a_fetch_a_held_plugin_shares_stays(market, tmp_path):
+    """PLG-7, LIB-22: a fetch another library's plugin still holds outlives the
+    entry that stopped being held; only that entry goes `listed`."""
+    _repos(tmp_path, "other")
+    _catalog(market, _tagged("other", tmp_path, "want"))
+    commit_all(market, "other wanted")
+    config = _config(
+        tmp_path,
+        marketplaces=WANT["marketplaces"],
+        plugins=[{"name": "pinned", "source": "lab://other"}],
+        libraries=[
+            *WANT["libraries"],
+            {"name": "pinning", "plugins": ["pinned"]},
+        ],
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+    assert kb.status["plugins"]["other@obs"]["status"] == "ok"
+
+    _catalog(market, _elsewhere("other", tmp_path))
+    commit_all(market, "drop other's tag")
+    kb.refresh()
+
+    assert kb.status["plugins"]["other@obs"]["status"] == "listed"
+    assert "lab://other" in kb.status["fetches"]
+    assert "lab://other" in Index.read(kb.index_path).fetches
+
+
+async def test_a_reused_index_drops_fetches_nothing_holds(market, tmp_path):
+    """LIB-42, SRC-37: a boot on a reused index drops a stored record no held
+    plugin needs, from `fetches` and from the index it writes back."""
+    from dataclasses import replace
+
+    _repos(tmp_path, "other", "third")
+    _catalog(
+        market,
+        _tagged("other", tmp_path, "want"),
+        _elsewhere("third", tmp_path),
+    )
+    commit_all(market, "other wanted")
+    config = _config(tmp_path, **WANT)
+    first = KnowledgeBase(config, tmp_path / "cache")
+    stored = Index.read(first.index_path)
+    extra = replace(stored.fetches["lab://other"], key="lab://third")
+    Index(
+        version=stored.version,
+        built=stored.built,
+        config_hash=stored.config_hash,
+        fetches={**stored.fetches, "lab://third": extra},
+    ).write(first.index_path)
+    assert "lab://third" in Index.read(first.index_path).fetches
+
+    second = KnowledgeBase(config, tmp_path / "cache")
+
+    assert "lab://third" not in second.status["fetches"]
+    assert "lab://third" not in Index.read(second.index_path).fetches
+
+
+def test_held_lists_each_pick_once_in_library_order():
+    picks = [
+        Pick(LibraryConfig(name="one", plugins=["a", "b"]), ("a", "b"), (), None),
+        Pick(LibraryConfig(name="two", plugins=["c", "a"]), ("c", "a"), (), None),
+    ]
+
+    assert held(picks) == ("a", "b", "c")
 
 
 # -- a marketplace or a manifest edited in place -------------------------------
@@ -783,7 +1033,10 @@ async def test_editing_a_local_marketplace_is_picked_up_by_a_refresh(tmp_path):
     lgtm = {"name": "lgtm", "source": "./lgtm"}
     _catalog(root, lgtm)
     config = Config.model_validate(
-        {"libraries": [{"name": "obs", "source": f"file://{root}"}]}
+        {
+            "marketplaces": [{"name": "obs", "source": f"file://{root}"}],
+            "libraries": [{"name": "obs", "marketplace": "obs"}],
+        }
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
     key = f"file://{root}"
@@ -838,14 +1091,20 @@ async def test_nothing_under_claude_plugin_is_harvested_or_served(tmp_path):
     assert ".claude-plugin" not in json.dumps(await _health(kb))
 
 
-def _assembled(tmp_path, library, plugins, **kwargs):
+def _assembled(tmp_path, library, plugins, marketplaces=None):
     declared = [
         {"name": n, "source": "lab://market"}
         for n in (library.get("plugins") or [])
         if "@" not in n
     ]
-    config = _config(tmp_path, plugins=declared, libraries=[library])
-    [result] = assemble_libraries(config, plugins, **kwargs)
+    config = _config(
+        tmp_path,
+        plugins=declared,
+        marketplaces=[{"name": "m", "source": "lab://market"}],
+        libraries=[library],
+    )
+    picks = pick_libraries(config, plugins, marketplaces=marketplaces)
+    [result] = assemble_libraries(picks, plugins, marketplaces=marketplaces)
     return result
 
 
@@ -855,14 +1114,14 @@ def test_description_chain(tmp_path):
         fake_plugin("b", tmp_path, description=""),
         fake_plugin("c", tmp_path, description="C words."),
     ]
-    lib = {"name": "lib", "plugins": ["c", "b", "a"]}
-    upstream = {"lib": "Upstream."}
+    lib = {"name": "lib", "marketplace": "m", "plugins": ["c", "b", "a"]}
+    upstream = {"m": MarketplaceState("m", "lab://market", description="Upstream.")}
 
     configured = _assembled(
-        tmp_path, {**lib, "description": "Mine."}, plugins, descriptions=upstream
+        tmp_path, {**lib, "description": "Mine."}, plugins, marketplaces=upstream
     )
     assert configured.description == "Mine."
-    assert _assembled(tmp_path, lib, plugins, descriptions=upstream).description == (
+    assert _assembled(tmp_path, lib, plugins, marketplaces=upstream).description == (
         "Upstream."
     )
     assert _assembled(tmp_path, lib, plugins).description == "C words.\nA words."
@@ -879,20 +1138,24 @@ def test_plugins_sharing_a_description_resolve_to_it_once(tmp_path):
 
 def test_failed_marketplace_falls_back_to_plugin_descriptions(tmp_path):
     plugins = [fake_plugin("p", tmp_path, description="P words.")]
-    lib = {"name": "lib", "source": "lab://market", "plugins": ["p"]}
-    result = _assembled(
-        tmp_path, lib, plugins, errors={"lib": "could not be fetched"}, descriptions={}
-    )
+    lib = {"name": "lib", "marketplace": "m", "plugins": ["p"]}
+    failed = MarketplaceState("m", "lab://market", error="could not be fetched")
+    result = _assembled(tmp_path, lib, plugins, marketplaces={"m": failed})
     assert result.description == "P words."
 
 
 def test_fetched_descriptions_are_scrubbed(tmp_path):
     secret = "https://user:hunter2@example.com/x"
     plugins = [fake_plugin("p", tmp_path, description=f"see {secret}")]
-    lib = {"name": "lib", "plugins": ["p"]}
+    lib = {"name": "lib", "marketplace": "m", "plugins": ["p"]}
     assert "hunter2" not in _assembled(tmp_path, lib, plugins).description
     assert "hunter2" not in _assembled(
-        tmp_path, lib, plugins, descriptions={"lib": f"see {secret}"}
+        tmp_path,
+        lib,
+        plugins,
+        marketplaces={
+            "m": MarketplaceState("m", "lab://market", description=f"see {secret}")
+        },
     ).description
 
 
@@ -945,11 +1208,24 @@ def test_a_blank_description_falls_through_to_the_next_tier(
     config = Config.model_validate(
         {
             "plugins": [{"name": "p", "source": f"file://{tmp_path}"}],
-            "libraries": [{"name": "lib", "description": configured, "plugins": ["p"]}],
+            "marketplaces": [{"name": "m", "source": f"file://{tmp_path}"}],
+            "libraries": [
+                {
+                    "name": "lib",
+                    "description": configured,
+                    "marketplace": "m",
+                    "plugins": ["p"],
+                }
+            ],
         }
     )
-    descriptions = None if upstream is None else {"lib": upstream}
-    [lib] = assemble_libraries(config, [plugin], descriptions=descriptions)
+    states = (
+        None
+        if upstream is None
+        else {"m": MarketplaceState("m", f"file://{tmp_path}", description=upstream)}
+    )
+    picks = pick_libraries(config, [plugin], marketplaces=states)
+    [lib] = assemble_libraries(picks, [plugin], marketplaces=states)
     assert lib.description == "P words."
 
 
@@ -959,8 +1235,9 @@ async def test_selector_ignores_library_categories(market, tmp_path):
     a selector on that category picks up nothing of a library that merely lists it."""
     config = _config(
         tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
         libraries=[
-            {"name": "obs", "source": "lab://market", "categories": ["dev"]},
+            {"name": "obs", "marketplace": "obs", "categories": ["dev"]},
             {"name": "devs", "pluginSelector": {"categories": ["dev"]}},
         ],
     )
@@ -968,3 +1245,214 @@ async def test_selector_ignores_library_categories(market, tmp_path):
 
     assert health["libraries"]["obs"]["categories"] == ["dev"]
     assert health["libraries"]["devs"]["plugins"] == []
+
+
+async def test_a_private_and_a_public_marketplace_serve_side_by_side(tmp_path):
+    """Two sources on one host: a private marketplace's entry is fetched through
+    the private source, though the public one is declared first (LIB-44)."""
+    repos = tmp_path / "repos"
+    for kind, entry in (("public", "a"), ("private", "b")):
+        skills = repos / f"{kind}-skills"
+        _skill(skills, f"skills/{entry}", entry)
+        sha = commit_all(skills)
+        market = repos / f"{kind}-market"
+        _catalog(
+            market,
+            {
+                "name": entry,
+                "source": {
+                    "source": "url",
+                    "url": f"file://{skills}",
+                    "sha": sha,
+                },
+            },
+        )
+        commit_all(market)
+    config = Config.model_validate(
+        {
+            "sources": [
+                {"name": "pub", "url": f"git+file://{repos}"},
+                {"name": "priv", "url": f"git+file://{repos}"},
+            ],
+            "marketplaces": [
+                {"name": "public", "source": "pub://public-market"},
+                {"name": "private", "source": "priv://private-market"},
+            ],
+            "libraries": [{"name": "both", "plugins": ["a@public", "b@private"]}],
+        }
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+    health = await _health(kb)
+
+    assert health["plugins"]["a@public"]["fetch"].startswith("pub://")
+    assert health["plugins"]["b@private"]["fetch"].startswith("priv://")
+    assert await _skills(kb) == ["skill://both/a/a/SKILL.md", "skill://both/b/b/SKILL.md"]
+
+
+async def test_the_selector_reads_marketplaces_in_their_declared_order(tmp_path):
+    """LIB-5: the marketplaces' entries join in `marketplaces:` order."""
+    for name, entry in (("z", "x"), ("a", "y")):
+        root = tmp_path / name
+        _catalog(root, {"name": entry, "source": "./", "tags": ["t"]})
+        commit_all(root)
+    config = _config(
+        tmp_path,
+        marketplaces=[
+            {"name": "z", "source": "lab://z"},
+            {"name": "a", "source": "lab://a"},
+        ],
+        libraries=[
+            {"name": "gathered", "pluginSelector": {"tags": ["t"]}},
+        ],
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+    health = await _health(kb)
+
+    assert health["libraries"]["gathered"]["plugins"] == ["x@z", "y@a"]
+
+
+def _entries_market(tmp_path, *names):
+    root = tmp_path / "market"
+    for name in names:
+        _skill(root, f"{name}/skills/{name}-skill", f"{name}-skill")
+    _catalog(root, *({"name": n, "source": f"./{n}"} for n in names))
+    return root
+
+
+def test_one_picked_entry_is_all_that_serves_of_its_marketplace(tmp_path):
+    root = _entries_market(tmp_path, "a", "b", "c")
+    kb = KnowledgeBase(
+        Config.model_validate(
+            {
+                "marketplaces": [{"name": "m", "source": f"file://{root}"}],
+                "libraries": [{"name": "lib", "plugins": ["b@m"]}],
+            }
+        ),
+        tmp_path / "cache",
+    )
+
+    assert kb.status["libraries"]["lib"]["plugins"] == ["b@m"]
+    assert [s.name for s in kb.index.visible()] == ["b-skill"]
+    assert kb.status["plugins"]["a@m"]["libraries"] == []
+
+
+def _assembled_apart(tmp_path, library, plugins, marketplaces=None):
+    """`assemble_libraries` over marketplaces `grafana-skills`, `m` and `n`."""
+    config = _config(
+        tmp_path,
+        marketplaces=[
+            {"name": name, "source": f"file://{tmp_path}"}
+            for name in ("grafana-skills", "m", "n")
+        ],
+        libraries=[library],
+    )
+    picks = pick_libraries(config, plugins, marketplaces=marketplaces)
+    [result] = assemble_libraries(picks, plugins, marketplaces=marketplaces)
+    return result
+
+
+def test_a_library_named_apart_takes_its_marketplaces_words(tmp_path):
+    plugin = fake_plugin(
+        "lgtm", tmp_path, id="lgtm@grafana-skills", marketplace="grafana-skills"
+    )
+    result = _assembled_apart(
+        tmp_path,
+        {"name": "obs", "marketplace": "grafana-skills"},
+        [plugin],
+        marketplaces={
+            "grafana-skills": MarketplaceState(
+                "grafana-skills",
+                f"file://{tmp_path}",
+                description="Grafana words.",
+                entries=1,
+            )
+        },
+    )
+    assert result.description == "Grafana words."
+    assert result.main == "lgtm@grafana-skills"
+
+
+def test_a_lone_entry_of_another_marketplace_is_not_the_main_plugin(tmp_path):
+    """`m`'s one entry was skipped, so it counts but is no plugin; `n`'s is."""
+    solo = fake_plugin("solo", tmp_path, id="solo@n", marketplace="n")
+    result = _assembled_apart(
+        tmp_path,
+        {"name": "obs", "marketplace": "m", "plugins": ["solo@n"]},
+        [solo],
+        marketplaces={
+            name: MarketplaceState(name, f"file://{tmp_path}", entries=1)
+            for name in ("m", "n")
+        },
+    )
+    assert result.plugins == ("solo@n",)
+    assert result.main is None
+
+
+# -- a marketplace on /health (HTTP-51, HTTP-53) --------------------------------
+
+
+def test_an_unreadable_marketplace_costs_only_its_own_picks(tmp_path):
+    broken = tmp_path / "broken"
+    _write(broken, ".claude-plugin/marketplace.json", "{not json")
+    mine = tmp_path / "mine"
+    _skill(mine, "skills/hello", "hello")
+    kb = KnowledgeBase(
+        Config.model_validate(
+            {
+                "marketplaces": [{"name": "m", "source": f"file://{broken}"}],
+                "plugins": [{"name": "own", "source": f"file://{mine}"}],
+                "libraries": [
+                    {"name": "lib", "marketplace": "m", "plugins": ["x@m", "own"]}
+                ],
+            }
+        ),
+        tmp_path / "cache",
+    )
+
+    market = kb.status["marketplaces"]["m"]
+    assert market["error"].startswith("marketplace.json is not readable JSON: ")
+    assert str(tmp_path) not in market["error"]
+    assert market["plugins"] == []
+    lib = kb.status["libraries"]["lib"]
+    assert lib["error"] == "marketplace m could not be read; no plugin named 'x@m'"
+    assert lib["plugins"] == ["own"] and lib["skills"] == 1
+
+
+def test_a_marketplace_shows_its_catalogue_name_only_when_it_differs(tmp_path):
+    markets = []
+    for configured, catalogue in (("a", "other"), ("m", "m"), ("c", None)):
+        root = tmp_path / configured
+        named = {} if catalogue is None else {"name": catalogue}
+        _write(
+            root,
+            ".claude-plugin/marketplace.json",
+            json.dumps({**named, "plugins": []}),
+        )
+        markets.append({"name": configured, "source": f"file://{root}"})
+    kb = KnowledgeBase(
+        Config.model_validate({"marketplaces": markets}), tmp_path / "cache"
+    )
+
+    names = {m: e.get("name") for m, e in kb.status["marketplaces"].items()}
+    assert names == {"a": "other", "m": None, "c": None}
+
+
+def test_a_marketplace_error_is_logged_once(caplog):
+    after = {"marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "gone"}}}
+
+    with caplog.at_level(logging.INFO, logger="kubed.mcp_kb.catalogue.snapshot"):
+        log_changes({}, after)
+        log_changes(after, after)
+
+    assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
+        ("WARNING", "marketplace m: gone")
+    ]
+
+    changed = {"marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "moved"}}}
+    with caplog.at_level(logging.INFO, logger="kubed.mcp_kb.catalogue.snapshot"):
+        log_changes(after, changed)
+
+    assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
+        ("WARNING", "marketplace m: gone"),
+        ("WARNING", "marketplace m: moved"),
+    ]

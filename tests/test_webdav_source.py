@@ -650,7 +650,9 @@ def test_a_folder_that_does_not_exist_is_named_as_that(webdav, tmp_path):
     assert not isinstance(raised.value, AccessRefused)
 
 
-def _served_config(webdav, tmp_path):
+def _served_config(webdav, tmp_path, *, libraries=("notes", "local"), **source):
+    """`notes` on the server and `local` on disk, each a library of its name;
+    ``libraries`` keeps only those named, and ``source`` adds to `notes`'s."""
     return Config.model_validate(
         {
             "sources": [
@@ -658,6 +660,7 @@ def _served_config(webdav, tmp_path):
                     "name": "notes",
                     "url": webdav.url,
                     "auth": {"username": USERNAME, "password": {"env": ENV}},
+                    **source,
                 },
             ],
             "plugins": [
@@ -668,8 +671,7 @@ def _served_config(webdav, tmp_path):
                 },
             ],
             "libraries": [
-                {"name": "notes", "plugins": ["notes"]},
-                {"name": "local", "plugins": ["local"]},
+                {"name": name, "plugins": [name]} for name in libraries
             ],
         }
     )
@@ -683,6 +685,39 @@ def test_refused_credentials_on_the_first_build_stop_the_server(
 
     with pytest.raises(AccessRefused, match=rf"{KEY}: .*HTTP 401"):
         KnowledgeBase(_served_config(webdav, tmp_path), tmp_path / "cache")
+
+
+def test_refused_credentials_on_an_unheld_plugin_stop_nothing(
+    webdav, tmp_path, monkeypatch
+):
+    """SRC-41 reaches only a fetch something holds: `notes` is in no library."""
+    monkeypatch.setenv(ENV, "not-the-password")
+
+    knowledge_base = KnowledgeBase(
+        _served_config(webdav, tmp_path, libraries=("local",)), tmp_path / "cache"
+    )
+
+    assert knowledge_base.status["plugins"]["notes"]["status"] == "listed"
+    assert KEY not in knowledge_base.status["fetches"]
+
+
+def test_an_unheld_live_plugin_is_never_revalidated(webdav, tmp_path):
+    """The live fetch is built, for a marketplace on it, and still nothing on it
+    is held: neither its entry `x@shelf` nor the declared `notes`."""
+    webdav.write(
+        ".claude-plugin/marketplace.json",
+        json.dumps({"name": "shelf", "plugins": [{"name": "x", "source": "./"}]}),
+    )
+    config = _served_config(webdav, tmp_path, libraries=("local",), cache="live")
+    raw = config.model_dump(mode="json", by_alias=True, exclude_none=True)
+    raw["marketplaces"] = [{"name": "shelf", "source": KEY}]
+    knowledge_base = KnowledgeBase(Config.model_validate(raw), tmp_path / "cache")
+
+    assert knowledge_base.status["fetches"][KEY]["status"] == "ok"
+    assert knowledge_base.status["plugins"]["x@shelf"]["status"] == "listed"
+    assert knowledge_base.status["plugins"]["notes"]["status"] == "listed"
+    assert knowledge_base.status["fetches"][KEY]["live"] is True
+    assert knowledge_base.snapshot.live is None
 
 
 def test_main_exits_naming_the_source_whose_credentials_were_refused(

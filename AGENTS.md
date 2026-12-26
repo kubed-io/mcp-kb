@@ -54,7 +54,7 @@ installer's, against whatever image tag it chooses.
 | `kubed/mcp_kb/main.py` | the `mcp-kb` console script: the `serve`/`schema` word, `--help` read off the schema, the `CONFIG` guard, and the run. It parses no item itself |
 | `kubed/mcp_kb/routes.py` | the plain-HTTP surface kb owns: `/reindex` and its own `/openapi.yaml` (kubed-mcp serves `/health`, `/started` and `/ready`, and answers `/openapi.yaml` with its own document only with `server.openapi` on, when kb registers none) |
 | `kubed/mcp_kb/health.py` | `report()`, the catalogue report, and `CatalogueHealth`, the component that serves it under `components.catalogue` on `/health`. It has no `ready()`: the first snapshot is built before the server exists |
-| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `PluginConfig`, `LibraryConfig`, `Selector`, `BasicAuth` and `EnvRef`; `Server` and `Telemetry`, kubed-mcp's `server` and `telemetry` sections with kb's defaults and guard; `SECTIONS`, `load()`, which hands them to kubed-mcp's `load_config` and refuses a `transport` other than `stdio` or `http`, and `schema()` |
+| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `MarketplaceConfig`, `PluginConfig`, `LibraryConfig`, `Selector`, `BasicAuth` and `EnvRef`, and `Config.served_libraries`, the libraries written out then one per `library: true` marketplace, which every reader of the resolved libraries reads; `Server` and `Telemetry`, kubed-mcp's `server` and `telemetry` sections with kb's defaults and guard; `SECTIONS`, `load()`, which hands them to kubed-mcp's `load_config` and refuses a `transport` other than `stdio` or `http`, and `schema()` |
 | `kubed/mcp_kb/plugins/` | what the config declares and a marketplace publishes, resolved |
 | ⤷ `address.py` | `<source>://<path>[//<subdir>][?ref=]` — `Address`, and the fetch key that makes two plugins one clone |
 | ⤷ `__init__.py` | `Fetch`, `Globs`, `Plugin`, and the resolution of a declared plugin. Imports no FastMCP |
@@ -74,7 +74,7 @@ installer's, against whatever image tag it chooses.
 | ⤷ `placeholders.py` | the two `${CLAUDE_*}` placeholders this server is the authority on |
 | ⤷ `instructions.py` | `build_instructions` — the server `instructions` for a scope, mode and Via mode, as text, with INS-24's cut line from the skill count. Imports no FastMCP |
 | ⤷ `index.py` | `Index`, `FetchRecord`: the on-disk `index.json`, the fetch records a cold start keeps |
-| ⤷ `snapshot.py` | `Snapshot`, `Harvest`, `build_snapshot`: the immutable view every request reads, and the in-memory harvest it is built from |
+| ⤷ `snapshot.py` | `Snapshot`, `Harvest`, `build_snapshot`: the immutable view every request reads, and the in-memory harvest it is built from; `pick_libraries`, each library's picks off the index before anything is fetched, and `held`, the plugins the libraries hold (LIB-42); `MarketplaceState`, one configured marketplace as a generation read it, and `marketplace_named`, which marketplace a name answers to |
 | ⤷ `refresh.py` | when a fetch is due to be looked at again, bounded to the shortest configured interval, and what a failure does to the last good one |
 | `kubed/mcp_kb/sources/` | where bytes come from, one `Fetch` at a time — a loader per source in `__init__.py`, over `file.py`, `git.py`, `webdav.py`, the shared per-version `export.py`, `errors.py`, and `live.py`, because revalidation is a source concern; and `ServedTrees`, the one loader kubed-mcp is handed, which answers a plugin's address with the tree kb is serving for it and never fetches |
 | `kubed/mcp_kb/mcp/` | what an agent sees |
@@ -87,7 +87,7 @@ installer's, against whatever image tag it chooses.
 | ⤷ `pins.py` | `RefuseEmptyScope` — a scope that names nothing fails every request, saying what there is |
 | `kubed/mcp_kb/spec/` | `builder.py`, the OpenAPI document for the HTTP surface |
 | `scripts/` | `generate_openapi.py`, `generate_wiki.py`, and `requirements.py` for the image build |
-| `examples/config.yaml` | the worked config the image ships — four marketplace libraries, and one plugin of our own beside penpot's |
+| `examples/config.yaml` | the worked config the image ships — four marketplaces, each picked by a library of its name, and one plugin of our own beside penpot's |
 | `config.schema.json` | `Config.model_json_schema()`, committed so an editor can validate a config live |
 | `wiki/` | the GitHub wiki, as a submodule |
 
@@ -137,8 +137,10 @@ names with a prefix, and these names are the agent's API.
 - **A new marketplace entry source form** → `plugins/marketplace.py::_where`,
   and it must resolve to a *declared* source. A catalogue does not get to
   introduce a host, because a host is where a credential and a refresh interval
-  are configured. An entry this server cannot install is skipped with a reason,
-  never guessed at.
+  are configured. Of the declared sources that fit, the marketplace's own is
+  tried first (LIB-44), so a private marketplace's entries on its host fetch
+  with its credential. An entry this server cannot install is skipped with a
+  reason, never guessed at.
 - **`plugin.json` parity** → `plugins/manifest.py`'s `Components` for what a
   manifest or an entry says a plugin ships, and `snapshot.with_manifest` for
   how the two merge, per kind. The rule is Claude Code's: a plugin means here
@@ -186,7 +188,7 @@ names with a prefix, and these names are the agent's API.
 - **A telemetry setting** → kubed-io/quick-mcp's `TelemetrySettings`, never a
   field of kb's. `Telemetry` subclasses kubed-mcp's section for kb's `profiles`
   guard alone, `QuickMCP` reads it off the loaded config, and `config_hash`
-  reads the three lists alone, so it changes nothing served.
+  reads the four lists alone, so it changes nothing served.
   Metrics are pushed over OTLP, or scraped from the exporter's own port with
   `OTEL_METRICS_EXPORTER=prometheus` and `OTEL_EXPORTER_PROMETHEUS_HOST=0.0.0.0`
   for a scrape from another pod. The server adds no metrics route. Only the
@@ -199,7 +201,8 @@ names with a prefix, and these names are the agent's API.
   `KnowledgeBase.refresh` and produces a new `Snapshot`; never mutate one. The
   one other swap is `KnowledgeBase.renarrowed`: after a live re-read,
   `SkillServing` swaps in the same generation narrowed again, and only while the
-  snapshot it narrowed is still the one served.
+  snapshot it narrowed is still the one served. What is fetched and harvested
+  is `held`'s answer (LIB-42), and nothing else computes it.
 
 `catalogue/` and `plugins/` import no FastMCP, deliberately: both are testable
 without an MCP client, `tests/test_skills.py` and `tests/test_uris.py` exercise
@@ -401,11 +404,14 @@ why `tests/test_header_scope.py` runs a real uvicorn server.
 
 `GET /health` is kubed-mcp's: `{"status", "name", "version", "components"}`, and kb's part is
 `components.catalogue`. It reports the skill, prompt and agent counts, the catalogue's
-generation and when it was built, and three maps: `libraries` (what each serves,
-what it could not resolve, and the agents it `renamed` or left `unserved`),
-`plugins` (keyed by id — `<entry>@<library>` for a marketplace entry — with its
-fetch, category, tags, what the plugin layer serves of it and what it skipped) and `fetches` (one
-per materialised tree, with its status and fingerprint). `POST /reindex` returns the same
+generation and when it was built, and four maps: `marketplaces` (the plugins each
+lists, the entries it skipped, and its `error` when its catalogue could not be
+read), `libraries` (what each serves, what it could not resolve, and the agents it
+`renamed` or left `unserved`), `plugins` (keyed by id — `<entry>@<marketplace>` for
+a marketplace entry — with its fetch, category, tags, what the plugin layer serves
+of it and what it skipped, or `listed`, with no counts, when no library holds it)
+and `fetches` (one per tree a marketplace or a held plugin needs, with its
+status and fingerprint). `POST /reindex` returns the same
 report plus `rebuilt`, the fetch keys. Between them they answer the three
 questions worth asking of a running instance: did everything configured load,
 which generation is being served, and has a refresh picked up an edit yet.

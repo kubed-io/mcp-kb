@@ -63,7 +63,7 @@ SEPARATOR = "\n\n"
 
 FOOTER_LINKS = "[Home](Home) · [Installing](Installing) · [Deployment](Deployment)"
 
-# The config models, in the order a reader meets them: the root, then its three
+# The config models, in the order a reader meets them: the root, then its four
 # lists, then the selector a library may carry, then the two small things a
 # source points at, then the sections, which are kubed-mcp's: server and
 # telemetry as kb changes them, and delivery as it is. `Config` is the schema's
@@ -71,6 +71,7 @@ FOOTER_LINKS = "[Home](Home) · [Installing](Installing) · [Deployment](Deploym
 MODELS = [
     "Config",
     "SourceConfig",
+    "MarketplaceConfig",
     "PluginConfig",
     "LibraryConfig",
     "Selector",
@@ -609,7 +610,7 @@ description of it behind. What that means operationally is in
 | Route | Does |
 |---|---|
 | `GET /health` | what this pod is serving, and which sources loaded |
-| `POST /reindex` | rebuild every source now |
+| `POST /reindex` | rebuild every marketplace's and picked plugin's download now |
 | `GET /openapi.yaml` | this surface as OpenAPI {version}, built per process |
 
 ## Servers

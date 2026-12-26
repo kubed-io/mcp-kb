@@ -16,6 +16,7 @@ Item                          Env                   Flag                    Defa
 ============================  ====================  ======================  =====================
 the file                      ``CONFIG_FILE``       ``--config-file``       none
 ``sources``                   ``KB_SOURCES``        ``--sources``           ``[]``
+``marketplaces``              ``KB_MARKETPLACES``   ``--marketplaces``      ``[]``
 ``plugins``                   ``KB_PLUGINS``        ``--plugins``           ``[]``
 ``libraries``                 ``KB_LIBRARIES``      ``--libraries``         ``[]``
 ``cache_dir``                 ``CACHE_DIR``         ``--cache-dir``         ``/var/cache/mcp-kb``
@@ -33,18 +34,22 @@ A list read from an env var or a flag is JSON, and replaces the file's list
 whole. The image names its file with ``CONFIG_FILE=/etc/mcp-kb/config.yaml``;
 outside it, no file is read unless one is named.
 
-Three lists and two sections of kb's own, each answering one question:
+Four lists and two sections of kb's own, each answering one question:
 
 - a **source** is a backend, named once: where bytes come from and how to log
   in. A plugin never carries a credential, so a token is declared in exactly
   one place however many plugins read through it.
+- a **marketplace** is somebody else's catalogue of plugins, named once at an
+  address under a source: what a library can pick by entry, and with
+  ``library: true`` a library of its own name.
 - a **plugin** is a folder of skills and prompts -- a path under a source,
   written as ``<source>://<path>[//<subdir>][?ref=…]``, carrying Claude's
   marketplace-entry metadata (``category``, ``tags``, ``keywords``,
   ``version``) so a plugin declared here and one read out of a marketplace are
   the same kind of thing.
 - a **library** is a saved query over plugins, and the first segment of every
-  URI served: a marketplace, a list of plugin names, or a ``pluginSelector``.
+  URI served: a marketplace's entries, a list of plugin ids, or a
+  ``pluginSelector``.
 - the **server** section is kubed-mcp's ``ServerSettings``, binding ``0.0.0.0``
   by default, with its ``openapi`` item off by default, because kb serves its
   own ``/openapi.yaml``. ``transport`` is kubed-mcp's own top-level item, default
@@ -376,6 +381,31 @@ class PluginConfig(Strict):
         return _address(self.source)
 
 
+class MarketplaceConfig(Strict):
+    """A catalogue of plugins somebody else publishes, at an address of ours.
+
+    Declared once, by a name of its own, so every library that picks from it
+    names it rather than repeating its address, and an entry's id reads
+    ``<entry>@<name>`` whatever the catalogue calls itself. ``library: true``
+    makes it a library of its name as well, for the common case of serving a
+    catalogue whole; a library that needs anything more is written out.
+    """
+
+    name: str = Field(pattern=NAME)
+    source: str
+    library: bool = False
+
+    @field_validator("source")
+    @classmethod
+    def _an_address(cls, source: str) -> str:
+        _address(source)  # its ValueError is the message
+        return source
+
+    @property
+    def address(self) -> Address:
+        return _address(self.source)
+
+
 class LibraryConfig(Strict):
     """A library: a marketplace, plugins by name, or a query -- and their union.
 
@@ -390,7 +420,7 @@ class LibraryConfig(Strict):
     description: str = ""
     notes: str = ""
     list_skills: bool = Field(True, alias="listSkills")
-    source: str | None = None
+    marketplace: str | None = None
     plugins: list[str] = Field(default_factory=list)
     plugin_selector: Selector | None = Field(default=None, alias="pluginSelector")
     categories: list[str] = Field(
@@ -402,6 +432,18 @@ class LibraryConfig(Strict):
     )
 
     model_config = ConfigDict(extra="forbid", frozen=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_source(cls, data: object) -> object:
+        # Before `extra="forbid"`, whose "extra inputs" would not say where
+        # the key went.
+        if isinstance(data, Mapping) and "source" in data:
+            raise ValueError(
+                "source is no longer a library key: declare the marketplace "
+                "under marketplaces"
+            )
+        return data
 
     @field_validator("name")
     @classmethod
@@ -423,36 +465,40 @@ class LibraryConfig(Strict):
                 raise ValueError("a category has no comma; list several instead")
         return list(dict.fromkeys(categories))
 
-    @field_validator("source")
-    @classmethod
-    def _an_address(cls, source: str | None) -> str | None:
-        if source is not None:
-            _address(source)
-        return source
-
     @model_validator(mode="after")
     def _selects_something_and_only_one_way(self) -> LibraryConfig:
-        if self.source and self.plugin_selector is not None:
+        # `is not None`, not truth: a blank marketplace is a name, refused as
+        # undeclared by Config, never a key that silently does nothing.
+        if self.marketplace is not None and self.plugin_selector is not None:
             msg = (
-                f"library {self.name}: a marketplace library takes its shape from "
-                "the marketplace; use plugins: to add beside it"
+                f"library {self.name}: a library with a marketplace takes its shape "
+                "from the marketplace; use plugins: to add beside it"
             )
             raise ValueError(msg)
-        if not (self.source or self.plugins or self.plugin_selector):
+        if self.marketplace is None and not (self.plugins or self.plugin_selector):
             raise ValueError(f"library {self.name} selects nothing")
         return self
 
 
 @config()
 class Config(Strict):
-    """The config's root: the sources, the plugins under them, the libraries,
-    and where a fetched source is kept."""
+    """The config's root: the sources, the marketplaces and plugins under them,
+    the libraries, and where a fetched source is kept."""
 
     sources: list[SourceConfig] = Item(
         default_factory=list,
         doc="Backends, named once: where bytes come from and how to log in.",
         env="KB_SOURCES",
         arg="--sources",
+    )
+    marketplaces: list[MarketplaceConfig] = Item(
+        default_factory=list,
+        doc=(
+            "Catalogues of plugins, read at start: each lists the plugins a library"
+            " can pick."
+        ),
+        env="KB_MARKETPLACES",
+        arg="--marketplaces",
     )
     plugins: list[PluginConfig] = Item(
         default_factory=list,
@@ -476,8 +522,35 @@ class Config(Strict):
     @model_validator(mode="after")
     def _names_are_unique(self) -> Config:
         _unique("source", [s.name for s in self.sources])
+        _unique("marketplace", [m.name for m in self.marketplaces])
         _unique("plugin", [p.name for p in self.plugins])
         _unique("library", [lib.name for lib in self.libraries])
+        return self
+
+    @model_validator(mode="after")
+    def _library_true_is_a_library(self) -> Config:
+        """A ``library: true`` marketplace can be the library it adds (LIB-40).
+
+        Before any reader of ``served_libraries``, which would build a library
+        named ``mcp-kb`` and fail it with a message about a library nobody
+        wrote.
+        """
+        written = {library.name for library in self.libraries}
+        for market in self.marketplaces:
+            if not market.library:
+                continue
+            if market.name == SERVER_NAME:
+                msg = (
+                    f"marketplace {market.name} cannot be library: true: "
+                    f"{SERVER_NAME} is the server's own name"
+                )
+                raise ValueError(msg)
+            if market.name in written:
+                msg = (
+                    f"library {market.name} is also marketplace {market.name}'s "
+                    "library: true; drop library: true, or name the library apart"
+                )
+                raise ValueError(msg)
         return self
 
     @model_validator(mode="after")
@@ -488,28 +561,64 @@ class Config(Strict):
         a config error whose blast radius is a whole library, and the message
         can only list the declared sources from up here.
         """
+        for market in self.marketplaces:
+            self._check(f"marketplace {market.name}", market.address)
         for plugin in self.plugins:
             self._check(f"plugin {plugin.name}", plugin.address)
-        for library in self.libraries:
-            if library.source:
-                self._check(f"library {library.name}", _address(library.source))
         return self
 
     @model_validator(mode="after")
     def _named_plugins_exist(self) -> Config:
-        # An "<entry>@<library>" plugin lives in a marketplace that has not been
-        # read yet, so it is resolved at assembly time; a bare name is ours and
-        # a typo in one is silence -- a library that quietly serves less.
+        """Every name a library holds is declared (LIB-3).
+
+        A bare plugin name is ours, and a typo in one is silence -- a library
+        that quietly serves less. An ``<entry>@<marketplace>`` item lives in a
+        catalogue not read yet, so only its marketplace is checked here; the
+        entry is resolved at assembly time.
+        """
         declared = {plugin.name for plugin in self.plugins}
-        for library in self.libraries:
+        markets = [market.name for market in self.marketplaces]
+        names = ", ".join(markets) or "none"
+        for library in self.served_libraries:
+            if library.marketplace is not None and library.marketplace not in markets:
+                msg = (
+                    f"library {library.name}: no marketplace named "
+                    f"{library.marketplace!r} is declared; "
+                    f"declared marketplaces: {names}"
+                )
+                raise ValueError(msg)
             for plugin in library.plugins:
-                if "@" not in plugin and plugin not in declared:
+                _, at, market = plugin.partition("@")
+                if not at and plugin not in declared:
                     msg = (
                         f"library {library.name}: "
                         f"no plugin named {plugin!r} is declared"
                     )
                     raise ValueError(msg)
+                if at and market not in markets:
+                    msg = (
+                        f"library {library.name}: plugin {plugin!r} names "
+                        f"marketplace {market!r}, which is not declared; "
+                        f"declared marketplaces: {names}"
+                    )
+                    raise ValueError(msg)
         return self
+
+    @property
+    def served_libraries(self) -> tuple[LibraryConfig, ...]:
+        """The libraries served: ``libraries``, then one per ``library: true``
+        marketplace, in ``marketplaces:`` order (LIB-40).
+
+        Never written into ``libraries``, so ``config_hash``, the schema and
+        ``--help`` read what the operator wrote, and every reader of the
+        resolved libraries reads this instead.
+        """
+        added = tuple(
+            LibraryConfig(name=market.name, marketplace=market.name)
+            for market in self.marketplaces
+            if market.library
+        )
+        return (*self.libraries, *added)
 
     def _check(self, where: str, address: Address) -> None:
         if address.scheme in BUILTIN_SCHEMES:
@@ -540,11 +649,19 @@ class Config(Strict):
         raise KeyError(name)
 
     def library(self, name: str) -> LibraryConfig | None:
-        """The declared library of that name, or None -- a library is declared
-        or it does not exist."""
-        for library in self.libraries:
+        """The served library of that name, or None -- a library is declared,
+        under ``libraries:`` or by a ``library: true`` marketplace, or it does
+        not exist."""
+        for library in self.served_libraries:
             if library.name == name:
                 return library
+        return None
+
+    def marketplace(self, name: str) -> MarketplaceConfig | None:
+        """The declared marketplace of that name, or None."""
+        for market in self.marketplaces:
+            if market.name == name:
+                return market
         return None
 
     def secrets(self) -> list[str]:

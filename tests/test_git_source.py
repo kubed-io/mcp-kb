@@ -369,12 +369,15 @@ def test_a_marketplace_in_a_submodule_says_so(submodules, tmp_path):
     config = Config.model_validate(
         {
             "sources": [{"name": "lab", "url": f"git+file://{submodules.path.parent}"}],
-            "libraries": [{"name": "market", "source": f"lab://{name}//vendored"}],
+            "marketplaces": [{"name": "market", "source": f"lab://{name}//vendored"}],
+            "libraries": [{"name": "market", "marketplace": "market"}],
         }
     )
     knowledge_base = KnowledgeBase(config, tmp_path / "cache")
 
-    assert knowledge_base.status["libraries"]["market"]["error"] == _in_a_submodule(
+    status = knowledge_base.status
+    assert status["libraries"]["market"]["error"] == "marketplace market could not be read"
+    assert status["marketplaces"]["market"]["error"] == _in_a_submodule(
         "vendored", f"lab://{name}"
     )
 
