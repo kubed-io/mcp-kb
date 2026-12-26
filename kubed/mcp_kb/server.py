@@ -17,9 +17,9 @@ Three rules follow from that, and every change here has to keep them:
 
 - **Start from the fetches on disk, not from the sources.** ``<cache>/index.json``
   holds each fetch's tree and fingerprint. A boot over the same config keeps
-  every tree still on disk and harvests every plugin from it, which touches no
-  network. The question "has anything changed?" is deferred to the background
-  pass that runs a moment later.
+  every tree still on disk and harvests every held plugin from it, which
+  touches no network. The question "has anything changed?" is deferred to the
+  background pass that runs a moment later.
 - **Swap, never mutate.** A rebuild constructs a whole new ``Snapshot`` beside
   the live one and replaces it with a single assignment. The old snapshot keeps
   serving until that instant, so there is no window in which the server has a
@@ -59,7 +59,9 @@ from .catalogue.snapshot import (
     build_plugin,
     build_snapshot,
     failed_plugin,
+    held,
     log_changes,
+    pick_libraries,
     unrooted,
     with_manifest,
 )
@@ -160,17 +162,22 @@ class KnowledgeBase:
 
     @property
     def fetches(self) -> list[Fetch]:
-        """This generation's fetches: the marketplaces', then every plugin's.
+        """This generation's fetches: the marketplaces', then every held
+        plugin's (LIB-42).
 
-        Derived from the plugins rather than stored, so a marketplace that
-        gained an entry on another repository brings that repository's fetch
-        into the next pass by itself.
+        Derived from the libraries rather than stored, so a library that
+        starts holding an entry on another repository brings that repository's
+        fetch into the next pass by itself, and a plugin nothing holds brings
+        none (HTTP-12).
         """
         found: dict[str, Fetch] = {}
         for _, fetch, _ in marketplace_fetches(self.config).values():
             found.setdefault(fetch.key, fetch)
-        for plugin in self._plugins:
-            found.setdefault(plugin.fetch.key, plugin.fetch)
+        by_id = {plugin.id: plugin for plugin in self._plugins}
+        for pid in held(self._libraries):
+            if pid in by_id:
+                fetch = by_id[pid].fetch
+                found.setdefault(fetch.key, fetch)
         return list(found.values())
 
     # -- building it ---------------------------------------------------------
@@ -192,8 +199,9 @@ class KnowledgeBase:
         which is the cost this whole file exists to move off the boot path;
         the verification pass the lifespan runs immediately afterwards does it
         instead, and until it finishes the server serves last boot's trees --
-        which are almost always still the right ones. Every plugin is harvested
-        from them again: a local walk, and nothing about a harvest is stored.
+        which are almost always still the right ones. Every held plugin
+        (LIB-42) is harvested from them again: a local walk, and nothing about
+        a harvest is stored.
         """
         stored = Index.read(self.index_path)
         fetches: dict[str, FetchRecord] = {}
@@ -226,18 +234,24 @@ class KnowledgeBase:
         dict[str, dict[str, str]],
         dict[str, MarketplaceState],
     ]:
-        """The resolution phases: marketplaces, fetches, plugins, then libraries.
+        """The resolution phases: marketplaces, picks, fetches, plugins, then
+        libraries (LIB-4).
 
-        Returned fourth is what ``_moves`` holds, each serving tree's renames,
-        and last each configured marketplace as it was read, by name.
+        Returned first is every plugin in index order, the held ones completed
+        by their manifests and the rest as listed; fourth is what ``_moves``
+        holds, each serving tree's renames, and last each configured
+        marketplace as it was read, by name.
 
-        ``fetches`` is the records already in hand -- reused from the index or
-        left alone by a refresh -- and is *added to*: every fetch a marketplace
-        or a plugin needs that is not in it is built here, and every record
-        nothing needs any more is dropped, so on return it holds exactly this
-        generation's fetches. Every plugin whose fetch serves is harvested
-        again off its tree, which is cheap and touches no network, so no
-        harvest outlives the lists or the root that chose it (SRC-48).
+        The libraries pick off the index before any plugin is fetched, so
+        whether a plugin is held is decided first (LIB-42). ``fetches`` is the
+        records already in hand -- reused from the index or left alone by a
+        refresh -- and is *added to*: every fetch a marketplace or a held
+        plugin needs that is not in it is built here, and every record nothing
+        needs any more is dropped, so on return it holds exactly this
+        generation's fetches. ``refusal_is_fatal`` therefore reaches only
+        those. Every held plugin whose fetch serves is harvested again off its
+        tree, which is cheap and touches no network, so no harvest outlives
+        the lists or the root that chose it (SRC-48).
 
         A marketplace's plugins are re-derived by re-reading its
         ``marketplace.json`` off the tree on disk every time: cheap, and the
@@ -298,9 +312,12 @@ class KnowledgeBase:
             )
 
         plugins = [*declared, *derived]
+        picks = pick_libraries(self.config, plugins, marketplaces=states)
+        holding = set(held(picks))
         for plugin in plugins:
-            self._fetch_record(fetches, plugin.fetch, refusal_is_fatal)
-        needed = {p.fetch.key for p in plugins}
+            if plugin.id in holding:
+                self._fetch_record(fetches, plugin.fetch, refusal_is_fatal)
+        needed = {p.fetch.key for p in plugins if p.id in holding}
         needed |= {fetch.key for _, fetch, _ in markets.values()}
         for key in [key for key in fetches if key not in needed]:
             del fetches[key]
@@ -310,16 +327,17 @@ class KnowledgeBase:
             if _serving(record)
         }
 
-        # Each plugin comes back completed by its manifest, so the selectors,
-        # the scopes and /health all see the labels the publisher declared.
+        # Each held plugin comes back completed by its manifest, the rest as
+        # the index lists them, every one in its place in the index.
         completed: list[Plugin] = []
         harvests: dict[str, Harvest] = {}
         for plugin in plugins:
-            plugin, harvests[plugin.id] = self._harvest(
-                plugin, fetches[plugin.fetch.key], moves.get(plugin.fetch.key, {})
-            )
+            if plugin.id in holding:
+                plugin, harvests[plugin.id] = self._harvest(
+                    plugin, fetches[plugin.fetch.key], moves.get(plugin.fetch.key, {})
+                )
             completed.append(plugin)
-        libraries = assemble_libraries(self.config, completed, marketplaces=states)
+        libraries = assemble_libraries(picks, completed, marketplaces=states)
         return completed, libraries, harvests, moves, states
 
     def _fetch_record(
@@ -401,10 +419,12 @@ class KnowledgeBase:
         to the fetches the caller already knows are due; ``force`` skips the
         fingerprint check and rebuilds them regardless.
 
-        Every marketplace on a rebuilt fetch is re-read, so an entry it gained
-        is served, and every plugin is harvested again, whichever fetch it
-        reads: an entry on another repository's can change its lists or its
-        root while its own fetch stands still.
+        The sweep is ``fetches``: the marketplaces' and the held plugins'
+        (HTTP-12). Every marketplace on a rebuilt fetch is re-read, so an
+        entry it gained is served once a library holds it, and every held
+        plugin is harvested again, whichever fetch it reads: an entry on
+        another repository's can change its lists or its root while its own
+        fetch stands still.
 
         Synchronous and serialised: this walks trees, hashes files and writes
         ``index.json``, and two of them at once would race for the index's
@@ -443,10 +463,11 @@ class KnowledgeBase:
                 fetches
             )
             # A marketplace re-read above may have gained an entry on another
-            # repository, which `_assemble` materialises -- after the loop,
-            # which only ever sees the fetches this generation already had. It
-            # was built, so it belongs in what was rebuilt; otherwise
-            # `/reindex` and the log both omit a clone that really happened.
+            # repository that a library holds, which `_assemble` materialises
+            # -- after the loop, which only ever sees the fetches this
+            # generation already had. It was built, so it belongs in what was
+            # rebuilt (HTTP-14); otherwise `/reindex` and the log both omit a
+            # clone that really happened.
             rebuilt += [key for key in fetches if key not in known]
             # Assigned before the build and the publish, which read them: the
             # publisher finds the new trees through ``served_tree``. A raise in

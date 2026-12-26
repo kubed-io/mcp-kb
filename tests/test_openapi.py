@@ -47,7 +47,8 @@ def every_status(skills_dir, cache, monkeypatch, tmp_path_factory):
     not there, so it never had a tree and is `failed`, which carries `status`
     and `error` and nothing else, and its plugin fails with it. `clash` serves
     `flatsource`'s tree again in the same library, as files at the addresses of
-    `flatsource`'s skills, so that library carries a `conflicts` entry; `ghost` names a marketplace plugin that does not exist,
+    `flatsource`'s skills, so that library carries a `conflicts` entry; `loose`
+    is in no library, so it is `listed`; `ghost` names a marketplace plugin that does not exist,
     so its library carries an `error`; `shop`'s catalogue is named `upstream`
     and skips its one entry, so its marketplace carries `name` and `skipped`.
     A document checked against nothing but
@@ -66,6 +67,8 @@ def every_status(skills_dir, cache, monkeypatch, tmp_path_factory):
             "version": "1",
         }
     )
+    # In no library, so never harvested: `listed`, with no root (HTTP-52).
+    raw["plugins"].append({"name": "loose", "source": f"file://{skills_dir / 'nope'}"})
     raw["libraries"].append({"name": "gone", "plugins": ["gone"]})
     flatsource = next(lib for lib in raw["libraries"] if lib["name"] == "flatsource")
     flatsource["plugins"].append("clash")
@@ -263,7 +266,11 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
         "stale",
         "failed",
     }
-    assert {info["status"] for info in body["plugins"].values()} == {"ok", "failed"}
+    assert {info["status"] for info in body["plugins"].values()} == {
+        "ok",
+        "failed",
+        "listed",
+    }
     assert body["plugins"]["deepsource"]["skipped"]
     assert body["plugins"]["clash"]["version"] == "1"
     # I4: `clash` is declared `skills: []`, so the plugin layer never adds it.
@@ -273,6 +280,11 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
     assert body["marketplaces"]["shop"]["name"] == "upstream"
     assert body["marketplaces"]["shop"]["skipped"]
     validate("Health", body)
+    # HTTP-52: only a `listed` row may go without a `root`.
+    for status in ("ok", "failed"):
+        row = next(r for r in body["plugins"].values() if r["status"] == status)
+        with pytest.raises(jsonschema.ValidationError, match="'root'"):
+            validate("PluginStatus", {k: v for k, v in row.items() if k != "root"})
 
     schemas = build_spec()["components"]["schemas"]
     assert set(body) == set(schemas["Health"]["properties"])

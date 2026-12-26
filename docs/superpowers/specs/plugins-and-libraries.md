@@ -140,10 +140,10 @@ plugin serves.
 | a prompt | kb's command reader cannot parse it (PRM-4) |
 | an agent | the name its folders and frontmatter `name` build is not a usable name (AGT-5) |
 
-**PLG-19.** A plugin **fails** when its fetch has no servable tree, its root is refused (PLG-8), its
-manifest is refused (PLG-15), its entry conflicts with its manifest (LIB-31), or reading its files
-errors. A failed plugin serves nothing in any library and carries `status: failed` and an `error` in
-`/health`. No other plugin or library is affected.
+**PLG-19.** A plugin a library holds (LIB-42) **fails** when its fetch has no servable tree, its
+root is refused (PLG-8), its manifest is refused (PLG-15), its entry conflicts with its manifest
+(LIB-31), or reading its files errors. A failed plugin serves nothing in any library and carries
+`status: failed` and an `error` in `/health`. No other plugin or library is affected.
 
 ## Libraries
 
@@ -175,14 +175,13 @@ item without `@` that names no declared plugin, and an item `<entry>@<marketplac
 only once it is read (LIB-6). A library holding `source` is refused with
 `source is no longer a library key: declare the marketplace under marketplaces`.
 
-**LIB-4.** *(proposed)* Libraries resolve in phases. First every marketplace's catalogue is read,
+**LIB-4.** Libraries resolve in phases. First every marketplace's catalogue is read,
 and its entries join the declared plugins in one list. Then each library picks from that list: the
 entries of its `marketplace` in catalogue order, then its `plugins` in listed order, then its
 selector's matches. Duplicates keep their first place. Each plugin picked is then fetched and
-completed by its manifest (LIB-42), and the plugins it depends on are appended (LIB-34), each
-fetched and completed in turn.
-Mismatch: the code fetches every plugin and completes it by its manifest before any library picks,
-and appends no dependency.
+completed by its manifest (LIB-42). *(proposed)* The plugins it depends on are appended (LIB-34),
+each fetched and completed in turn.
+Mismatch: the code appends no dependency.
 
 **LIB-5.** The selector runs over declared plugins in config order, then every
 marketplace's entries in `marketplaces:` order, so a selector can gather entries from any
@@ -326,14 +325,15 @@ same address serves beside it, with its own metadata and globs, from the same fe
 
 ## What is fetched
 
-**LIB-42.** *(proposed)* A library **holds** the plugins it picks (LIB-4) and the plugins it pulls
-in (LIB-34). Reading the marketplaces costs their own fetches alone. kb builds a plugin's fetch only
-once a library holds the plugin, and harvests only the plugins some library holds. A plugin, listed
-or declared, that no library holds is never fetched or harvested, so nothing about its fetch or its
-root is known: `/health` reports it with `status: listed` (HTTP-52), never `failed`. A refresh at
-which a library starts holding a plugin builds its fetch then, and a fetch that no marketplace and
-no held plugin needs any more leaves the generation, `index.json` and `/health`'s `fetches`.
-Mismatch: the code fetches and harvests every declared plugin and every entry of every marketplace.
+**LIB-42.** A library **holds** the plugins it picks (LIB-4). *(proposed)* It also holds the
+plugins it pulls in (LIB-34). Reading the marketplaces costs their own fetches alone. kb builds a
+plugin's fetch only once a library holds the plugin, and harvests only the plugins some library
+holds. A plugin, listed or declared, that no library holds is never fetched or harvested, so
+nothing about its fetch or its root is known: `/health` reports it with `status: listed` (HTTP-52),
+never `failed`. A refresh at which a library starts holding a plugin builds its fetch then, and a
+fetch that no marketplace and no held plugin needs any more leaves the generation, `index.json` and
+`/health`'s `fetches`.
+Mismatch: the code pulls in no dependency.
 
 ## What a library says
 

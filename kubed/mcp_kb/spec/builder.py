@@ -223,17 +223,23 @@ PLUGIN_STATUS = {
         "One plugin, keyed under `plugins` by its id: its config name, or "
         "`<entry>@<marketplace>` for a marketplace entry. `skills`, `prompts`, "
         "`agents`, `files` and `built` are the plugin's own, independent of "
-        "which libraries serve it, and are absent when `status` is `failed`."
+        "which libraries serve it, and are absent when `status` is `failed` or "
+        "`listed`; `root` is absent when it is `listed`: no library holds the "
+        "plugin, so nothing of it was fetched."
     ),
     "required": [
-        "status", "fetch", "root", "category", "tags", "keywords", "libraries",
+        "status", "fetch", "category", "tags", "keywords", "libraries",
     ],
+    # HTTP-52: a listed plugin was never fetched, so it has no root.
+    "if": {"properties": {"status": {"const": "listed"}}},
+    "else": {"required": ["root"]},
     "properties": {
-        "status": {"type": "string", "enum": ["ok", "failed"]},
+        "status": {"type": "string", "enum": ["ok", "failed", "listed"]},
         "fetch": _field("string", "The key of the fetch this plugin is read from."),
         "root": _field(
             "string",
-            "The plugin's directory inside its fetch; empty at the tree's root.",
+            "The plugin's directory inside its fetch; empty at the tree's root. "
+            "Absent when `status` is `listed`.",
         ),
         "category": {
             "type": ["string", "null"],
@@ -542,9 +548,10 @@ def build_spec() -> dict:
                     "operationId": "reindex",
                     "summary": "Rebuild every fetch now.",
                     "description": (
-                        "Re-reads exactly the fetches the config's plugins and "
-                        "marketplaces name -- what the background refresh loop "
-                        "would do on its own -- and returns the catalogue report plus "
+                        "Re-reads exactly this generation's fetches: the "
+                        "marketplaces' and those of the plugins a library holds. "
+                        "That is what the background refresh loop "
+                        "would do on its own; it returns the catalogue report plus "
                         "`rebuilt`. "
                         "Takes no input and needs no authorisation beyond "
                         "what the config has already decided."

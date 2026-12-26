@@ -23,12 +23,15 @@ from kubed.mcp_kb.catalogue.snapshot import (
     Harvest,
     Library,
     MarketplaceState,
+    Pick,
     assemble_libraries,
     build_snapshot,
+    held,
     log_changes,
+    pick_libraries,
 )
 from kubed.mcp_kb.catalogue.uris import uri_for
-from kubed.mcp_kb.config import Config
+from kubed.mcp_kb.config import Config, LibraryConfig
 from kubed.mcp_kb.mcp.pins import what_is_wrong
 from kubed.mcp_kb.mcp.scope import Scope
 from tests.conftest import commit_all, ext_request, fake_plugin, server_of
@@ -796,6 +799,113 @@ async def test_a_category_listed_only_by_a_library_that_is_down_is_not_refused(
     assert problem.startswith("The scope names category 'nada'")
 
 
+# -- only what a library holds is fetched (LIB-42, HTTP-52) ---------------------
+
+
+def _recording(monkeypatch):
+    """Every key `SourceLoader.materialise` is called with, in call order."""
+    from kubed.mcp_kb.sources import SourceLoader
+
+    real = SourceLoader.materialise
+    keys = []
+
+    def recorded(loader, key):
+        keys.append(key)
+        return real(loader, key)
+
+    monkeypatch.setattr(SourceLoader, "materialise", recorded)
+    return keys
+
+
+async def test_only_the_picked_entry_on_another_repository_is_fetched(
+    market, tmp_path, monkeypatch
+):
+    for name in ("other", "third"):
+        _skill(tmp_path / name, f"skills/{name}", name)
+        commit_all(tmp_path / name)
+    _catalog(market, _elsewhere("other", tmp_path), _elsewhere("third", tmp_path))
+    commit_all(market, "two entries elsewhere")
+    config = _config(
+        tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
+        libraries=[{"name": "picked", "plugins": ["other@obs"]}],
+    )
+    keys = _recording(monkeypatch)
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    assert keys == ["lab://market", "lab://other"]
+    assert kb.status["plugins"]["third@obs"] == {
+        "status": "listed",
+        "fetch": "lab://third",
+        "category": None,
+        "tags": [],
+        "keywords": [],
+        "libraries": [],
+    }
+    assert "lab://third" not in kb.status["fetches"]
+
+
+async def test_an_unpicked_entry_beside_a_picked_one_is_listed_on_the_same_fetch(
+    market, tmp_path, monkeypatch
+):
+    config = _config(
+        tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
+        libraries=[{"name": "picked", "plugins": ["lgtm@obs"]}],
+    )
+    keys = _recording(monkeypatch)
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    assert keys == ["lab://market"]
+    assert kb.status["plugins"]["k6@obs"]["status"] == "listed"
+    assert kb.status["plugins"]["lgtm@obs"]["status"] == "ok"
+    assert list(kb.status["fetches"]) == ["lab://market"]
+
+
+async def test_a_bad_subdir_fails_only_a_held_plugin(market, tmp_path):
+    config = _config(
+        tmp_path,
+        plugins=[
+            {"name": "held", "source": "lab://market//nope"},
+            {"name": "loose", "source": "lab://market//nope"},
+        ],
+        libraries=[{"name": "picked", "plugins": ["held"]}],
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    held_row = kb.status["plugins"]["held"]
+    assert held_row["status"] == "failed" and held_row["error"]
+    loose = kb.status["plugins"]["loose"]
+    assert loose["status"] == "listed"
+    absent = {"error", "root", "built", "skills", "prompts", "files", "agents"}
+    assert absent.isdisjoint(loose)
+
+
+async def test_a_tag_only_a_listed_plugin_carries_is_known(market, tmp_path):
+    config = _config(
+        tmp_path,
+        marketplaces=[{"name": "obs", "source": "lab://market"}],
+        libraries=[{"name": "picked", "plugins": ["k6@obs"]}],
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    assert kb.status["plugins"]["lgtm@obs"]["status"] == "listed"
+    # Known, so not SCP-31's row 7; and nothing served carries it, so row 9.
+    assert what_is_wrong(Scope.parse(tags=["logs"]), config, kb.snapshot) == (
+        "The scope names things that exist, but nothing in any library carries"
+        " the combination: tags logs."
+    )
+
+
+def test_held_lists_each_pick_once_in_library_order():
+    picks = [
+        Pick(LibraryConfig(name="one", plugins=["a", "b"]), ("a", "b"), (), None),
+        Pick(LibraryConfig(name="two", plugins=["c", "a"]), ("c", "a"), (), None),
+    ]
+
+    assert held(picks) == ("a", "b", "c")
+
+
 # -- a marketplace or a manifest edited in place -------------------------------
 
 
@@ -870,7 +980,7 @@ async def test_nothing_under_claude_plugin_is_harvested_or_served(tmp_path):
     assert ".claude-plugin" not in json.dumps(await _health(kb))
 
 
-def _assembled(tmp_path, library, plugins, **kwargs):
+def _assembled(tmp_path, library, plugins, marketplaces=None):
     declared = [
         {"name": n, "source": "lab://market"}
         for n in (library.get("plugins") or [])
@@ -882,7 +992,8 @@ def _assembled(tmp_path, library, plugins, **kwargs):
         marketplaces=[{"name": "m", "source": "lab://market"}],
         libraries=[library],
     )
-    [result] = assemble_libraries(config, plugins, **kwargs)
+    picks = pick_libraries(config, plugins, marketplaces=marketplaces)
+    [result] = assemble_libraries(picks, plugins, marketplaces=marketplaces)
     return result
 
 
@@ -1002,7 +1113,8 @@ def test_a_blank_description_falls_through_to_the_next_tier(
         if upstream is None
         else {"m": MarketplaceState("m", f"file://{tmp_path}", description=upstream)}
     )
-    [lib] = assemble_libraries(config, [plugin], marketplaces=states)
+    picks = pick_libraries(config, [plugin], marketplaces=states)
+    [lib] = assemble_libraries(picks, [plugin], marketplaces=states)
     assert lib.description == "P words."
 
 
@@ -1113,7 +1225,7 @@ def test_one_picked_entry_is_all_that_serves_of_its_marketplace(tmp_path):
     assert kb.status["plugins"]["a@m"]["libraries"] == []
 
 
-def _assembled_apart(tmp_path, library, plugins, **kwargs):
+def _assembled_apart(tmp_path, library, plugins, marketplaces=None):
     """`assemble_libraries` over marketplaces `grafana-skills`, `m` and `n`."""
     config = _config(
         tmp_path,
@@ -1123,7 +1235,8 @@ def _assembled_apart(tmp_path, library, plugins, **kwargs):
         ],
         libraries=[library],
     )
-    [result] = assemble_libraries(config, plugins, **kwargs)
+    picks = pick_libraries(config, plugins, marketplaces=marketplaces)
+    [result] = assemble_libraries(picks, plugins, marketplaces=marketplaces)
     return result
 
 
