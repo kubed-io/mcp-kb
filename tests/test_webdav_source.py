@@ -716,7 +716,7 @@ def test_an_unheld_live_plugin_is_never_revalidated(webdav, tmp_path):
     assert knowledge_base.status["fetches"][KEY]["status"] == "ok"
     assert knowledge_base.status["plugins"]["x@shelf"]["status"] == "listed"
     assert knowledge_base.status["plugins"]["notes"]["status"] == "listed"
-    assert "live" not in knowledge_base.status["fetches"][KEY]
+    assert knowledge_base.status["fetches"][KEY]["live"] is True
     assert knowledge_base.snapshot.live is None
 
 

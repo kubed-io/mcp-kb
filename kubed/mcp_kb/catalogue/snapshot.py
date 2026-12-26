@@ -861,8 +861,8 @@ def build_snapshot(
     by_id = {plugin.id: plugin for plugin in plugins}
     holding = set(held(libraries))
     # A fetch a marketplace needs is in ``fetches`` whether or not a library
-    # holds an entry on it, so the live ones are read off the held plugins
-    # alone (LIB-42).
+    # holds an entry on it, so the fetches to revalidate are read off the held
+    # plugins alone (LIB-42).
     held_plugins = [plugin for plugin in plugins if plugin.id in holding]
     live_fetches = _live_fetches(held_plugins, fetches)
     revalidator = Revalidator(live_fetches) if live_fetches else None
@@ -923,7 +923,8 @@ def build_snapshot(
         else _listed_status(plugin)
         for plugin in plugins
     }
-    live_keys = {p.fetch.key for p in held_plugins if is_live(p.fetch)}
+    # Config, not revalidation: a live fetch says so whatever is held on it.
+    live_keys = {p.fetch.key for p in plugins if is_live(p.fetch)}
     status_fetches = {
         key: _fetch_status(record, key in live_keys) for key, record in fetches.items()
     }
