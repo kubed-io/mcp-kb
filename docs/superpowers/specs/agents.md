@@ -142,7 +142,7 @@ exists elsewhere in the library.
 | `modelRoutingHint` | From `model`, by family: `opus` → `{"role": "large", "vision": false}`, `sonnet` → `medium`, `haiku` → `small`, whether `model` is an alias or a full id (`claude-opus-5-5`). The value is lowercased and split into words, a word being a run of letters and digits, and the family is the first word by position that is one of the three (`opus-then-sonnet` is `large`, and `opus4` names none). Omitted for `inherit`, a missing or non-string `model`, or a value naming none of the three |
 | `tools` | `[]` |
 | `_meta["io.kubed.mcp-kb/agent"]` | kb's key: `plugin` (its id), `library`, `path` (the file, relative to its plugin root), `frontmatter` (verbatim, as JSON, as the plugin layer parses it), `servers`: the names of the MCP servers the plugin declares (PLG-27), and `skills` (AGT-17) |
-| `_meta["io.kubed/agent"]` | The plugin layer's key: `frontmatter`, `skills`, the `SKILL.md` URI of each of the agent's own plugin's skills its frontmatter `skills` names, and `uri`, its `agent://` address (AGT-18), the same as its card's |
+| `_meta["io.kubed/agent"]` | The plugin layer's key: `frontmatter`; `skills`, the `SKILL.md` URI of each skill its frontmatter `skills` names, by kubed-mcp's rule (its PLUG-33), per request; and `uri`, its `agent://` address (AGT-18), the same as its card's. Under that rule a bare `<skill>` names a skill of the agent's own plugin, and `<plugin>:<skill>` the skill of that name in the first plugin named `<plugin>` that the request's scope admits, in the order kb adds plugins (SKL-64) and in any library. SKL-55 looks in the agent's library alone, and kb's own `skills` (AGT-17) in its own plugin alone. A deep name (SKL-54) names nothing |
 
 The plugin layer's agent-meta hook (PLUG-73) adds kb's key as the agent enters the plugin set. kb
 reads only a regular file inside the plugin root that its harvest found as an agent file; any other
@@ -192,7 +192,7 @@ alone, which every scope that sees the agent also sees.
   string, split on `,`. Each entry is trimmed, and is the map's key as written.
 - **Resolution.** A qualified name resolves by SKL-55 with the agent's own plugin as its only
   candidate, so a name of another plugin's skill never resolves. A bare `<skill>` resolves to the
-  one served skill of that name in the agent's own plugin.
+  one served skill of that name in the agent's own plugin. A deep name (SKL-54) never resolves.
 - **The rest.** An entry that does not resolve is left out, and so is one that resolves to a skill
   that is not served (SKL-45), and `skills` is `{}` when none are left.
   `frontmatter` stays verbatim, and the addresses are never prefixed (SKL-41).

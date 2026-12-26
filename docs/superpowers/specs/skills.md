@@ -142,8 +142,13 @@ and nothing else is added like any other, unless it is declared `skills: []` (LI
   rule not served reads as an absent rule does. Otherwise `alwaysApply: true` is `always_on`, a rule
   with globs (the first of `globs`, `paths`, `glob` and `applyTo`) is `glob`, and any other, one
   without frontmatter included, is `always_on`.
-- kb neither parses nor rewrites a rule: a `<plugin>:<skill>` name and `${CLAUDE_PLUGIN_ROOT}` are
-  served as written, and the prefix is the plugin layer's to write (SKL-41).
+- *(proposed)* kb parses no rule. Its rewriter renders a rule's body as AGT-17 renders an agent's:
+  qualified names, deep ones included, by SKL-55 with the rule's plugin as the own plugin and the
+  library serving it as the library, then `${CLAUDE_PLUGIN_ROOT}` by PRM-48 and PRM-61.
+  `${CLAUDE_SKILL_DIR}` and every other `${…}` are served as written, and so is the frontmatter
+  block, so the rule's `trigger` never changes. A rule with no frontmatter has its whole text
+  rendered. The prefix is the plugin layer's to write (SKL-41).
+  Mismatch: the code serves a rule as written.
 - On a `cache: live` source, an edited rule file is served from the first request after the
   background revalidation that finds it.
 
@@ -289,10 +294,18 @@ reached from inside the skill.
  "files": [{"path": "SKILL.md", "size": 2310, "hash": "sha256:…"}]}
 ```
 
-**SKL-25.** In a skill's `SKILL.md`, `${CLAUDE_PLUGIN_ROOT}` reads as `skill://<library>` except as
-SKL-52 says, and `${CLAUDE_SKILL_DIR}` as `skill://<address>`. Every other `${…}` is served as
-written, and every other file is served without substitution. Prompt bodies follow
+**SKL-25.** *(proposed)* In a **Markdown file** of a skill, a text file (SKL-22) whose name ends
+`.md` in any case, `${CLAUDE_PLUGIN_ROOT}` reads as `skill://<library>` except as SKL-52 says, and
+`${CLAUDE_SKILL_DIR}` as `skill://<address>`, the address of the skill the file is read under. The
+`SKILL.md` is one such file, and so is every other `.md` file of the skill, such as
+`references/uml.md`. The frontmatter block of each is served as written: the text from a first line
+of three or more `-` through the next such line. A file that opens with no such line has no block
+and renders whole. Every other `${…}` is
+served as written, and every other file of a skill (a script, a `.json`, a `.yaml`) is served
+without substitution, its line endings aside (SKL-22). Prompt bodies follow
 [prompts.md](prompts.md).
+Mismatch: the code substitutes only in a skill's `SKILL.md`, and serves its other Markdown files
+as written.
 
 - A line of the `SKILL.md`'s body that is only `@${CLAUDE_PLUGIN_ROOT}/<path>` or
   `@${CLAUDE_SKILL_DIR}/<path>` is served as that file's text (kubed-mcp's PLUG-87), one level
@@ -302,7 +315,7 @@ written, and every other file is served without substitution. Prompt bodies foll
   replaced, nor is one whose file is missing, outside the plugin root or not UTF-8. Its placeholder
   reads as this requirement says.
 
-**SKL-52.** In a skill's `SKILL.md`, `${CLAUDE_PLUGIN_ROOT}/<path>` whose `<path>` is the directory
+**SKL-52.** *(proposed)* In a Markdown file of a skill (SKL-25), `${CLAUDE_PLUGIN_ROOT}/<path>` whose `<path>` is the directory
 of a served skill of the same plugin in the same library, or lies below one, reads as that skill's
 address with the rest of the path kept: `${CLAUDE_PLUGIN_ROOT}/skills/drawio/references/xml.md`
 reads as `skill://drawio/drawio/references/xml.md`. The deepest such skill wins. A directory name
@@ -312,6 +325,7 @@ and `@` continue it, and so does a `.` followed by one of those or by another `.
 `skills/drawio.` is. A bare `${CLAUDE_PLUGIN_ROOT}`, a path in a skipped skill and a path in another plugin's skill read
 as SKL-25 says. `./`, `//` and `..` after the placeholder are not normalised. Nothing is served at
 an address that was not served before.
+Mismatch: the code renders it only in a skill's `SKILL.md`.
 
 **SKL-54.** A **qualified skill name** is `<plugin>:<skill>`, optionally preceded by
 `/`. `<plugin>` matches PLG-1's name pattern and `<skill>` is a lowercase letter or digit followed
@@ -320,15 +334,25 @@ by lowercase letters, digits and `-`.
 - A name is recognised only where it is not part of a longer token. The character before it
   (before its `/` when it has one) is not a letter, a digit, or any of `_ . / : @ + ~ % - { $ #`. The
   character after it is not a letter, a digit, or any of `_ : / ~ % + @ -`, nor a `.` followed by
-  one of those.
+  one of those. For a deep name (below) that is the character after its path.
 - So `drawio:drawio` and `/drawio:drawio` are names, and a sentence ending `drawio:drawio.` holds
   one.
 - `https://drawio:drawio`, `a/drawio:drawio`, `kb+drawio:drawio`, `drawio:drawio.md`,
-  `drawio:drawio/x`, `drawio:drawio:x` and `${input:topic}` are not names.
+  `drawio:drawio:x` and `${input:topic}` are not names.
+- *(proposed)* A **deep qualified name** is `<plugin>:<skill>/<path>`, never preceded by `/`: a
+  qualified name followed by one or more `/<segment>`. A segment is one or more letters, digits or
+  any of `_ ~ % + @ -`, and a `.` inside it is followed by one of those, so no segment starts with
+  `.` and a sentence's closing `.` is not part of the path. The path ends where its next character
+  cannot continue it, and that character obeys the rule above. So
+  `modeling:uml/references/class.md` is a deep name, and `modeling:uml/references/class.md.` holds
+  one. `/modeling:uml/x`, `modeling:uml/.env`, `modeling:uml/references/` and `modeling:uml/x:y`
+  are not names.
+  Mismatch: the code reads no deep name, and `drawio:drawio/x` is no name at all.
 
-**SKL-55.** In a skill's `SKILL.md`, a qualified skill name (SKL-54) in the body
-reads as `skill://<address>/SKILL.md` when it resolves, without its `/`. The body is the text after
-the frontmatter block, and the frontmatter is served as written.
+**SKL-55.** *(proposed)* In every Markdown file of a skill (SKL-25), a qualified skill name (SKL-54)
+in the body reads as `skill://<address>/SKILL.md` when it resolves, without its `/`. The body is the
+text after the frontmatter block, and the frontmatter is served as written.
+Mismatch: the code rewrites names only in a skill's `SKILL.md`.
 
 - **Candidates.** These are the plugins serving in the same library whose name is `<plugin>`. The
   skill's own plugin comes first, then the library's plugins in order (LIB-4). A plugin's name is a
@@ -338,21 +362,28 @@ the frontmatter block, and the frontmatter is served as written.
 - **Unresolved names.** An out-of-scope skill, an absent one, and a command's name that no
   in-scope skill shares, such as `/<plugin>:<command>` or `/<plugin>:a:b`, are served as
   written. A skill and a command of one name read as the skill, as in Claude Code.
+- **Deep names.** *(proposed)* A deep qualified name (SKL-54) finds its skill as the name before its
+  path does, then reads as `skill://<address>/<path>` when `<path>` is one of that skill's files
+  (SKL-21) that the caller's scope sees. Otherwise it is served as written, as an unresolved name
+  is, and so is one whose path is a folder, an index or the `_manifest`.
 - **Order.** The rewrite runs before SKL-25 and SKL-52, and the prefix (SKL-41) applies after
-  both. Every other file is served without it, and `_manifest` describes the bytes served
-  (SKL-24).
+  both. A file of a skill that is not Markdown is served without it, and `_manifest` describes the
+  bytes served (SKL-24).
 
-**SKL-60.** kb rewrites what the plugin layer serves in one place, its one rewriter, which runs when
-a build is made (SKL-58). In a skill's own `SKILL.md` it applies SKL-55, then SKL-25 and SKL-52, for
-the request's scope. In an agent file it rewrites the body by AGT-17, then PRM-48, and leaves the
-frontmatter as written. Every text file of a skill (SKL-22) has its line endings normalised to LF.
-Everything else is served as written. The gateway prefix (SKL-41) is the plugin layer's to write,
-after kb's rewriter.
+**SKL-60.** *(proposed)* kb rewrites what the plugin layer serves in one place, its one rewriter,
+which runs when a build is made (SKL-58). In every Markdown file of a skill (SKL-25) it applies
+SKL-55, then SKL-25 and SKL-52, for the request's scope. In an agent file, a command file and a rule
+file it rewrites the body by AGT-17, PRM-62 or SKL-65, then PRM-48, and leaves the frontmatter as
+written. Every text file of a skill (SKL-22) has its line endings normalised to LF. Everything else
+is served as written. The gateway prefix (SKL-41) is the plugin layer's to write, after kb's
+rewriter.
+Mismatch: the code renders only a skill's `SKILL.md` among its files, and serves a rule as written.
 
 **SKL-63.** No text kb's rewriter writes into a skill's file (SKL-60) names a view (SKL-24). A
 qualified name reads as a skill's `SKILL.md` (SKL-55), and a placeholder as a library, a skill's
-directory or a path below one (SKL-25, SKL-52). A view's address the skill's author wrote is served
-as written.
+directory or a path below one (SKL-25, SKL-52). *(proposed)* A deep qualified name reads as one of
+a skill's files (SKL-21), never as an index or a `_manifest`. A view's address the skill's author
+wrote is served as written.
 
 **SKL-26.** A read returns only the file addressed. Nothing a file cites is fetched with it.
 
