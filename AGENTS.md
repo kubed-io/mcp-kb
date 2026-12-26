@@ -78,7 +78,7 @@ installer's, against whatever image tag it chooses.
 | ⤷ `refresh.py` | when a fetch is due to be looked at again, bounded to the shortest configured interval, and what a failure does to the last good one |
 | `kubed/mcp_kb/sources/` | where bytes come from, one `Fetch` at a time — a loader per source in `__init__.py`, over `file.py`, `git.py`, `webdav.py`, the shared per-version `export.py`, `errors.py`, and `live.py`, because revalidation is a source concern; and `ServedTrees`, the one loader kubed-mcp is handed, which answers a plugin's address with the tree kb is serving for it and never fetches |
 | `kubed/mcp_kb/mcp/` | what an agent sees |
-| ⤷ `skills.py` | `SkillServing` — the skills, agents, prompts and rules, served by kubed-mcp's plugin layer: `publish` adds every plugin with a skill, an agent, a prompt or a rule file to a plugin set each generation, its `commands` exactly kb's prompt files (`entry_for`), `view` is kb's scope, `rewrite` its one rewriter (a command's body included), `read_command` kb's dialect reader, `agent_meta` adds kb's `_meta` key, the parity guard narrows the catalogue to what is served, and the live re-read; `QuietSelection`, the log filter that drops the layer's own line for each skip kb reports, for a file kb left out, and its note that an upstream skill path kb translated is no folder |
+| ⤷ `skills.py` | `SkillServing` — the skills, agents, prompts and rules, served by kubed-mcp's plugin layer: `publish` adds every plugin with a skill, an agent, a prompt or a rule file to a plugin set each generation, its `commands` exactly kb's prompt files (`entry_for`), `view` is kb's scope, `rewrite` its one rewriter (a skill's Markdown files, and an agent's, a command's and a rule's body), `read_command` kb's dialect reader, `agent_meta` adds kb's `_meta` key, the parity guard narrows the catalogue to what is served, and the live re-read; `QuietSelection`, the log filter that drops the layer's own line for each skip kb reports, for a file kb left out, and its note that an upstream skill path kb translated is no folder |
 | ⤷ `resources.py` | the resources, which are the interface, and the middleware — `NameTheFileToRead`, `LabelKbReads` |
 | ⤷ `tools.py`, `prompts.py` | `prompts.py` `MCPFilePrompt` and `adapt`, the `Prompt` kb's reader hands the plugin layer; `tools.py` names kubed-mcp's resource pair (DLV-6) and the delivery inputs for the wiki, and defines no tool |
 | ⤷ `request.py`, `scope.py` | what the current request says about itself, and the `Scope` it becomes |
@@ -172,8 +172,9 @@ names with a prefix, and these names are the agent's API.
   against its entry refuses it (SKL-30). Do not list it in an entry by any workaround.
 - **A `<plugin>:<skill>` name in served text** → `catalogue/names.py`, resolved
   through `Catalogue.qualified_names`. It is rewritten to an address, never to a
-  name, because a client picks its own names for kb's skills. Commands and bare
-  words are left alone.
+  name, because a client picks its own names for kb's skills. A deep name,
+  `<plugin>:<skill>/<path>`, is the address of that skill's file when it is one (SKL-55).
+  Commands and bare words are left alone.
 - **A new config item** → a field of a section in `config.py`, with its `env`
   and `arg` written out on kubed-mcp's `Field` (imported as `Item`), never
   derived. The file, its env var and its flag then all set it, and `--help`, the
@@ -277,8 +278,8 @@ and every scope admitting nothing shares `EMPTY` (SCP-36). Three rules keep it
 one set of bytes:
 
 - **Rewrite when the build is made, never on read** (SKL-60). `SkillServing.rewrite`
-  is kb's one rewriter: it renders a root `SKILL.md` (qualified names, then
-  placeholders: SKL-55, then SKL-25 and SKL-52) and an agent's or a command's body
+  is kb's one rewriter: it renders every Markdown file of a skill (qualified names, then
+  placeholders: SKL-55, then SKL-25 and SKL-52, frontmatter as written) and an agent's, a command's or a rule's body
   for the request's scope, and gives every
   text file of a skill LF line endings; kubed-mcp writes the gateway prefix after
   it. So the entry's digests, the `_manifest` and the read agree. A middleware
@@ -322,7 +323,7 @@ agent's at `agent://<namespace>/<path>`, and a rule's at `rule://<namespace>/<pa
 that kind (kubed-mcp's PLUG-79). It holds only folder rows unless the main plugin serves one, so
 INS-19 points at the folders that hold the files, and the instructions' `Prompts:`, `Agents:` and
 `Rules:` lines name them. A plugin whose files make a file and a folder at one address is refused
-whole (PLUG-80), reported as LIB-29 says. kb parses and rewrites no rule. Two prompt or agent files of one plugin at
+whole (PLUG-80), reported as LIB-29 says. kb parses no rule, and renders its body as an agent's (SKL-65). Two prompt or agent files of one plugin at
 one place: the first in kb's path order serves, and the other is a `skipped` row on `/health`
 (kubed-mcp's limit, reported to quick-mcp). A rule kubed-mcp skips is in its log alone. A scope reaching only rules is served, not refused
 (SCP-31), and a library is selected only by a skill in scope (INS-6), so one whose only in-scope
