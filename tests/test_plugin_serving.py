@@ -74,7 +74,7 @@ def market(
     name: str = "lib",
     extra: list[dict] | None = None,
 ) -> Config:
-    """A marketplace library ``name`` publishing ``entries``, over ``files``.
+    """A marketplace's library ``name`` publishing ``entries``, over ``files``.
 
     ``extra`` are more marketplaces, each written out as a library of its name.
     """
@@ -271,7 +271,7 @@ async def test_two_scopes_with_one_key_read_the_same_bytes(tmp_path, monkeypatch
 
 
 def _else(tmp_path: Path) -> Path:
-    """A second marketplace library, ``else``, carrying no tag ``t``."""
+    """A second marketplace's library, ``else``, carrying no tag ``t``."""
     root = tmp_path / "else"
     _write(
         root,

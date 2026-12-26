@@ -448,16 +448,6 @@ def test_an_unknown_dialect_is_refused(tmp_path):
 # -- libraries -----------------------------------------------------------------
 
 
-def test_a_marketplace_library_with_a_selector_is_refused(tmp_path):
-    text = (
-        _sources() + "marketplaces:\n- name: lib\n  source: gh://o/r\n"
-        "libraries:\n- name: lib\n  marketplace: lib\n"
-        "  pluginSelector:\n    categories: [design]\n"
-    )
-    with pytest.raises(ConfigError, match="takes its shape from the marketplace"):
-        load_file(write(tmp_path, text))
-
-
 def test_a_marketplace_library_may_still_add_a_named_plugin(tmp_path):
     text = (
         _sources() + "plugins:\n- name: mine\n  source: gh://o/r\n"
@@ -480,7 +470,7 @@ def test_a_library_naming_an_undeclared_plugin_is_refused(tmp_path):
 
 
 def test_a_library_may_name_a_marketplace_plugin_which_is_checked_later(tmp_path):
-    """`entry@library` is resolved once the marketplace is read, not at load."""
+    """`entry@marketplace` is resolved once the marketplace is read, not at load."""
     text = (
         _sources() + "marketplaces:\n- name: up\n  source: gh://o/r\n"
         "libraries:\n- name: up\n  marketplace: up\n"
@@ -488,15 +478,6 @@ def test_a_library_may_name_a_marketplace_plugin_which_is_checked_later(tmp_path
     )
     config = load_file(write(tmp_path, text))
     assert config.library("mine").plugins == ["grafana-lgtm@up"]
-
-
-def test_a_library_marketplace_scheme_with_no_source_is_refused(tmp_path):
-    text = (
-        "marketplaces:\n- name: lib\n  source: nope://o/r\n"
-        "libraries:\n- name: lib\n  marketplace: lib\n"
-    )
-    with pytest.raises(ConfigError, match="nope"):
-        load_file(write(tmp_path, text))
 
 
 # -- marketplaces --------------------------------------------------------------
@@ -535,6 +516,8 @@ def test_a_marketplace_address_names_a_declared_source():
                 "marketplaces": [{"name": "m", "source": "nope://x"}],
             }
         )
+    with pytest.raises(ValidationError, match="no source named 'nope' is declared"):
+        Config.model_validate({"marketplaces": [{"name": "m", "source": "nope://x"}]})
 
 
 def test_a_library_marketplace_must_be_declared():
@@ -576,22 +559,16 @@ def test_a_library_takes_a_marketplace_or_a_selector_not_both():
         "library lib: a library with a marketplace takes its shape from the"
         " marketplace; use plugins: to add beside it"
     )
-    with pytest.raises(ValidationError, match=re.escape(message)):
-        Config.model_validate(
-            {
-                "marketplaces": [MARKET],
-                "libraries": [
-                    {"name": "lib", "marketplace": "m", "pluginSelector": {}}
-                ],
-            }
-        )
-
-
-def test_a_library_with_only_a_marketplace_selects_something():
-    config = Config.model_validate(
-        {"marketplaces": [MARKET], "libraries": [{"name": "lib", "marketplace": "m"}]}
-    )
-    assert config.library("lib").marketplace == "m"
+    for selector in ({}, {"categories": ["design"]}):
+        with pytest.raises(ValidationError, match=re.escape(message)):
+            Config.model_validate(
+                {
+                    "marketplaces": [MARKET],
+                    "libraries": [
+                        {"name": "lib", "marketplace": "m", "pluginSelector": selector}
+                    ],
+                }
+            )
 
 
 def test_library_true_appends_a_library_after_the_written_out_ones():

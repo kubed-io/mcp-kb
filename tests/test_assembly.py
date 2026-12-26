@@ -109,7 +109,7 @@ async def _read(knowledge_base, uri):
 
 
 async def test_a_marketplace_library_lists_its_entries_as_plugins(market, tmp_path):
-    """Each entry is a plugin id'd `<entry>@<library>`, carrying the entry's
+    """Each entry is a plugin id'd `<entry>@<marketplace>`, carrying the entry's
     own category and labels; the uninstallable one is skipped, and said so."""
     config = _config(tmp_path, **OBS)
     kb = KnowledgeBase(config, tmp_path / "cache")
@@ -272,7 +272,7 @@ async def test_an_unreadable_marketplace_is_reported_without_the_cache_path(
     market, tmp_path
 ):
     """An OSError quotes the file's absolute path, which for a fetched tree is
-    a cache path; the library's error must name the file and nothing above the
+    a cache path; the marketplace's error must name the file and nothing above the
     plugin root. The export is made unreadable after one build, and the restart
     -- which reuses the fetch and re-reads the catalog off it -- meets it."""
     config = _config(tmp_path, **OBS)
@@ -1094,7 +1094,6 @@ def test_one_picked_entry_is_all_that_serves_of_its_marketplace(tmp_path):
 
     assert kb.status["libraries"]["lib"]["plugins"] == ["b@m"]
     assert [s.name for s in kb.index.visible()] == ["b-skill"]
-    assert [a for a in kb.index.visible() if "a-skill" in a.address] == []
     assert kb.status["plugins"]["a@m"]["libraries"] == []
 
 
@@ -1229,4 +1228,13 @@ def test_a_marketplace_error_is_logged_once(caplog):
 
     assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
         ("WARNING", "marketplace m: gone")
+    ]
+
+    changed = {"marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "moved"}}}
+    with caplog.at_level(logging.INFO, logger="kubed.mcp_kb.catalogue.snapshot"):
+        log_changes(after, changed)
+
+    assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
+        ("WARNING", "marketplace m: gone"),
+        ("WARNING", "marketplace m: moved"),
     ]
