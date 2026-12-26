@@ -450,36 +450,86 @@ def _is_dir(uri: str, named: set[str]) -> bool:
     return any(other.startswith(f"{uri}/") for other in named)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "N15: kb narrows its indexes once per generation, to what kubed-mcp"
-        " read; a skill a prefix alone breaks fails in that build (PLUG-59) and"
-        " kb's index under that prefix still names it."
-    ),
-)
-async def test_a_skill_one_prefix_cannot_build_is_named_nowhere_under_it(skills_dir):
-    """MD-57 per key: listed is a subset of readable under the prefix too."""
+# 1022 characters with one address: 1025 under kb+, 1024 (the limit) under a+.
+LONG = "skill://flatsource " + "x" * (1022 - len("skill://flatsource "))
+# 1022 characters as written, 1021 with its two spaces collapsed: past the
+# limit under kb+ only as written (SKL-69).
+SPACED = '"skill://flatsource  ' + "x" * 1002 + '"'
+
+
+def _alpha_says(skills_dir, description: str) -> KnowledgeBase:
+    """A server whose ``flatsource/alpha`` has the YAML ``description``."""
+    (skills_dir / "flatsource" / "alpha" / "SKILL.md").write_text(
+        f"---\nname: alpha\ndescription: {description}\n---\nBody.\n"
+    )
+    return KnowledgeBase(make_config(skills_dir), skills_dir / "cache")
+
+
+async def _alpha_named(skills_dir, description: str, prefix: str | None) -> bool:
+    """Whether anything named under ``prefix`` is alpha's, every named URI read."""
     from fastmcp.client.transports import StreamableHttpTransport
 
-    words = "skill://flatsource " + "x" * (1022 - len("skill://flatsource "))
-    (skills_dir / "flatsource" / "alpha" / "SKILL.md").write_text(
-        f"---\nname: alpha\ndescription: {words}\n---\nBody.\n"
-    )
-    server = KnowledgeBase(make_config(skills_dir), skills_dir / "cache")
-    with _serve(server) as url:
-        for headers in (
-            {**VIA_EXTENSION, "Kb-Resource-Prefix": "kb+"},
-            VIA_EXTENSION,
+    headers = {**VIA_EXTENSION, **({"Kb-Resource-Prefix": prefix} if prefix else {})}
+    with _serve(_alpha_says(skills_dir, description)) as url:
+        async with Client(StreamableHttpTransport(url, headers=headers)) as client:
+            named = await _named(client)
+            for uri in named:
+                if (await client.read_resource(uri))[0].text is None:
+                    pytest.fail(f"{uri} is named but does not read")
+    return any("flatsource/alpha" in u for u in named)
+
+
+@pytest.mark.parametrize(("prefix", "kept"), [("kb+", False), ("a+", True), (None, True)])
+async def test_a_skill_one_prefix_cannot_build_is_named_nowhere_under_it(
+    skills_dir, prefix, kept
+):
+    """MD-57 per key: listed is a subset of readable under the prefix too, and
+    a prefix that keeps the description within the limit keeps the skill."""
+    assert await _alpha_named(skills_dir, LONG, prefix) is kept
+
+
+async def test_the_check_measures_the_description_as_written_over_http(skills_dir):
+    assert await _alpha_named(skills_dir, SPACED, "kb+") is False
+
+
+async def test_a_skill_a_prefix_leaves_out_fails_as_an_absent_one_under_it(skills_dir):
+    """SKL-35: its directory misses as an absent skill's does, with no hint."""
+    from fastmcp.client.transports import StreamableHttpTransport
+
+    async def miss(client, uri):
+        with pytest.raises(MCPError) as error:
+            await client.read_resource(uri)
+        return error.value.code, str(error.value)
+
+    with _serve(_alpha_says(skills_dir, LONG)) as url:
+        for headers, base in (
+            ({"Kb-Resource-Prefix": "kb+"}, "skill://kb/flatsource"),
+            ({}, "skill://flatsource"),
         ):
-            transport = StreamableHttpTransport(url, headers=headers)
+            async with Client(StreamableHttpTransport(url, headers=headers)) as client:
+                left = await miss(client, f"{base}/alpha")
+                absent = await miss(client, f"{base}/nope")
+            if headers:
+                assert left == (absent[0], absent[1].replace("/nope", "/alpha"))
+            else:
+                assert "It is a skill's directory" in left[1]
+
+
+async def test_instructions_name_no_skill_a_prefix_leaves_out(skills_dir):
+    """INS-12's skill names, as SKL-69 leaves them under a prefix."""
+    from fastmcp.client.transports import StreamableHttpTransport
+
+    with _serve(_alpha_says(skills_dir, LONG)) as url:
+        for headers, named in (({"Kb-Resource-Prefix": "kb+"}, False), ({}, True)):
+            transport = StreamableHttpTransport(
+                url, headers={"Kb-Library": "flatsource", **headers}
+            )
             async with Client(transport) as client:
-                named = await _named(client)
-                prefixed = "Kb-Resource-Prefix" in headers
-                assert any("flatsource/alpha" in u for u in named) is not prefixed
-                for uri in named:
-                    if (await client.read_resource(uri))[0].text is None:
-                        pytest.fail(f"{uri} is named but does not read")
+                [line] = [
+                    x for x in client.instructions.splitlines() if x.startswith("Skills (")
+                ]
+            assert ("alpha" in line) is named
+            assert "beta" in line
 
 
 async def test_a_prompt_names_no_skill_that_is_not_served(tmp_path):
