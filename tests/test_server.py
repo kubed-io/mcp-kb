@@ -339,7 +339,10 @@ async def test_health_shows_the_resolved_description(tmp_path):
         json.dumps({"name": "m", "description": "Upstream words.", "plugins": []})
     )
     config = Config.model_validate(
-        {"libraries": [{"name": "up", "source": f"file://{root}"}]}
+        {
+            "marketplaces": [{"name": "up", "source": f"file://{root}"}],
+            "libraries": [{"name": "up", "marketplace": "up"}],
+        }
     )
     transport = httpx.ASGITransport(
         app=server_of(KnowledgeBase(config, tmp_path / "cache")).http_app()

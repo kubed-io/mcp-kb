@@ -408,10 +408,11 @@ async def test_every_served_scheme_is_prefixed_in_the_instructions(tmp_path):
     )
     config = Config.model_validate(
         {
+            "marketplaces": [{"name": "lib", "source": f"file://{tmp_path / 'm'}"}],
             "libraries": [
                 {
                     "name": "lib",
-                    "source": f"file://{tmp_path / 'm'}",
+                    "marketplace": "lib",
                     "notes": (
                         "Start at skill://lib/s/SKILL.md. "
                         "Ask agent://lib/agents/x.md or prompt://lib/p."

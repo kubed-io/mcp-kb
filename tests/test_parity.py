@@ -18,7 +18,7 @@ from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.catalogue.snapshot import effective_globs
 from kubed.mcp_kb.config import Config
 from kubed.mcp_kb.mcp.skills import _frontmatter
-from tests.conftest import DEEP_YAML, ext_request, server_of
+from tests.conftest import DEEP_YAML, commit_all, ext_request, server_of
 
 pytestmark = pytest.mark.unit
 
@@ -113,7 +113,10 @@ def penpot_root(tmp_path: Path) -> Path:
 
 def _marketplace(tmp_path: Path, root: Path, name: str = "lib") -> KnowledgeBase:
     config = Config.model_validate(
-        {"libraries": [{"name": name, "source": f"file://{root}"}]}
+        {
+            "marketplaces": [{"name": name, "source": f"file://{root}"}],
+            "libraries": [{"name": name, "marketplace": name}],
+        }
     )
     return KnowledgeBase(config, tmp_path / "cache")
 
@@ -813,7 +816,9 @@ def test_a_marketplace_too_deep_to_parse_fails_the_library_and_quotes_nothing(
     knowledge_base = _marketplace(tmp_path, root)
 
     library = knowledge_base.status["libraries"]["lib"]
-    assert library["error"] == "marketplace.json is nested too deeply to read"
+    assert library["error"] == "marketplace lib could not be read"
+    market = knowledge_base.status["marketplaces"]["lib"]
+    assert market["error"] == "marketplace.json is nested too deeply to read"
     assert knowledge_base._plugins == []
 
 
@@ -960,3 +965,71 @@ def test_a_skip_whose_path_holds_a_newline_is_one_log_line(tmp_path, caplog):
         "plugin kit skips 'commands/a\\nb/x.md': "
         "prompt name 'kit_a\\nb_x' is not a usable name"
     ]
+
+
+# #189: what Claude Code 2.1.341 loads of an entry on a repository with no
+# plugin.json, pinned by `sha`: a declared folder is a skill or the skills
+# directly in it, and an entry declaring none loads none.
+LGTM = ["grafana-lgtm", "loki", "tempo", "mimir", "pyroscope", "alloy"]
+
+
+@pytest.fixture
+def talent(tmp_path: Path) -> KnowledgeBase:
+    root = tmp_path / "skills"
+    for name in LGTM:
+        _skill(root, f"skills/lgtm/{name}")
+    _skill(root, "skills/k6/k6-load")
+    _skill(root, "skills/k6/k6-browser")
+    sha = commit_all(root)
+    _skill(root, "skills/lgtm/faro")
+    commit_all(root, "a seventh")
+    entries = {
+        "group": ["./skills/lgtm"],
+        "single": ["./skills/lgtm/loki", "./skills/k6/k6-load"],
+        "bare": None,
+    }
+    _catalog(
+        tmp_path / "market",
+        *(
+            {
+                "name": name,
+                "source": {"source": "url", "url": f"file://{root}", "sha": sha},
+                **({} if skills is None else {"skills": skills}),
+            }
+            for name, skills in entries.items()
+        ),
+    )
+    commit_all(tmp_path / "market")
+    config = Config.model_validate(
+        {
+            "sources": [{"name": "lab", "url": f"git+file://{tmp_path}"}],
+            "marketplaces": [{"name": "talent", "source": "lab://market"}],
+            "libraries": [
+                {"name": "talent", "plugins": [f"{name}@talent" for name in entries]}
+            ],
+        }
+    )
+    return KnowledgeBase(config, tmp_path / "cache")
+
+
+def _of(knowledge_base: KnowledgeBase, entry: str) -> set[str]:
+    return {
+        skill.name
+        for skill in knowledge_base.index.visible()
+        if skill.plugin == f"{entry}@talent"
+    }
+
+
+def test_an_entry_naming_a_group_folder_serves_every_skill_in_it(talent):
+    assert _of(talent, "group") == {
+        "grafana-lgtm", "loki", "tempo", "mimir", "pyroscope", "alloy",
+    }
+
+
+def test_an_entry_naming_single_skills_serves_only_those(talent):
+    assert _of(talent, "single") == {"loki", "k6-load"}
+
+
+def test_an_entry_naming_no_skills_serves_none(talent):
+    assert _of(talent, "bare") == set()
+    assert talent.status["plugins"]["bare@talent"]["status"] == "ok"

@@ -4,7 +4,7 @@ repositories standing in for the four upstream libraries.
 Each fixture repository publishes a ``.claude-plugin/marketplace.json`` the way
 its upstream does -- grafana's entries name their own ``skills``, penpot's
 plugin ships a ``plugin.json`` whose ``commands`` are what becomes a prompt,
-superpowers' entry carries nothing but the keywords in its manifest -- so the
+superpowers' entry says nothing, and the keywords in its manifest tag nothing -- so the
 shipped config is exercised through marketplace entries, manifests and
 commands-as-prompts end to end.
 
@@ -181,9 +181,7 @@ def _rewritten_config(tmp_path: Path) -> Config:
     raw = yaml.safe_load(EXAMPLE_CONFIG.read_text())
     for source in raw["sources"]:
         source["url"] = f"git+file://{tmp_path}"
-    for entry in [*raw.get("plugins", []), *raw["libraries"]]:
-        if "source" not in entry:
-            continue
+    for entry in [*raw.get("plugins", []), *raw["marketplaces"]]:
         address = entry["source"].partition("?")[0]
         scheme, _, path = address.partition("://")
         name = REPOS[path]
@@ -227,12 +225,11 @@ def test_a_marketplace_entry_brings_its_own_plugin_and_its_own_words(tmp_path):
     ]
     entry = knowledge_base.status["plugins"]["grafana-lgtm@grafana"]
     assert (entry["category"], entry["tags"]) == ("observability", ["lgtm"])
-    # An entry that says nothing about itself is completed by its manifest: the
-    # keywords plugin.json declares are what a scope can select superpowers by,
-    # since its marketplace entry carries no category and no tags.
+    # An entry that says nothing about itself stays unlabelled: the keywords its
+    # plugin.json declares select nothing.
     superpowers = knowledge_base.status["plugins"]["superpowers@superpowers"]
     assert (superpowers["category"], superpowers["tags"], superpowers["keywords"]) == (
-        None, [], ["planning", "tdd"],
+        None, [], [],
     )
 
 

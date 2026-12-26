@@ -746,6 +746,26 @@ async def test_a_bare_folder_name_is_refused_as_no_such_library(url):
         await _rows(url, library="grafana-lgtm")
 
 
+def test_a_scope_naming_a_library_true_library_is_not_refused(tmp_path):
+    """A `library: true` marketplace is a library (LIB-40), though `libraries:`
+    never names it: a scope naming it is served, and a refusal lists it."""
+    from kubed.mcp_kb.mcp.pins import what_is_wrong
+    from kubed.mcp_kb.mcp.scope import Scope
+
+    market = tmp_path / "market"
+    _skill(market, "lgtm/skills/loki", "loki", "Query logs.")
+    entry = {"name": "lgtm", "source": "./lgtm"}
+    catalog = {"name": "market", "plugins": [entry]}
+    _write(market, ".claude-plugin/marketplace.json", json.dumps(catalog))
+    declared = {"name": "m", "source": f"file://{market}", "library": True}
+    config = Config.model_validate({"marketplaces": [declared]})
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    assert what_is_wrong(Scope.parse(library="m"), config, kb.snapshot) is None
+    refusal = what_is_wrong(Scope.parse(library="nope"), config, kb.snapshot)
+    assert refusal.endswith("no such library. The libraries are: m.")
+
+
 async def test_a_library_file_named_manifest_is_not_labelled_json(tmp_path):
     """Only a skill's `_manifest` is JSON; a library file of that name is not."""
     from fastmcp import Client
