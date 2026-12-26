@@ -151,7 +151,7 @@
           "title": "Listskills",
           "type": "boolean"
         },
-        "source": {
+        "marketplace": {
           "anyOf": [
             {
               "type": "string"
@@ -161,7 +161,7 @@
             }
           ],
           "default": null,
-          "title": "Source"
+          "title": "Marketplace"
         },
         "plugins": {
           "items": {
@@ -266,6 +266,32 @@
         }
       },
       "title": "LoggingSettings",
+      "type": "object"
+    },
+    "MarketplaceConfig": {
+      "additionalProperties": false,
+      "description": "A catalogue of plugins somebody else publishes, at an address of ours.\n\nDeclared once, by a name of its own, so every library that picks from it\nnames it rather than repeating its address, and an entry's id reads\n``<entry>@<name>`` whatever the catalogue calls itself. ``library: true``\nmakes it a library of its name as well, for the common case of serving a\ncatalogue whole; a library that needs anything more is written out.",
+      "properties": {
+        "name": {
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$",
+          "title": "Name",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "library": {
+          "default": false,
+          "title": "Library",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "source"
+      ],
+      "title": "MarketplaceConfig",
       "type": "object"
     },
     "PluginConfig": {
@@ -701,6 +727,16 @@
         "$ref": "#/$defs/SourceConfig"
       },
       "title": "Sources",
+      "type": "array"
+    },
+    "marketplaces": {
+      "arg": "--marketplaces",
+      "description": "Catalogues of plugins, read at start: each lists the plugins a library can pick.",
+      "env": "KB_MARKETPLACES",
+      "items": {
+        "$ref": "#/$defs/MarketplaceConfig"
+      },
+      "title": "Marketplaces",
       "type": "array"
     },
     "plugins": {

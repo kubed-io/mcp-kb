@@ -63,11 +63,10 @@ the config file with CONFIG_FILE`. `--config` is an unknown flag (CFG-7).
 
 ## The config file
 
-**CFG-4.** *(proposed)* The file is YAML with four optional top-level lists `sources`,
+**CFG-4.** The file is YAML with four optional top-level lists `sources`,
 `marketplaces`, `plugins` and `libraries`, a `cache_dir`, a `transport`, and the mappings `server`,
 `telemetry` (CFG-15) and `delivery` (CFG-19). An empty file, or none, is a valid config with all four
 lists empty, kb's run defaults, and every telemetry signal off.
-Mismatch: the code has no `marketplaces` list.
 
 ```yaml
 sources:
@@ -83,9 +82,8 @@ libraries:
 
 **CFG-5.** A key the schema does not define, at any level, is a config error, never ignored.
 
-**CFG-6.** *(proposed)* Every source, marketplace, plugin and library `name` matches
+**CFG-6.** Every source, marketplace, plugin and library `name` matches
 `^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$` and is unique within its own list.
-Mismatch: the code has no marketplace name.
 
 **CFG-7.** The whole config is validated before anything is fetched. A file that cannot be read,
 is not YAML or fails validation exits with code 2 and `mcp-kb: the config did not load:` on
@@ -199,9 +197,8 @@ delivery:
 
 ## Addresses and fetches
 
-**SRC-4.** *(proposed)* A plugin's or a marketplace's `source` is an address; its grammar is in
+**SRC-4.** A plugin's or a marketplace's `source` is an address; its grammar is in
 [plugins-and-libraries.md](plugins-and-libraries.md).
-Mismatch: the code reads a marketplace's address from a library's `source`.
 
 **SRC-5.** An address scheme is a declared source's name or `file`, which needs no source entry.
 Any other is a config error that lists the declared sources.
@@ -409,12 +406,11 @@ fingerprints like a plain tree.
 **SRC-35.** The catalogue is built before the server binds its port.
 
 **SRC-36.** Boot reuses `index.json` only when the server reads its format version and its config
-hash equals that of the parsed config, so formatting and comments do not count. *(proposed)* The
+hash equals that of the parsed config, so formatting and comments do not count. The
 hash covers `sources`, `marketplaces`, `plugins` and `libraries` alone, so editing `transport`, `server`, `cache_dir`, `telemetry` or
 `delivery` costs no refetch. The server writes version 12. It also
 reads version 11, for its `fetches` alone, ignoring its `plugins`, until every deployment has
 written 12.
-Mismatch: the code's hash leaves out `marketplaces`, which it does not have.
 
 **SRC-37.** From a reused index, boot keeps each `ok` or `stale` fetch record whose tree is on
 disk, and builds the rest. Every plugin is harvested again from its fetch's tree, which touches no

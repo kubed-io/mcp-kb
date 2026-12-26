@@ -21,10 +21,16 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from ..config import BUILTIN_SCHEMES
-from .address import Address, parse_address
+from .address import Address
 
 if TYPE_CHECKING:
-    from ..config import BasicAuth, Config, LibraryConfig, PluginConfig, SourceConfig
+    from ..config import (
+        BasicAuth,
+        Config,
+        MarketplaceConfig,
+        PluginConfig,
+        SourceConfig,
+    )
     from .manifest import Components
 
 
@@ -217,18 +223,17 @@ def declared_plugins(config: Config) -> list[Plugin]:
 
 def marketplace_fetches(
     config: Config,
-) -> dict[str, tuple[LibraryConfig, Fetch, Address]]:
-    """Each marketplace library, with the fetch and address its catalog is at.
+) -> dict[str, tuple[MarketplaceConfig, Fetch, Address]]:
+    """Each declared marketplace, by name in ``marketplaces:`` order, with the
+    fetch and address its catalog is at.
 
     The address travels with the fetch because the marketplace's own subdir is
     what an entry's relative ``source`` is relative to.
     """
-    found: dict[str, tuple[LibraryConfig, Fetch, Address]] = {}
-    for library in config.libraries:
-        if not library.source:
-            continue
-        address = parse_address(library.source)
-        found[library.name] = (library, fetch_for(config, address), address)
+    found: dict[str, tuple[MarketplaceConfig, Fetch, Address]] = {}
+    for market in config.marketplaces:
+        address = market.address
+        found[market.name] = (market, fetch_for(config, address), address)
     return found
 
 

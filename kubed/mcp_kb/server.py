@@ -52,6 +52,7 @@ from .catalogue.snapshot import (
     SERVABLE,
     Harvest,
     Library,
+    MarketplaceState,
     Snapshot,
     assemble_libraries,
     build_fetch,
@@ -63,7 +64,7 @@ from .catalogue.snapshot import (
     with_manifest,
 )
 from .catalogue.uris import Catalogue
-from .config import Config
+from .config import Config, scrub
 from .plugins import Fetch, Plugin, declared_plugins, marketplace_fetches
 from .plugins.marketplace import find_marketplace, read_marketplace
 from .sources import CacheUnwritable, SourceLoader, loaders, not_in, plugin_root
@@ -120,6 +121,8 @@ class KnowledgeBase:
         self._harvests: dict[str, Harvest] = {}
         self._plugins: list[Plugin] = []
         self._libraries: list[Library] = []
+        # Each configured marketplace as this generation read it, by name.
+        self._marketplaces: dict[str, MarketplaceState] = {}
         # What serves each snapshot before it is swapped in: the plugin layer's
         # publisher, once ``serve_through`` is called. It returns the snapshot
         # to swap in, narrowed to what it serves.
@@ -203,9 +206,13 @@ class KnowledgeBase:
         elif stored is not None:
             log.info("config changed since %s was written; rebuilding", self.index_path)
         self._fetches = fetches
-        self._plugins, self._libraries, self._harvests, self._moves = self._assemble(
-            fetches, refusal_is_fatal=True
-        )
+        (
+            self._plugins,
+            self._libraries,
+            self._harvests,
+            self._moves,
+            self._marketplaces,
+        ) = self._assemble(fetches, refusal_is_fatal=True)
 
     def _assemble(
         self,
@@ -213,11 +220,16 @@ class KnowledgeBase:
         *,
         refusal_is_fatal: bool = False,
     ) -> tuple[
-        list[Plugin], list[Library], dict[str, Harvest], dict[str, dict[str, str]]
+        list[Plugin],
+        list[Library],
+        dict[str, Harvest],
+        dict[str, dict[str, str]],
+        dict[str, MarketplaceState],
     ]:
         """The resolution phases: marketplaces, fetches, plugins, then libraries.
 
-        Returned last is what ``_moves`` holds: each serving tree's renames.
+        Returned fourth is what ``_moves`` holds, each serving tree's renames,
+        and last each configured marketplace as it was read, by name.
 
         ``fetches`` is the records already in hand -- reused from the index or
         left alone by a refresh -- and is *added to*: every fetch a marketplace
@@ -238,27 +250,27 @@ class KnowledgeBase:
         markets = marketplace_fetches(self.config)
 
         derived: list[Plugin] = []
-        errors: dict[str, str] = {}
-        skipped: dict[str, tuple[dict[str, str], ...]] = {}
-        descriptions: dict[str, str] = {}
-        entries: dict[str, int] = {}
-        for name, (library, fetch, address) in markets.items():
+        states: dict[str, MarketplaceState] = {}
+        for name, (marketplace, fetch, address) in markets.items():
             record = self._fetch_record(fetches, fetch, refusal_is_fatal)
             if not _serving(record):
-                errors[name] = record.error or "the marketplace could not be fetched"
+                error = record.error or "the marketplace could not be fetched"
+                states[name] = _unread(name, fetch, error)
                 continue
             tree = Path(record.root or "")
             root = plugin_root(tree, address.subdir, self._loader(fetch).moves(tree))
             if root is None:
-                errors[name] = not_in(address.subdir, fetch.key, tree)
+                error = not_in(address.subdir, fetch.key, tree)
+                states[name] = _unread(name, fetch, error)
                 continue
             if find_marketplace(root) is None:
-                errors[name] = f"no marketplace.json under {address.subdir or '/'}"
+                error = f"no marketplace.json under {address.subdir or '/'}"
+                states[name] = _unread(name, fetch, error)
                 continue
             try:
                 market = read_marketplace(
                     root,
-                    library=library,
+                    marketplace=marketplace,
                     fetch=fetch,
                     address=address,
                     config=self.config,
@@ -266,13 +278,24 @@ class KnowledgeBase:
             except ValueError as exc:
                 # An unreadable file's error quotes its absolute path, which
                 # is a cache path: stripped, as every harvest string is.
-                errors[name] = unrooted(str(exc), root)
+                states[name] = _unread(name, fetch, unrooted(str(exc), root))
                 continue
             derived += market.plugins
-            descriptions[name] = market.description
-            entries[name] = market.entries
-            if market.skipped:
-                skipped[name] = market.skipped
+            states[name] = MarketplaceState(
+                name,
+                fetch.key,
+                plugins=tuple(p.id for p in market.plugins),
+                # Both quote fetched content -- an entry's own fields, a
+                # catalogue's own name -- and `/health` publishes them
+                # unauthenticated, so they meet the guard a log line does.
+                skipped=tuple(
+                    {key: scrub(value) for key, value in row.items()}
+                    for row in market.skipped
+                ),
+                catalogue_name=None if market.name is None else scrub(market.name),
+                description=market.description,
+                entries=market.entries,
+            )
 
         plugins = [*declared, *derived]
         for plugin in plugins:
@@ -296,15 +319,8 @@ class KnowledgeBase:
                 plugin, fetches[plugin.fetch.key], moves.get(plugin.fetch.key, {})
             )
             completed.append(plugin)
-        libraries = assemble_libraries(
-            self.config,
-            completed,
-            errors=errors,
-            skipped=skipped,
-            descriptions=descriptions,
-            entries=entries,
-        )
-        return completed, libraries, harvests, moves
+        libraries = assemble_libraries(self.config, completed, marketplaces=states)
+        return completed, libraries, harvests, moves, states
 
     def _fetch_record(
         self, fetches: dict[str, FetchRecord], fetch: Fetch, refusal_is_fatal: bool
@@ -352,6 +368,7 @@ class KnowledgeBase:
             self._fetches,
             self._harvests,
             generation,
+            self._marketplaces,
         )
 
     def _write_index(self) -> None:
@@ -422,7 +439,9 @@ class KnowledgeBase:
             if not rebuilt:
                 return []
             known = set(fetches)
-            plugins, libraries, harvests, moves = self._assemble(fetches)
+            plugins, libraries, harvests, moves, marketplaces = self._assemble(
+                fetches
+            )
             # A marketplace re-read above may have gained an entry on another
             # repository, which `_assemble` materialises -- after the loop,
             # which only ever sees the fetches this generation already had. It
@@ -439,10 +458,12 @@ class KnowledgeBase:
                 self._plugins,
                 self._libraries,
                 self._harvests,
+                self._marketplaces,
             )
             self._fetches, self._moves = fetches, moves
             self._plugins = plugins
             self._libraries, self._harvests = libraries, harvests
+            self._marketplaces = marketplaces
             built = None
             try:
                 built = self._build(generation=self.snapshot.generation + 1)
@@ -456,6 +477,7 @@ class KnowledgeBase:
                     self._plugins,
                     self._libraries,
                     self._harvests,
+                    self._marketplaces,
                 ) = was
                 # A discarded build's revalidator may already have been kicked
                 # by the publish; nothing else would ever retire it.
@@ -547,6 +569,15 @@ class KnowledgeBase:
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await task
+
+
+def _unread(name: str, fetch: Fetch, error: str) -> MarketplaceState:
+    """Marketplace ``name``, whose catalogue could not be read (LIB-12).
+
+    ``error`` is published on ``/health``, so it meets the guard a log line
+    does; a caller quoting a path has already taken the root out of it.
+    """
+    return MarketplaceState(name, fetch.key, error=scrub(error))
 
 
 def _serving(record: FetchRecord) -> bool:

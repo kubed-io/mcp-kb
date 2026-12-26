@@ -6,6 +6,7 @@ import weakref
 from pathlib import Path
 
 import frontmatter
+import pygit2
 import pytest
 from kubed.mcp import DeliverySettings, load_config
 
@@ -20,6 +21,28 @@ from kubed.mcp_kb.plugins import Fetch, Globs, Plugin
 # The WebDAV server fixture lives in its own module -- it is a server, not a
 # tree -- and is registered here so a test can ask for `webdav` by name.
 from tests.webdav_server import webdav  # noqa: F401 - a fixture, used by name
+
+SIGNATURE = pygit2.Signature("Test", "test@example.com", 1700000000, 0)
+
+
+def commit_all(root: Path, message: str = "seed") -> str:
+    """Commit everything under ``root``, initialising the repository if need be.
+
+    Returns the commit's hex sha.
+    """
+    try:
+        repo = pygit2.Repository(str(root))
+        parents = [repo.head.target]
+    except pygit2.GitError:
+        repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
+        parents = []
+    repo.index.add_all()
+    repo.index.write()
+    oid = repo.create_commit(
+        "refs/heads/main", SIGNATURE, SIGNATURE, message, repo.index.write_tree(), parents
+    )
+    return str(oid)
+
 
 FLAT = {"alpha": "First skill.", "beta": "Second skill."}
 NESTED = {"plugin-a": {"gamma": "Third skill."}, "plugin-b": {"delta": "Fourth skill."}}

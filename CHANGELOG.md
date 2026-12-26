@@ -25,8 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Declare marketplaces under `marketplaces:`**, and let each library pick a whole one, single entries by id, or a selector.
+
 ### Changed
 
+- **BREAKING:** a library no longer takes `source`. Move its address to `marketplaces:` with `library: true`, or, for a library with its own `description`, `notes`, `categories` or `listSkills`, keep it under `libraries:` with `marketplace:` set to the marketplace's name. Ids and addresses stay the same, and the first start after upgrading refetches every source once.
+- **BREAKING:** `/health` reports a marketplace's `skipped` entries and `error` under `marketplaces`; a library whose marketplace can't be read says so in one line.
+- An entry on another repository is fetched through its marketplace's own source when that source covers the host.
 - A plugin or marketplace whose path is in a git submodule now fails with an error that says so.
 - A skill or command line that is only `@${CLAUDE_PLUGIN_ROOT}/…` or, in a skill, `@${CLAUDE_SKILL_DIR}/…` now serves that file's text, as Claude Code reads it.
 - `<plugin>:<skill>` and `<plugin>:<skill>/<path>` names and `${CLAUDE_PLUGIN_ROOT}` now read as `skill://` addresses in every Markdown file of a skill and in rules.

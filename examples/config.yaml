@@ -4,10 +4,12 @@
 # when the container starts. Copy this file, point it at your own material, and
 # mount it at /etc/mcp-kb/config.yaml.
 #
-# Three lists. A `source` is a backend, named once. A `plugin` is a folder of
-# skills and prompts at a path under one, written
+# Four lists. A `source` is a backend, named once. A `marketplace` is a
+# catalogue of plugins somebody publishes, and a `plugin` a folder of skills and
+# prompts of our own, each at a path under a source, written
 # `<source>://<path>[//<subdir>][?ref=<ref>]`. A `library` is the first segment
-# of every URI served, and is a marketplace, a list of plugin names, or a query.
+# of every URI served, and picks from a marketplace: all of one, its entries by
+# id (`<entry>@<marketplace>`), or by query; plugins are named beside them.
 
 sources:
 - name: github
@@ -19,6 +21,16 @@ sources:
   # auth:
   #   username: x-access-token
   #   password: {env: GITHUB_TOKEN}
+
+marketplaces:
+- name: n8n
+  source: github://n8n-io/skills?ref=180b8415e3b73f78828cfa01e908e67f89f2a139
+- name: grafana
+  source: github://grafana/skills?ref=51d33e71e191b409bbd25fc7be2684c610d18166
+- name: penpot
+  source: github://penpot/penpot-ai-kit?ref=efbefc935ee43804502976aa5ec9659a8bb7e207
+- name: superpowers
+  source: github://obra/superpowers?ref=b36e0829c6d0140e93cfef2ca599b1b07d4a7797
 
 plugins:
 # penpot's skills cite shared material that sits outside them. A marketplace
@@ -40,23 +52,23 @@ libraries:
 # descriptions. `notes` is added after either.
 - name: n8n
   description: Automation skills for n8n workflows.
-  source: github://n8n-io/skills?ref=180b8415e3b73f78828cfa01e908e67f89f2a139
+  marketplace: n8n
 - name: grafana
   description: Observability skills — Grafana, Loki and friends.
   # Large library: point at its index in the instructions, without every name.
   listSkills: false
-  source: github://grafana/skills?ref=51d33e71e191b409bbd25fc7be2684c610d18166
+  marketplace: grafana
 - name: penpot
   description: Design skills for Penpot.
   notes: Start at penpot-router.
   # Labels for `?category=` / `Kb-Category` alone: a client scoped to `design`
   # gets every library listing it, and every plugin whose own category is `design`.
   categories: [design]
-  source: github://penpot/penpot-ai-kit?ref=efbefc935ee43804502976aa5ec9659a8bb7e207
+  marketplace: penpot
   plugins: [penpot-shared]
 - name: superpowers
   description: General-purpose engineering skills.
-  source: github://obra/superpowers?ref=b36e0829c6d0140e93cfef2ca599b1b07d4a7797
+  marketplace: superpowers
 
 # A library can also be a query over every plugin the config knows, the
 # marketplaces' entries included, rather than a catalogue of its own. A comma
@@ -70,12 +82,14 @@ libraries:
 
 # A pinned ref never needs re-checking — a commit cannot move — which is why the
 # source above sets no `refresh:`. Track a branch instead and the server
-# re-resolves it on that interval, rebuilding only if the commit moved:
+# re-resolves it on that interval, rebuilding only if the commit moved.
+# `library: true` serves the marketplace whole, as a library of its name:
 #
 # sources:
 # - name: github
 #   url: git+https://github.com
 #   refresh: 1h
-# libraries:
+# marketplaces:
 # - name: superpowers-tip
 #   source: github://obra/superpowers?ref=main
+#   library: true

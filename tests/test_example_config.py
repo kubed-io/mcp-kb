@@ -181,9 +181,7 @@ def _rewritten_config(tmp_path: Path) -> Config:
     raw = yaml.safe_load(EXAMPLE_CONFIG.read_text())
     for source in raw["sources"]:
         source["url"] = f"git+file://{tmp_path}"
-    for entry in [*raw.get("plugins", []), *raw["libraries"]]:
-        if "source" not in entry:
-            continue
+    for entry in [*raw.get("plugins", []), *raw["marketplaces"]]:
         address = entry["source"].partition("?")[0]
         scheme, _, path = address.partition("://")
         name = REPOS[path]

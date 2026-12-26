@@ -260,16 +260,17 @@ def test_marketplace_fetches_are_the_libraries_that_have_a_catalog():
     named plugins has no catalog to read and must not appear."""
     here = config(
         plugins=[{"name": "mine", "source": "github://o/r"}],
+        marketplaces=[{"name": "grafana", "source": "github://grafana/skills?ref=v1"}],
         libraries=[
-            {"name": "grafana", "source": "github://grafana/skills?ref=v1"},
+            {"name": "grafana", "marketplace": "grafana"},
             {"name": "kubed", "plugins": ["mine"]},
         ],
     )
     found = marketplace_fetches(here)
 
     assert list(found) == ["grafana"]
-    library, fetch, address = found["grafana"]
-    assert library is here.library("grafana")
+    market, fetch, address = found["grafana"]
+    assert market is here.marketplace("grafana")
     assert fetch == fetch_for(here, parse_address("github://grafana/skills?ref=v1"))
     assert address.path == "grafana/skills"
 

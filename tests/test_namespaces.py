@@ -132,8 +132,9 @@ async def test_a_lone_entry_is_main_whatever_its_path(tmp_path, where):
     kb = _kb(
         tmp_path,
         plugins=[{"name": "n8n-house", "source": f"file://{tmp_path / 'house'}"}],
+        marketplaces=[{"name": "n8n", "source": f"file://{market}"}],
         libraries=[
-            {"name": "n8n", "source": f"file://{market}", "plugins": ["n8n-house"]}
+            {"name": "n8n", "marketplace": "n8n", "plugins": ["n8n-house"]}
         ],
     )
 
@@ -161,7 +162,11 @@ async def test_several_entries_have_no_main(tmp_path):
             _skill(market, f"skills/{entry}/{skill}", skill)
         entries.append({"name": entry, "source": "./", "skills": [f"./skills/{entry}"]})
     _catalog(market, *entries)
-    kb = _kb(tmp_path, libraries=[{"name": "grafana", "source": f"file://{market}"}])
+    kb = _kb(
+        tmp_path,
+        marketplaces=[{"name": "grafana", "source": f"file://{market}"}],
+        libraries=[{"name": "grafana", "marketplace": "grafana"}],
+    )
 
     assert _library(kb, "grafana").main is None
     addresses = _addresses(kb)
@@ -180,9 +185,13 @@ async def test_a_skipped_entry_still_counts(tmp_path):
         {"name": "x", "source": "./"},
         {"name": "run", "source": {"source": "command", "command": "make"}},
     )
-    kb = _kb(tmp_path, libraries=[{"name": "lib", "source": f"file://{market}"}])
+    kb = _kb(
+        tmp_path,
+        marketplaces=[{"name": "lib", "source": f"file://{market}"}],
+        libraries=[{"name": "lib", "marketplace": "lib"}],
+    )
 
-    assert kb.status["libraries"]["lib"]["skipped"][0]["plugin"] == "run"
+    assert kb.status["marketplaces"]["lib"]["skipped"][0]["plugin"] == "run"
     assert _library(kb, "lib").main is None
     assert _addresses(kb) == ["lib/x/build"]
 
@@ -204,7 +213,11 @@ async def test_a_marketplace_gaining_an_entry_moves_nothing_unexpected(tmp_path)
     _skill(market, "plugins/x/skills/build", "build")
     x = {"name": "x", "source": "./plugins/x"}
     _catalog(market, x)
-    kb = _kb(tmp_path, libraries=[{"name": "n8n", "source": f"file://{market}"}])
+    kb = _kb(
+        tmp_path,
+        marketplaces=[{"name": "n8n", "source": f"file://{market}"}],
+        libraries=[{"name": "n8n", "marketplace": "n8n"}],
+    )
     assert _addresses(kb) == ["n8n/build"]
 
     _skill(market, "plugins/y/skills/deploy", "deploy")
@@ -253,3 +266,31 @@ def test_a_v11_skill_row_carrying_a_folder_is_never_read(superpowers, tmp_path):
 
     assert Index.read(path).fetches.keys() == raw["fetches"].keys()
     assert _addresses(_kb(tmp_path, **superpowers)) == _addresses(kb)
+
+
+async def test_library_true_serves_what_a_written_out_library_serves(tmp_path):
+    market = tmp_path / "market"
+    _skill(market, "m/skills/own", "own")
+    _skill(market, "other/skills/beside", "beside")
+    _catalog(
+        market, {"name": "m", "source": "./m"}, {"name": "other", "source": "./other"}
+    )
+    declared = {"name": "m", "source": f"file://{market}"}
+
+    served = []
+    for config in (
+        {"marketplaces": [{**declared, "library": True}]},
+        {"marketplaces": [declared], "libraries": [{"name": "m", "marketplace": "m"}]},
+    ):
+        kb = _kb(tmp_path, **config)
+        served.append(
+            (
+                kb.status["libraries"]["m"],
+                kb.status["plugins"],
+                _addresses(kb),
+            )
+        )
+
+    assert served[0] == served[1]
+    assert _library(kb, "m").main == "m@m"
+    assert served[0][2] == ["m/other/beside", "m/own"]

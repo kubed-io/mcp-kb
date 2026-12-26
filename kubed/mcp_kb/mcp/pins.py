@@ -61,7 +61,7 @@ def what_is_wrong(
     if "/" in scope.library:
         return FOLDER_IN_LIBRARY
     if scope.library and config.library(scope.library) is None:
-        libraries = ", ".join(sorted(lib.name for lib in config.libraries))
+        libraries = ", ".join(sorted(lib.name for lib in config.served_libraries))
         return (
             f"The scope names library {scope.library!r}, and there is no"
             f" such library. The libraries are: {libraries}."

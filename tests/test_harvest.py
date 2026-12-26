@@ -12,7 +12,7 @@ from kubed.mcp_kb.catalogue.harvest import (
     prompt_files,
     skill_dirs,
 )
-from kubed.mcp_kb.config import Config, LibraryConfig
+from kubed.mcp_kb.config import Config, MarketplaceConfig
 from kubed.mcp_kb.plugins import Globs, fetch_for
 from kubed.mcp_kb.plugins.address import parse_address
 from kubed.mcp_kb.plugins.marketplace import MARKETPLACE_FILES, read_marketplace
@@ -164,7 +164,7 @@ def test_grafana_entries_serve_their_declared_skills(tmp_path):
     address = parse_address("github://grafana/skills?ref=abc")
     [plugin] = read_marketplace(
         tmp_path,
-        library=LibraryConfig(name="grafana", source="github://grafana/skills"),
+        marketplace=MarketplaceConfig(name="grafana", source="github://grafana/skills"),
         fetch=fetch_for(config, address),
         address=address,
         config=config,

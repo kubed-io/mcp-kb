@@ -221,7 +221,7 @@ PLUGIN_STATUS = {
     "type": "object",
     "description": (
         "One plugin, keyed under `plugins` by its id: its config name, or "
-        "`<entry>@<library>` for a marketplace entry. `skills`, `prompts`, "
+        "`<entry>@<marketplace>` for a marketplace entry. `skills`, `prompts`, "
         "`agents`, `files` and `built` are the plugin's own, independent of "
         "which libraries serve it, and are absent when `status` is `failed`."
     ),
@@ -326,26 +326,12 @@ LIBRARY_STATUS = {
         "agents": _field("integer", "Agents served in this library."),
         "error": _field(
             "string",
-            "Present when part of the library could not be resolved -- its "
-            "marketplace could not be read, or a named plugin does not exist. "
-            "The rest of the library serves.",
+            "Present when part of the library could not be resolved: "
+            "`marketplace <name> could not be read` when its marketplace's "
+            "catalogue could not be read (the marketplace's own `error` says "
+            "why), or a named plugin does not exist, joined by `; `. The rest "
+            "of the library serves.",
         ),
-        "skipped": {
-            "type": "array",
-            "description": (
-                "Present when the library's marketplace lists entries this "
-                "server does not install: `npm`, `archive` and `command` "
-                "sources, and entries that are malformed."
-            ),
-            "items": {
-                "type": "object",
-                "required": ["plugin", "reason"],
-                "properties": {
-                    "plugin": _field("string", "The entry's name, or `?`."),
-                    "reason": _field("string", "Why it is not installed."),
-                },
-            },
-        },
         "conflicts": {
             "type": "object",
             "additionalProperties": {"type": "string"},
@@ -386,16 +372,66 @@ LIBRARY_STATUS = {
     },
 }
 
+# One entry per configured marketplace.
+MARKETPLACE_STATUS = {
+    "type": "object",
+    "description": (
+        "One configured marketplace, keyed under `marketplaces` by its "
+        "configured name, which is the one plugin ids and libraries use."
+    ),
+    "required": ["fetch", "plugins"],
+    "properties": {
+        "fetch": _field("string", "The key of the fetch its catalogue is read from."),
+        "plugins": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": (
+                "The ids of the plugins its catalogue lists, in catalogue "
+                "order; empty when the catalogue could not be read."
+            ),
+        },
+        "skipped": {
+            "type": "array",
+            "description": (
+                "Present when the catalogue lists entries this server does not "
+                "install: `npm`, `archive` and `command` sources, and entries "
+                "that are malformed."
+            ),
+            "items": {
+                "type": "object",
+                "required": ["plugin", "reason"],
+                "properties": {
+                    "plugin": _field("string", "The entry's name, or `?`."),
+                    "reason": _field("string", "Why it is not installed."),
+                },
+            },
+        },
+        "error": _field(
+            "string",
+            "Present when the catalogue could not be read: the fetch has no "
+            "tree, the marketplace's directory is not in it, no "
+            "`marketplace.json` is there, or the file does not parse. Logged "
+            "at `WARNING` when it appears or changes.",
+        ),
+        "name": _field(
+            "string",
+            "Present when the catalogue's own `name` differs from the "
+            "configured one.",
+        ),
+    },
+}
+
 HEALTH = {
     "type": "object",
     "description": (
         "The catalogue report, `components.catalogue` of `/health`. Always 200: "
-        "a fetch or a plugin that failed to load is reported "
-        "inside `fetches` and `plugins`, never raised as a failed request."
+        "a fetch, a plugin or a marketplace that failed to load is reported "
+        "inside `fetches`, `plugins` and `marketplaces`, never raised as a "
+        "failed request."
     ),
     "required": [
         "status", "generation", "built", "skills", "prompts", "agents",
-        "libraries", "plugins", "fetches",
+        "marketplaces", "libraries", "plugins", "fetches",
     ],
     "properties": {
         "status": {"type": "string", "const": "ok"},
@@ -406,6 +442,13 @@ HEALTH = {
         "skills": _field("integer", "Skills in the current index."),
         "prompts": _field("integer", "Prompts currently served."),
         "agents": _field("integer", "Agents currently served, across libraries."),
+        "marketplaces": {
+            "type": "object",
+            "additionalProperties": {
+                "$ref": "#/components/schemas/MarketplaceStatus"
+            },
+            "description": "One entry per configured marketplace, keyed by name.",
+        },
         "libraries": {
             "type": "object",
             "additionalProperties": {"$ref": "#/components/schemas/LibraryStatus"},
@@ -539,6 +582,7 @@ def build_spec() -> dict:
                 "Health": HEALTH,
                 "Reindex": REINDEX,
                 "ReindexError": REINDEX_ERROR,
+                "MarketplaceStatus": MARKETPLACE_STATUS,
                 "LibraryStatus": LIBRARY_STATUS,
                 "PluginStatus": PLUGIN_STATUS,
                 "FetchStatus": FETCH_STATUS,

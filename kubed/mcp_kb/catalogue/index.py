@@ -140,14 +140,16 @@ class Index:
 def config_hash(config: Config) -> str:
     """A stable fingerprint of the config, independent of key order.
 
-    It reads the three lists alone (SRC-36): ``transport``, ``server``, ``cache_dir``,
+    It reads the four lists alone (SRC-36): ``transport``, ``server``, ``cache_dir``,
     ``telemetry`` and ``delivery`` say how the process runs and reports, not
     what it serves, so changing one must not discard a warm index. The bytes
     are the ones the root alone dumped before it was composed, so an index
     written then is still this config's.
     """
     payload = json.dumps(
-        config.model_dump(mode="json", include={"sources", "plugins", "libraries"}),
+        config.model_dump(
+            mode="json", include={"sources", "marketplaces", "plugins", "libraries"}
+        ),
         sort_keys=True,
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
