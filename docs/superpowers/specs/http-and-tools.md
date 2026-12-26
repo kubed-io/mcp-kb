@@ -79,12 +79,13 @@ A plugin's `tags` and `keywords` are its declaration's or its entry's, never its
 Mismatch: the code has no `marketplaces` map and no `MarketplaceStatus`, and a plugin's `keywords`
 take in its `plugin.json`'s.
 
-**HTTP-51.** *(proposed)* A `marketplaces` entry holds its fetch key, the ids of the plugins it
-lists in catalogue order, its `skipped` rows (LIB-20), its `error` when its catalogue cannot be read
-(LIB-12), and its catalogue's own `name` when that differs from the configured one (LIB-41). A
-`libraries` entry holds none of a marketplace's skips, and of its error only LIB-12's one line. It holds the `dependencies` map (LIB-37)
-and the `unresolved` rows (LIB-36), each present only when not empty. The shapes are the OpenAPI
-document's `MarketplaceStatus` and `LibraryStatus`.
+**HTTP-51.** *(proposed)* A `marketplaces` entry holds its fetch key and the ids of the plugins it
+lists, in catalogue order. It holds its `skipped` rows (LIB-20) when there are any, its `error` when
+its catalogue cannot be read (LIB-12), and its catalogue's own `name` when that differs from the
+configured one (LIB-41). A `libraries` entry holds none of a marketplace's skips, and of a
+marketplace's error only LIB-12's one line. A `libraries` entry also holds the `dependencies` map
+(LIB-37) and the `unresolved` rows (LIB-36), each present only when not empty. The shapes are the
+OpenAPI document's `MarketplaceStatus` and `LibraryStatus`.
 Mismatch: the code has no `marketplaces` map, and reports a marketplace's error and skips under the
 library whose `source` it is.
 
@@ -102,6 +103,13 @@ Mismatch: the code's `status` is `ok` or `failed`, and every plugin is fetched.
 **HTTP-44.** Each row of a plugin's `skipped` is logged once, at `WARNING`, when it first appears:
 `plugin <id> skips '<path>': <reason>`, at boot or at the refresh that adds it. A live re-read
 (SKL-37) logs what it changes as a refresh does.
+
+**HTTP-53.** *(proposed)* A marketplace's `error` (HTTP-51) is logged at `WARNING` by the build
+where it differs from the previous generation's, at boot or at a refresh: `marketplace <name>:
+<error>`. An error that stays the same is not logged again. A marketplace's `skipped` rows are not
+logged.
+Mismatch: the code logs a marketplace's error only inside the error of the library whose `source`
+it is.
 
 **HTTP-45.** Each skip kb reports logs one line, kb's. The plugin layer's own line for that skip is
 dropped, matched on its template and its number of arguments: a skipped command file, a skipped
