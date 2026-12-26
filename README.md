@@ -44,13 +44,16 @@ sources:
       env: NEXTCLOUD_PASSWORD
   cache: live
 
+marketplaces:
+- name: superpowers
+  source: github://obra/superpowers?ref=b36e0829c6d0140e93cfef2ca599b1b07d4a7797
+  library: true
+
 plugins:
 - name: runbooks
   source: nextcloud://runbooks
 
 libraries:
-- name: superpowers
-  source: github://obra/superpowers?ref=b36e0829c6d0140e93cfef2ca599b1b07d4a7797
 - name: ops
   plugins: [runbooks]
 ```
@@ -61,9 +64,10 @@ libraries:
 
 ## 🛍️ Plugin marketplaces, as published
 
-Point a library at a repository that publishes a plugin `marketplace.json`, the catalogue format
-[Claude Code][] reads, and its plugins arrive split, with the descriptions, categories and tags
-their authors gave them. That is why the `superpowers` library above needs nothing but its address.
+List a repository that publishes a plugin `marketplace.json`, the catalogue format [Claude Code][]
+reads, under `marketplaces:`, and its plugins arrive split, with the descriptions, categories and
+tags their authors gave them. That is why the `superpowers` marketplace above needs nothing but its
+address, and `library: true` serves it whole as a library.
 
 To add something a marketplace doesn't ship, declare your own plugin against the same repository.
 It is served beside theirs from the same clone, and theirs stays as published.
@@ -180,9 +184,10 @@ cat > config.yaml <<'EOF'
 sources:
 - name: github
   url: git+https://github.com
-libraries:
+marketplaces:
 - name: superpowers
   source: github://obra/superpowers?ref=b36e0829c6d0140e93cfef2ca599b1b07d4a7797
+  library: true
 EOF
 CONFIG_FILE=config.yaml CACHE_DIR=.cache uvx kubed-mcp-kb
 ```
@@ -200,7 +205,7 @@ Prompt or a POSIX shell:
 docker run --name mcp-kb -d -p 127.0.0.1:8000:8000 --mount type=volume,source=mcp-kb-cache,target=/var/cache/mcp-kb kubed/mcp-kb:latest
 ```
 
-The first start fetches four libraries pinned on GitHub before it opens the port, about 15 seconds
+The first start fetches four marketplaces pinned on GitHub before it opens the port, about 15 seconds
 once the image is pulled. Follow it with `docker logs -f mcp-kb`. When
 `http://localhost:8000/ready` answers, ask how many skills loaded (this needs [jq][]):
 
