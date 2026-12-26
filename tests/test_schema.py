@@ -137,14 +137,16 @@ def test_a_half_set_oidc_exits_2_naming_what_is_missing(
 
 
 def test_a_config_error_never_quotes_the_token(tmp_path, monkeypatch, capsys, caplog):
+    # CFG-22: an error about the token itself, whose input is the token.
     monkeypatch.delenv("CONFIG", raising=False)
-    monkeypatch.setenv("AUTH_TOKEN", "s3cret")
     path = tmp_path / "config.yaml"
-    path.write_text("telemetry:\n  profile: http://pyroscope.example.com:4040\n")
+    path.write_text("auth:\n  token: [s3cret]\n")
     with pytest.raises(SystemExit) as raised:
         main(["serve", "--config-file", str(path)])
     assert raised.value.code == 2
-    assert "s3cret" not in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "token" in err
+    assert "s3cret" not in err
     assert "s3cret" not in caplog.text
 
 
