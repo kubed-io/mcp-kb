@@ -3,8 +3,9 @@
 A ``FetchRecord`` is one materialised tree -- a clone, a copy, a directory --
 and the fingerprint it had, which is the expensive thing: building one is a
 network round trip. Nothing harvested out of a tree is written. A boot and a
-refresh harvest every plugin again from the trees on disk, which is a local
-walk and the one way a harvest cannot outlive the lists that chose it (SRC-48).
+refresh harvest every held plugin (LIB-42) again from the trees on disk, which
+is a local walk and the one way a harvest cannot outlive the lists that chose
+it (SRC-48).
 
 ``Index`` is a frozen dataclass whose one mapping field is a plain ``dict``.
 Python does not stop a caller from mutating a dict reached through a frozen

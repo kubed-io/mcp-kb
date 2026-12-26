@@ -76,11 +76,13 @@ def agents_tree(tmp_path: Path) -> AgentsTree:
                         "name": "drawio",
                         "source": "./plugins/drawio",
                         "category": "diagrams",
+                        "keywords": ["drawio", "diagrams.net", "diagrams", "mxgraph", "mcp"],
                     },
                     {
                         "name": "extra",
                         "source": "./plugins/extra",
                         "category": "other",
+                        "keywords": ["extra"],
                     },
                 ],
             }
@@ -90,12 +92,7 @@ def agents_tree(tmp_path: Path) -> AgentsTree:
     _write(
         drawio,
         ".claude-plugin/plugin.json",
-        json.dumps(
-            {
-                "name": "drawio",
-                "keywords": ["drawio", "diagrams.net", "diagrams", "mxgraph", "mcp"],
-            }
-        ),
+        json.dumps({"name": "drawio"}),
     )
     _write(drawio, "agents/diagrammer.md", DIAGRAMMER)
     _write(
@@ -108,7 +105,7 @@ def agents_tree(tmp_path: Path) -> AgentsTree:
     _write(
         extra,
         ".claude-plugin/plugin.json",
-        json.dumps({"name": "extra", "keywords": ["extra"]}),
+        json.dumps({"name": "extra"}),
     )
     _write(extra, "agents/diagrammer.md", _agent("diagrammer"))
     _write(extra, "agents/db/migrate.md", _agent("migrator"))
@@ -119,7 +116,7 @@ def agents_tree(tmp_path: Path) -> AgentsTree:
     _write(
         lone,
         ".claude-plugin/plugin.json",
-        json.dumps({"name": "lone", "keywords": ["lonely"]}),
+        json.dumps({"name": "lone"}),
     )
     _write(lone, "agents/solo.md", _agent("solo"))
     drive = tmp_path / "drive"
@@ -127,7 +124,7 @@ def agents_tree(tmp_path: Path) -> AgentsTree:
     config = Config.model_validate(
         {
             "plugins": [
-                {"name": "lone", "source": f"file://{lone}"},
+                {"name": "lone", "source": f"file://{lone}", "keywords": ["lonely"]},
                 {"name": "drive", "source": f"file://{drive}"},
             ],
             "marketplaces": [{"name": "drawio", "source": f"file://{market}"}],

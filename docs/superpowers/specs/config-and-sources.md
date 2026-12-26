@@ -413,8 +413,8 @@ reads version 11, for its `fetches` alone, ignoring its `plugins`, until every d
 written 12.
 
 **SRC-37.** From a reused index, boot keeps each `ok` or `stale` fetch record whose tree is on
-disk, and builds the rest. Every plugin is harvested again from its fetch's tree, which touches no
-network.
+disk, and builds the rest. Every held plugin (LIB-42) is harvested again from its fetch's tree,
+which touches no network.
 
 **SRC-38.** Boot takes no fingerprints. The first background pass, started with the server,
 fingerprints every fetch.
@@ -422,8 +422,8 @@ fingerprints every fetch.
 **SRC-39.** A fetch that fails at boot is recorded `failed` and everything else is served, except
 as SRC-41 says.
 
-**SRC-40.** Deleting the cache costs one full fetch of everything at the next boot, and nothing
-else.
+**SRC-40.** Deleting the cache costs one full fetch of every marketplace and every held plugin at
+the next boot, and nothing else.
 
 **SRC-41.** A fetch built at boot whose server refuses its credentials exits the process with code
 3 and the error on stderr. A fetch kept from the index is not built and cannot.
@@ -459,14 +459,12 @@ outside boot is handled the same way. With no tree on disk, the fetch is `failed
 **SRC-47.** A rebuild that ends in the status and error the record already holds is not a change,
 and a pass with no change leaves the generation where it is.
 
-**SRC-48.** *(proposed)* On a change, every marketplace is re-read from disk, the libraries pick
+**SRC-48.** On a change, every marketplace is re-read from disk, the libraries pick
 again (LIB-4), any fetch a held plugin (LIB-42) starts needing is built, every held plugin is
 harvested again from its tree on disk, and a snapshot with the next generation replaces the served one in one
 assignment. So a marketplace entry on another
 repository serves its edited `skills`, `commands`, `agents` or `git-subdir` `path` though its own
 fetch did not move. A request in flight finishes on the snapshot it started with.
-Mismatch: the code harvests every plugin, held or not, and builds every fetch a marketplace
-starts needing.
 
 **SRC-49.** Refreshes are serialised. A background pass that raises is logged and the loop goes on.
 
