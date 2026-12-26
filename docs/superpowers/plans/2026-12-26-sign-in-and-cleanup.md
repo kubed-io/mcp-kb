@@ -106,10 +106,11 @@ HTTP-23, HTTP-24, HTTP-54, HTTP-55, HTTP-56, HTTP-58 and HTTP-59.
 - Overtakes no other open issue.
 
 **#184, An index names a skill that can't be read under a gateway prefix.** Makes true: SKL-69,
-and SKL-45 as reworded.
+SKL-45 as reworded, and INS-12's sentence on a prefix.
 
-- `mcp/resources.py`, where the indexes and hints already read the request's prefix: the skills
-  D7 leaves out under it. Any pure part that goes in `catalogue/` takes the prefixed text, or a
+- `mcp/resources.py`, where the indexes and hints already read the request's prefix, and
+  `mcp/instructions.py`, from the prefix the hook is handed in `Resolved.prefix`: the skills D7
+  leaves out under it. Any pure part that goes in `catalogue/` takes the prefixed text, or a
   function that makes it, and imports nothing of kubed-mcp's (`tests/test_boundaries.py`).
 - The `xfail` mark goes from `tests/test_skills_extension.py`, and a test holds the other half:
   the same skill is named and reads with no prefix and under a prefix short enough. `AGENTS.md`'s
@@ -118,12 +119,15 @@ and SKL-45 as reworded.
   cannot be read there.
 - Overtakes no other open issue.
 
-**#185, Count the rules on /health.** Makes true: HTTP-8's `rules` row and HTTP-57.
+**#185, Count the rules on /health.** Makes true: HTTP-8's `rules` row and HTTP-57, its log line
+included.
 
 - `health.py` (the top-level count), `mcp/skills.py` (each library's and each plugin's, beside
   `agents`), `spec/builder.py` (`Health`, `LibraryStatus`, `PluginStatus`); the generated
   Endpoints page if it carries the schema. A test serves a plugin in two libraries and one with a
   rule file the plugin layer skips.
+- `catalogue/snapshot.py`: the counts seeded from the harvest, and `log_changes`, whose
+  `library <name> is serving …` line names rules as it names agents.
 - `AGENTS.md`'s `/health` paragraph names the rule count; a changelog line under Added.
 - `rules` goes beside `agents`, before the `marketplaces` that #191 added in `health.py`, as in
   HTTP-8's table. A `listed` plugin (HTTP-52) has no `rules`, as it has no other count, so
