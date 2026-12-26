@@ -5,9 +5,10 @@
 > [plan](2026-12-26-sign-in-and-cleanup.md) (D7) and the rows SKL-45 and SKL-69 already on this
 > branch, settled with the epic's agent: a live edit reaches the check at the next rebuild; the
 > per-prefix results live on the generation's own `Catalogue`; the skill is absent to
-> `resources/directory/read` too; and a test measures the description as written. This plan
-> finishes nothing of a draft: it is the issue's brief, checked against the code and cut into two
-> tasks.
+> `resources/directory/read` too; a test measures the description as written; and the
+> instructions' skill names (INS-12) leave the skill out as well, which the epic's agent wrote into
+> SKL-45, SKL-69 and INS-12 on `issue-186` (merged here at d662691). This plan finishes nothing of a
+> draft: it is the issue's brief, checked against the code and cut into two tasks.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or
@@ -15,19 +16,19 @@
 > Steps use checkbox (`- [ ]`) syntax for tracking. The change is small enough to build without
 > subagents.
 
-**Goal:** under a gateway prefix, kb's indexes and hints leave out a skill whose prefixed
-description is longer than 1024 characters, so they name nothing that does not read there.
+**Goal:** under a gateway prefix, kb's indexes, hints and instructions leave out a skill whose
+prefixed description is longer than 1024 characters, so they name nothing that does not read there.
 
 **Architecture:** a pure method on the generation's `Catalogue` answers "this catalogue as
-`prefix` leaves it", given the function that writes the prefix (Task 1). `mcp/resources.py`
-reads its catalogue through it whenever the request has a prefix, and the docs say what is left
-(Task 2).
+`prefix` leaves it", given the function that writes the prefix (Task 1). `mcp/resources.py` and
+`ScopedInstructions` read their catalogue through it whenever the request has a prefix, and the
+docs say what is left (Task 2).
 
 **Tech Stack:** Python ≥3.11, kubed-mcp 0.16 (`kubed.mcp.gateway.prefix`, `prefixed`), FastMCP
 through it, pytest, ruff.
 
-**Spec:** [skills.md](../specs/skills.md): SKL-69, and SKL-45 as the epic reworded it; under D5,
-INS-12 in [scoping-and-instructions.md](../specs/scoping-and-instructions.md).
+**Spec:** [skills.md](../specs/skills.md): SKL-69, and SKL-45 as the epic reworded it;
+INS-12's *(proposed)* sentence in [scoping-and-instructions.md](../specs/scoping-and-instructions.md).
 
 ## Decisions
 
@@ -47,12 +48,11 @@ INS-12 in [scoping-and-instructions.md](../specs/scoping-and-instructions.md).
   one helper guarantees.
 - **D4. No prefix, no check** (SKL-69): the helper returns the catalogue as it is, and `under` is
   never called.
-- **D5. Instructions: pending the epic's agent.** With one library, Via `mcp` and `listSkills`
-  (INS-11, INS-12), `ScopedInstructions` names each skill's path from the plain catalogue, so
-  under `kb+` it would still name the skill. The hook is handed the request's prefix as
-  `Resolved.prefix`, and INS-24's count is already kubed-mcp's for the prefixed build.
-  Recommended: build the instructions from the same helper and add the instructions' skill names
-  (INS-12) to SKL-69's list. Task 2's step 5 and test 4 stand only if that is the answer.
+- **D5. The instructions read through the same helper (the epic's agent).** With one library,
+  Via `mcp` and `listSkills` (INS-11), `ScopedInstructions` names each skill's path from the plain
+  catalogue. It hands `build_instructions` the catalogue under the request's prefix instead, which
+  the hook is handed as `Resolved.prefix`. INS-24's count needs nothing: it is kubed-mcp's for the
+  prefixed build, where the skill already failed.
 
 ## Global Constraints
 
@@ -137,20 +137,20 @@ for `a+`, `"skill://a/"`, 2 characters. Each test writes its own `SKILL.md` into
   `pytest tests/test_skills.py tests/test_uris.py tests/test_boundaries.py -v`: PASS.
   `ruff check .`: no findings. `pytest`: no new failure.
 
-### Task 2: The indexes and hints read under the request's prefix
+### Task 2: The indexes, hints and instructions read under the request's prefix
 
-Makes true SKL-69 (and D5's instructions line if the epic's agent says so), and SKL-45 as
-reworded: this task takes *(proposed)* off SKL-69 and deletes SKL-45's Mismatch line.
+Makes true SKL-69, INS-12's last sentence and SKL-45 as reworded: this task takes *(proposed)* off
+SKL-69 and off INS-12's sentence, and deletes SKL-45's Mismatch paragraph.
 
 **Files:**
 - Modify: `kubed/mcp_kb/mcp/resources.py` (`_get_resource` at 176, `children` at 215,
   `NameTheFileToRead.on_read_resource` at 290, its `hint` call at 312)
-- Modify, only under D5's recommended answer: `kubed/mcp_kb/mcp/instructions.py`
-  (`ScopedInstructions.__call__`, line 61)
-- Modify: `docs/superpowers/specs/skills.md` (SKL-45, SKL-69), `AGENTS.md` (the N15 sentence,
+- Modify: `kubed/mcp_kb/mcp/instructions.py` (`ScopedInstructions.__call__`, line 61)
+- Modify: `docs/superpowers/specs/skills.md` (SKL-45, SKL-69),
+  `docs/superpowers/specs/scoping-and-instructions.md` (INS-12), `AGENTS.md` (the N15 sentence,
   lines 315-319), `CHANGELOG.md` (`[Unreleased]`)
 - Test: `tests/test_skills_extension.py` (the `xfail` at 453, its helpers `_serve` at 392 and
-  `_named` at 423); under D5, `tests/test_instructions.py`
+  `_named` at 423)
 
 **Interfaces:**
 - Consumes: `Catalogue.under(prefix, write)` (Task 1); `prefix()` and `prefixed(text, prefix)`
@@ -165,8 +165,8 @@ reworded: this task takes *(proposed)* off SKL-69 and deletes SKL-45's Mismatch 
   `skills/list`, every `_index.md` and `resources/directory/read`): catches an index, a directory
   listing or a hint naming the skill under the prefix that breaks it, and one dropped where it
   reads. It misses kb's rewritten names, which SKL-45 leaves named.
-- Under D5: the `initialize` result's `instructions` over HTTP with `Kb-Library: flatsource` and
-  the prefix. Catches the skill named in INS-12's list.
+- The `initialize` result's `instructions` over HTTP (`_serve`) with `Kb-Library: flatsource`,
+  Via `mcp` and the prefix: catches the skill named in INS-12's list.
 
 - [ ] **Step 1: Remove the `xfail` mark** from
   `test_a_skill_one_prefix_cannot_build_is_named_nowhere_under_it`, and run it: FAIL.
@@ -180,7 +180,7 @@ reworded: this task takes *(proposed)* off SKL-69 and deletes SKL-45's Mismatch 
      hint; with no prefix its miss has the hint.
   3. `test_the_check_measures_the_description_as_written_over_http`: Task 1 test 5's description
      in `flatsource/alpha`; under `kb+`, `_named` holds nothing of `flatsource/alpha`.
-  4. Under D5, `test_instructions_name_no_skill_a_prefix_leaves_out`: under `kb+` and
+  4. `test_instructions_name_no_skill_a_prefix_leaves_out`: under `kb+` and
      `Kb-Library: flatsource`, the instructions' `Skills (...)` line does not name `alpha`; with
      no prefix it does.
 - [ ] **Step 3: Implement `as_prefixed`** and read the catalogue through it, on every request, from
@@ -189,17 +189,18 @@ reworded: this task takes *(proposed)* off SKL-69 and deletes SKL-45's Mismatch 
   `_list_resources` lists `_files.md` alone and is left as it is.
 - [ ] **Step 4: Run the tests**
   `pytest tests/test_skills_extension.py tests/test_addressing_http.py -v`: PASS, with 0 xfailed.
-- [ ] **Step 5 (D5's recommended answer only): the instructions.** `ScopedInstructions.__call__`
-  hands `build_instructions` `as_prefixed(snapshot.catalogue, delivery.prefix)`, the helper
-  imported from `mcp/resources.py`. `pytest tests/test_instructions.py -v`: PASS.
+- [ ] **Step 5: The instructions.** `ScopedInstructions.__call__` hands `build_instructions`
+  `as_prefixed(snapshot.catalogue, delivery.prefix)`, the helper imported from
+  `mcp/resources.py`. `pytest tests/test_skills_extension.py tests/test_instructions.py -v`: PASS.
 - [ ] **Step 6: The docs.**
   - `skills.md`: SKL-69 loses *(proposed)*; SKL-45's paragraph "Mismatch: the code names one that
-    fails for its description …" goes. Under D5, SKL-69's list of what treats the skill as absent
-    gains the instructions' skill names (INS-12), and SKL-45's "still named in them" sentence is
-    unchanged.
+    fails for its description …" goes.
+  - `scoping-and-instructions.md`: INS-12's "*(proposed)* Under a prefix …" sentence loses its
+    mark.
   - `AGENTS.md`: the sentence "What it cannot cover is a skill that fails one view's build alone
     (N15): that one is still named in kb's indexes under that view." says what is left. Under a
-    prefix kb leaves out of its indexes and hints a skill whose prefixed description passes 1024
+    prefix kb leaves out of its indexes, hints and the instructions' skill names a skill whose
+    prefixed description passes 1024
     characters (SKL-69). A skill a prefix breaks any other way is still named there, and so is a
     skill named by kb's rewritten names.
   - `CHANGELOG.md`: `[Unreleased]` is empty, so add `### Fixed` under it, with "An index read
