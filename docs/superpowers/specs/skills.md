@@ -540,7 +540,8 @@ it, as the plugin layer does (SKL-41). Under that prefix such a skill is treated
 kb's indexes and hints: it is in no `_index.md` or `_index.json`, no index's skill count (SKL-17,
 SKL-18) counts it, and a read of its directory fails as one of an absent skill does (SKL-35). Under
 every other prefix, and with none, it is named as before. A request with no prefix costs no such
-check.
+check. A live edit to a description reaches the check at the next rebuild, as it reaches a
+listing (SRC-24).
 
 **SKL-46.** An entry describes one conforming skill:
 

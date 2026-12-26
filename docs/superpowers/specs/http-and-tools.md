@@ -73,7 +73,9 @@ counts its `agents`: from the first library that adds it, and `0` for an `ok` pl
 plugin layer adds in no library. A `listed` plugin has no `rules`, as it has no other count
 (HTTP-52). A rule file the plugin layer skips is counted nowhere, as a skipped skill is not.
 `LibraryStatus`, `PluginStatus` and kb's `Health` schema carry the field, so the OpenAPI document
-describes it. Every field HTTP-8 and HTTP-9 already name keeps its name, type and meaning.
+describes it. Every field HTTP-8 and HTTP-9 already name keeps its name, type and meaning. The
+line kb logs when a library's counts change, `library <name> is serving …`, names its rules as it
+names its agents: only when it serves any, and a change in its rules alone logs the line.
 
 **HTTP-9.** The shape of each `marketplaces`, `libraries`, `plugins` and `fetches`
 entry is the one the OpenAPI document publishes (`MarketplaceStatus`, `LibraryStatus`,
@@ -187,6 +189,9 @@ itself keeps a top-level `security: []`, as it answers without a bearer (HTTP-56
 names no deployment's address.
 
 **HTTP-22.** `openapi.yaml` in the repository is a generated copy for linting and is not committed.
+*(proposed)* It, and the wiki's Endpoints page, show the document as it is with sign-in set
+(HTTP-59), so the bearer scheme and `/reindex`'s `401` are linted and shown; the page says they
+apply only then.
 
 ## Sign-in
 
