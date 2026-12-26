@@ -75,6 +75,7 @@ installer's, against whatever image tag it chooses.
 | ⤷ `instructions.py` | `build_instructions` — the server `instructions` for a scope, mode and Via mode, as text, with INS-24's cut line from the skill count. Imports no FastMCP |
 | ⤷ `index.py` | `Index`, `FetchRecord`: the on-disk `index.json`, the fetch records a cold start keeps |
 | ⤷ `snapshot.py` | `Snapshot`, `Harvest`, `build_snapshot`: the immutable view every request reads, and the in-memory harvest it is built from; `pick_libraries`, each library's picks off the index before anything is fetched, and `held`, the plugins the libraries hold (LIB-42); `MarketplaceState`, one configured marketplace as a generation read it, and `marketplace_named`, which marketplace a name answers to |
+| ⤷ `dependencies.py` | which plugins a library pulls in, and why one did not resolve (LIB-34 to LIB-38). Imports no FastMCP |
 | ⤷ `refresh.py` | when a fetch is due to be looked at again, bounded to the shortest configured interval, and what a failure does to the last good one |
 | `kubed/mcp_kb/sources/` | where bytes come from, one `Fetch` at a time — a loader per source in `__init__.py`, over `file.py`, `git.py`, `webdav.py`, the shared per-version `export.py`, `errors.py`, and `live.py`, because revalidation is a source concern; and `ServedTrees`, the one loader kubed-mcp is handed, which answers a plugin's address with the tree kb is serving for it and never fetches |
 | `kubed/mcp_kb/mcp/` | what an agent sees |

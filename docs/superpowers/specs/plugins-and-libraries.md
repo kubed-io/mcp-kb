@@ -160,9 +160,7 @@ root is refused (PLG-8), its manifest is refused (PLG-15), its entry conflicts w
 | `plugins` | list of plugin ids | `[]` |
 | `pluginSelector` | `{categories: [..], tags: [..]}` | none |
 | `categories` | list of strings | `[]` |
-| `resolveDependencies` *(proposed)* | boolean | `true` |
-
-Mismatch: the code has no resolveDependencies.
+| `resolveDependencies` | boolean | `true` |
 
 **LIB-2.** A library's plugins are the union of three ways to pick them: `marketplace`
 (every entry of that marketplace), `plugins` (by id) and `pluginSelector` (by query). *(proposed)*

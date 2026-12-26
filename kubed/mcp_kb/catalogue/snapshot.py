@@ -659,12 +659,20 @@ class Pick:
     the names it picks that no plugin answers to (LIB-6); and ``main`` its main
     plugin's id, or None (SKL-59), decided here so that nothing a fetch brings
     can move an address.
+
+    ``dependencies`` maps each plugin pulled in through a dependency to the ids
+    that asked for it, in the order found; a pick's own plugin is never a key
+    (LIB-37). ``unresolved`` holds one ``{plugin, dependency, reason}`` row for
+    each dependency that named no plugin, scrubbed (LIB-36). Both are empty until
+    ``pull_dependencies`` fills them in.
     """
 
     library: LibraryConfig
     plugins: tuple[str, ...]
     missing: tuple[str, ...]
     main: str | None
+    dependencies: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    unresolved: tuple[Mapping[str, str], ...] = ()
 
 
 def pick_libraries(
