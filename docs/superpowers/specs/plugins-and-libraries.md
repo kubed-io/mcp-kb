@@ -81,10 +81,9 @@ not a `commands` declaration. Dialects are in [prompts.md](prompts.md).
 **PLG-13.** A plugin's manifest is the first of `.claude-plugin/plugin.json` and `plugin.json`
 under its root. A manifest that is a symlink resolving outside the root is not read.
 
-**PLG-14.** *(proposed)* Eight fields are read: `description`, `version`, `keywords`, `skills`,
+**PLG-14.** Eight fields are read: `description`, `version`, `keywords`, `skills`,
 `commands`, `agents`, `mcpServers` and `dependencies` (PLG-28). Every other field, `name` included,
 is ignored.
-Mismatch: the code reads seven, and ignores `dependencies`.
 
 **PLG-15.** A manifest that is not readable JSON, or not a JSON object, fails the plugin.
 `keywords`, `skills` and `agents` each take one string or a list of strings, and `commands` takes
@@ -97,9 +96,11 @@ dropped with a note (PLG-26) and the rest are kept. A `commands` path ending `.m
 any other names a directory, read recursively for `*.md` (PLG-25). Either is a path, not a glob
 (PLG-21).
 
-**PLG-28.** *(proposed)* A `dependencies` list, in a manifest or a marketplace entry, holds items
+**PLG-28.** A `dependencies` list, in a manifest or a marketplace entry, holds items
 that are each a string, `<name>` or `<name>@<marketplace>`, or an object with a string `name` and
-an optional string `marketplace` and `version`. Any other item is dropped with a note (PLG-26). A
+an optional string `marketplace` and `version`. Each `<name>` and `<marketplace>` is a plugin name (PLG-1); any other item is dropped with
+the note `dependencies item <n> is not a plugin name`, `<n>` its position from 1, which quotes
+nothing (PLG-26). A
 value that is not a list fails the plugin when a manifest holds it (PLG-15), and skips the entry
 when an entry holds it (LIB-19). `version` is ignored, and no note says so. A plugin's
 dependencies are its manifest's items, then its entry's, each once.
@@ -259,9 +260,8 @@ carries an `error` in `/health` (HTTP-51). A library whose `marketplace` it is c
 marketplace's configured `name` (LIB-41), and with the entry's `name`, `description` (`""` unless a
 string), `category` (a string or none), `tags` and `keywords` (lists; non-string items dropped, any
 other type read as empty) and `version`, which the plugin's own `plugin.json` overrides when it sets
-one (PLG-17). Other entry fields are ignored, except as LIB-14 and LIB-31 say. *(proposed)* An entry's
+one (PLG-17). Other entry fields are ignored, except as LIB-14 and LIB-31 say. An entry's
 dependencies are read as PLG-28 says.
-Mismatch: the code ignores an entry's dependencies.
 
 **LIB-14.** An entry's `skills`, `commands`, `agents` and `mcpServers` are read as a manifest's are
 (PLG-15, PLG-16), except that a wrong type skips the entry (LIB-19) rather than failing it, and its
@@ -309,7 +309,7 @@ names is executed or unpacked:
 | `git-subdir` with a blank `path` | `a git-subdir entry needs a path` |
 | `sha` or `ref` that is not a string | `<field> must be text naming a commit or a ref` |
 | `skills` or `agents` that is not a string or a list of strings, or `commands` that is none of those nor an object | `<field> must be a string or a list of strings` |
-| `dependencies` that is not a list *(proposed)* | `dependencies must be a list` |
+| `dependencies` that is not a list | `dependencies must be a list` |
 | any other `source` type (`npm`, `archive`, `command`, …) | `source type <kind> is not supported` |
 | an address the parse refuses | the parse's message |
 
@@ -471,6 +471,7 @@ got wrong without failing it:
 - a `commands` object map, `commands object map is not served` (PLG-21), an `agents` item
   dropped (PLG-22), and an `agents` item that names no file in the plugin,
   `agents entry '<path>' is not in the plugin` (AGT-5);
+- a `dependencies` item dropped (PLG-28);
 - a listed `commands` file that names no file in the plugin,
   `commands entry '<path>' is not in the plugin` (PLG-21);
 - a default folder ignored (PLG-23);

@@ -388,7 +388,8 @@ def with_manifest(
       the entry's appended to the manifest's, and a default folder they leave
       unread is noted (PLG-23);
     - only a Claude-format plugin -- one with a manifest, or a marketplace
-      entry -- has agents at all.
+      entry -- has agents at all;
+    - ``dependencies`` are the manifest's, then the entry's, each once (PLG-28).
 
     ``None`` for a kind is ``harvest.DEFAULTS``, or for skills the scan alone.
     A manifest that does not parse raises, and so does a ``strict: false``
@@ -476,6 +477,9 @@ def with_manifest(
         completed = replace(
             completed,
             description=plugin.description or manifest.description or "",
+            dependencies=tuple(
+                dict.fromkeys((*found.dependencies, *listed.dependencies))
+            ),
             # Claude Code's calculatePluginVersion: plugin.json beats an entry;
             # a declared plugin's own `version:` is the operator's override.
             version=(manifest.version or plugin.version)
