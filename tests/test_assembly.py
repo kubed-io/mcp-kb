@@ -231,6 +231,7 @@ async def test_a_library_whose_marketplace_is_missing_says_so(market, tmp_path):
         "prompts": 0,
         "files": 0,
         "agents": 0,
+        "rules": 0,
         "error": "marketplace obs could not be read",
     }
     assert health["marketplaces"]["obs"]["error"] == "no marketplace.json under lgtm"
@@ -669,6 +670,7 @@ async def test_a_marketplace_subdir_symlinked_out_of_the_tree_is_the_librarys_er
         "prompts": 0,
         "files": 0,
         "agents": 0,
+        "rules": 0,
         "error": "marketplace far could not be read",
     }
     assert health["marketplaces"]["far"]["error"] == (
@@ -877,7 +879,7 @@ async def test_a_bad_subdir_fails_only_a_held_plugin(market, tmp_path):
     assert held_row["status"] == "failed" and held_row["error"]
     loose = kb.status["plugins"]["loose"]
     assert loose["status"] == "listed"
-    absent = {"error", "root", "built", "skills", "prompts", "files", "agents"}
+    absent = {"error", "root", "built", "skills", "prompts", "files", "agents", "rules"}
     assert absent.isdisjoint(loose)
 
 

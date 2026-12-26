@@ -14,10 +14,14 @@ from kubed.mcp_kb.config import Config
 from kubed.mcp_kb.mcp.request import AGENTS_EXTENSION_ID, EXTENSION_ID
 from kubed.mcp_kb.mcp.scope import Scope
 from tests.conftest import ext_request, http_client, serve_http, server_of
+from tests.test_assembly import _health
 from tests.test_instructions import _skill
+from tests.test_openapi import validate
 from tests.test_plugin_serving import market
 
 RULE = "---\ntrigger: always_on\ndescription: {d}\n---\n# R\n\nBody.\n"
+# A rule kubed-mcp does not serve (quick-mcp's RUL-4).
+MANUAL = "---\ntrigger: manual\n---\n# M\n"
 
 HOUSE = "rule://lib/house.md"
 STYLE = "rule://lib/a/style.md"
@@ -157,6 +161,68 @@ async def test_a_skills_empty_plugin_serves_no_rule_and_says_so(tmp_path, caplog
     ending = "(skills: []), so its rules are not served either"
     lines = [r.getMessage() for r in caplog.records if r.getMessage().endswith(ending)]
     assert len(lines) == 1, [r.getMessage() for r in caplog.records]
+
+
+def _shared(tmp_path) -> Config:
+    """One plugin, ``shared``, of a skill, a served rule and a skipped one, held
+    by two libraries."""
+    root = tmp_path / "shared"
+    (root / "skills/s").mkdir(parents=True)
+    (root / "skills/s/SKILL.md").write_text(_skill("s"))
+    (root / "rules").mkdir()
+    (root / "rules/house.md").write_text(RULE.format(d="House."))
+    (root / "rules/manual.md").write_text(MANUAL)
+    return Config.model_validate(
+        {
+            "plugins": [{"name": "shared", "source": f"file://{root}"}],
+            "libraries": [
+                {"name": "one", "plugins": ["shared"]},
+                {"name": "two", "plugins": ["shared"]},
+            ],
+        }
+    )
+
+
+@pytest.mark.unit
+async def test_a_plugin_in_two_libraries_counts_its_rules_in_each(tmp_path):
+    """HTTP-57: each library counts the rules it serves, the top level counts
+    them once per library, and the plugin counts its own once."""
+    health = await _health(KnowledgeBase(_shared(tmp_path), tmp_path / "cache"))
+    assert health["rules"] == 2
+    assert health["libraries"]["one"]["rules"] == 1
+    assert health["libraries"]["two"]["rules"] == 1
+    assert health["plugins"]["shared"]["rules"] == 1
+    validate("Health", health)
+
+
+@pytest.mark.unit
+async def test_a_rule_the_layer_skips_is_counted_nowhere(tmp_path):
+    kb = KnowledgeBase(
+        market(tmp_path, [{"name": "lib", "source": "./"}], {"rules/manual.md": MANUAL}),
+        tmp_path / "cache",
+    )
+    health = await _health(kb)
+    assert health["rules"] == 0
+    assert health["libraries"]["lib"]["rules"] == 0
+    assert health["plugins"]["lib@lib"]["rules"] == 0
+
+
+@pytest.mark.unit
+async def test_a_plugin_no_library_adds_counts_no_rules(tmp_path):
+    """LIB-33: a ``skills: []`` plugin is in no plugin set, so its rule file,
+    which kb's harvest found, is counted nowhere."""
+    root = tmp_path / "src"
+    (root / "rules").mkdir(parents=True)
+    (root / "rules/r.md").write_text(RULE.format(d="R."))
+    config = Config.model_validate(
+        {
+            "plugins": [{"name": "solo", "source": f"file://{root}", "skills": []}],
+            "libraries": [{"name": "solo", "plugins": ["solo"]}],
+        }
+    )
+    health = await _health(KnowledgeBase(config, tmp_path / "c"))
+    assert health["plugins"]["solo"]["rules"] == 0
+    assert health["libraries"]["solo"]["rules"] == 0
 
 
 @pytest.mark.integration

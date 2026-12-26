@@ -203,20 +203,20 @@ def test_each_status_documents_every_field_report_can_produce():
     }
     assert set(schemas["PluginStatus"]["properties"]) == {
         "status", "fetch", "root", "category", "tags", "keywords", "version",
-        "libraries", "skills", "prompts", "files", "agents", "built", "error",
-        "skipped", "notes", "corrected",
+        "libraries", "skills", "prompts", "files", "agents", "rules", "built",
+        "error", "skipped", "notes", "corrected",
     }
     assert set(schemas["LibraryStatus"]["properties"]) == {
         "description", "categories", "plugins", "skills", "prompts", "files",
-        "agents", "error", "conflicts", "renamed", "unserved", "dependencies",
-        "unresolved",
+        "agents", "rules", "error", "conflicts", "renamed", "unserved",
+        "dependencies", "unresolved",
     }
 
 
 def test_health_documents_every_top_level_field():
     health = build_spec()["components"]["schemas"]["Health"]
     fields = {
-        "status", "generation", "built", "skills", "prompts", "agents",
+        "status", "generation", "built", "skills", "prompts", "agents", "rules",
         "marketplaces", "libraries", "plugins", "fetches",
     }
     assert set(health["properties"]) == fields
@@ -411,6 +411,8 @@ async def test_health_counts_the_agents_and_validates(tmp_path):
 
     assert health["agents"] == 5
     assert reindex["agents"] == 5
+    assert health["rules"] == 0
+    assert reindex["rules"] == 0
     assert health["libraries"]["drawio"]["renamed"]
     validate("Health", health)
     validate("Reindex", reindex)
@@ -420,12 +422,15 @@ def test_an_unserved_agent_validates_against_the_library_schema():
     row = {"plugin": "extra@drawio", "path": "agents/a.md", "reason": "taken"}
     library = {
         "description": "d", "categories": [], "plugins": [], "skills": 0,
-        "prompts": 0, "agents": 0, "files": 0, "unserved": [row],
+        "prompts": 0, "agents": 0, "rules": 0, "files": 0, "unserved": [row],
         "renamed": {"diagrammer@extra": "drawio has diagrammer"},
     }
     validate("LibraryStatus", library)
     with pytest.raises(jsonschema.ValidationError):
         validate("LibraryStatus", {**library, "unserved": [{"plugin": "x"}]})
+    without_rules = {k: v for k, v in library.items() if k != "rules"}
+    with pytest.raises(jsonschema.ValidationError):
+        validate("LibraryStatus", without_rules)
 
 
 def test_without_the_distribution_the_version_is_the_placeholder(monkeypatch):

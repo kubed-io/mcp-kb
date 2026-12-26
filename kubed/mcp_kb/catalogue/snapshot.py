@@ -1038,9 +1038,9 @@ def _serve_library(
     the plugin (``folder_for``): each library's is its own copy of the skill.
     Registers the library's files on ``resources`` as it goes. ``served`` is
     written for a plugin the first time any library serves it, since it is the
-    plugin's own and the same in every library. Its
-    ``prompts`` and ``agents`` counts are the plugin's selected prompt files
-    and the agent files it found, until the plugin layer says what it served
+    plugin's own and the same in every library. Its ``prompts``, ``agents``
+    and ``rules`` counts are the plugin's selected prompt files and the agent
+    and rule files it found, until the plugin layer says what it served
     (``SkillServing._narrowed``), and so are the library's. ``shadowed`` -- its
     library files that lie inside its own skills -- depends on the folder each
     library gives it, so every library adds what it finds.
@@ -1055,6 +1055,7 @@ def _serve_library(
         "prompts": 0,
         "files": 0,
         "agents": 0,
+        "rules": 0,
     }
     conflicts: dict[str, str] = {}
     skills: list[Skill] = []
@@ -1099,6 +1100,7 @@ def _serve_library(
             "prompts": len(harvested.prompts),
             "files": len(files),
             "agents": len(harvested.agents),
+            "rules": len(harvested.rules),
         }
         served.setdefault(pid, counts)
         for key, count in counts.items():
@@ -1160,13 +1162,14 @@ def _plugin_status(
         return entry
     # The plugin's own counts, library-independent: what a library gets from
     # it. Its prompts are the files its harvest selected, parsed or not, and
-    # its agents the agent files it found, until the plugin layer says what it
-    # served of them (P9, AGT-14).
+    # its agents and rules the agent and rule files it found, until the plugin
+    # layer says what it served of them (P9, AGT-14, HTTP-57).
     counts = served or {
         "skills": len(admitted.skills),
         "prompts": len(harvested.prompts),
         "files": len(admitted.files),
         "agents": len(harvested.agents),
+        "rules": len(harvested.rules),
     }
     entry.update(counts)
     entry["built"] = harvested.built
