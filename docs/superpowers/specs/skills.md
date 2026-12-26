@@ -525,17 +525,21 @@ these: the plugin layer leaves them out, and one reads as nothing (SKL-3). A ski
 hint or rewritten name points at it. The server logs why, once. kb's catalogue is narrowed to what
 the plugin layer serves once per generation, and again after a live re-read (SKL-37). A skill that
 fails only in one view's build, such as under a prefix that takes its description past 1024
-characters, does not read under that view and prefix. kb's indexes and hints under it do not name
-it (SKL-69), and kb's rewritten names under it may.
+characters, does not read under that view and prefix. One that fails for its description is in
+none of kb's indexes or hints under that prefix (SKL-69). One that fails for any other reason is
+still named in them, and kb's rewritten names under a prefix may name either.
 
-Mismatch: the code names it in kb's indexes and hints under that prefix too.
+Mismatch: the code names one that fails for its description in kb's indexes and hints under that
+prefix too.
 
-**SKL-69.** *(proposed)* Under every prefix, what kb's indexes (`_index.md`, `_index.json`) and
-read hints name reads under that prefix. A skill that a prefix alone stops from building is in no
-index and no hint under that prefix; under every other prefix, and with none, it is named as
-before.
-
-Unsettled: how kb learns which skills a prefix stops from building.
+**SKL-69.** *(proposed)* kb works out for itself which skills a request's prefix takes past SKL-45's
+1024 characters: a skill whose `description` as served, which is its frontmatter's as written
+(SKL-60), is longer than 1024 characters once `kubed.mcp.gateway.prefixed` writes that prefix into
+it, as the plugin layer does (SKL-41). Under that prefix such a skill is treated as absent by
+kb's indexes and hints: it is in no `_index.md` or `_index.json`, no index's skill count (SKL-17,
+SKL-18) counts it, and a read of its directory fails as one of an absent skill does (SKL-35). Under
+every other prefix, and with none, it is named as before. A request with no prefix costs no such
+check.
 
 **SKL-46.** An entry describes one conforming skill:
 

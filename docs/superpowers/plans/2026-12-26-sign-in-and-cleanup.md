@@ -3,18 +3,18 @@
 > **History.** Proposed for the epic #186, on its branch `issue-186`, read against `main` after
 > #172 merged (PR #188) and against kubed-mcp 0.17.0, which shipped quick-mcp's sign-in
 > (kubed-io/quick-mcp#261). The design is the epic's and its sub-issues' (#183, #184, #185, #182),
-> as Dr K wrote them. It changes an earlier decision: mcp-kb had no sign-in by design, and Dr K
-> asked on 2026-12-26 for selenium-flow, Hotline and mcp-kb to sign in the same way. Each
-> sub-issue writes its own step plan; this one holds the decisions and the order. Nothing here is
-> built yet.
+> as Dr K wrote them, and his answers to this plan's four questions (D5, D7, D8, D10). It changes
+> an earlier decision: mcp-kb had no sign-in by design, and Dr K asked on 2026-12-26 for
+> selenium-flow, Hotline and mcp-kb to sign in the same way. Each sub-issue writes its own step
+> plan; this one holds the decisions and the order. Nothing here is built yet.
 
 **Goal:** mcp-kb can ask callers to sign in, with the same settings as selenium-flow and Hotline,
 and stays open unless somebody sets them. A known bug, a missing count and the formatting go
 along.
 
 **Spec:** the *(proposed)* rows in [config-and-sources.md](../specs/config-and-sources.md)
-(CFG-22 to CFG-24), [http-and-tools.md](../specs/http-and-tools.md) (HTTP-23 reworded, HTTP-54 to
-HTTP-57) and [skills.md](../specs/skills.md) (SKL-69, SKL-45 reworded), listed per sub-issue
+(CFG-22 to CFG-24), [http-and-tools.md](../specs/http-and-tools.md) (HTTP-21, HTTP-23 and
+HTTP-24 reworded, HTTP-54 to HTTP-59) and [skills.md](../specs/skills.md) (SKL-69, SKL-45 reworded), listed per sub-issue
 below. The HTTP numbers start at 54 because the epic #190 (PR #191) takes the three after HTTP-50.
 
 ## Decisions
@@ -33,24 +33,35 @@ below. The HTTP numbers start at 54 because the epic #190 (PR #191) takes the th
   catalogue (HTTP-56). Both of kb's routes are FastMCP `custom_route`s today, which kubed-mcp's
   AUTH-13 never checks, so a route kb wants checked has to move to `mcp.route` or check
   `principal()` itself.
-- **D5. `/reindex` (open).** What it asks of a caller once sign-in is set is Dr K's call
-  (`reindex-signin`). HTTP-24 and HTTP-21 hold until then.
+- **D5. `/reindex` asks for the bearer `/mcp` asks for (Dr K).** With sign-in set, only a caller
+  who could read can force a refetch (HTTP-58), and kb's document declares a bearer scheme on
+  `/reindex` (HTTP-59). With nothing set it is open, as now (HTTP-24, HTTP-21). How it is checked
+  is #183's to choose: `mcp.route` with `include_in_schema=False`, so kubed-mcp's own document
+  still leaves it out (HTTP-18), or the `custom_route` it is now, refusing when kubed-mcp's
+  `principal()` is None. Either way the `401`, its header and its body are kubed-mcp's AUTH-13
+  refusal. My call: kb's document declares one `http` `bearer` scheme whether the token, `oidc` or
+  both are set, since a caller sends either as a bearer.
 - **D6. A token only works when the gateway passes it on (Dr K).** agentgateway strips the bearer
   once it has checked it, unless the route's policy has `backend.auth.passthrough`. The wiki's
   Agentgateway and Deployment pages say so; it is operating advice, not a requirement.
-- **D7. N15 (open).** Under a gateway prefix, kb's indexes and hints name only what reads there
-  (SKL-69). How kb learns which skills a prefix stops from building is Dr K's call (`n15-fix`).
-  My recommendation: kb checks each skill's prefixed description against SKL-45's 1,024
-  characters itself, through the facade's `gateway.prefixed`. The other way is a public read of a
-  request's build from kubed-mcp, which needs a quick-mcp change and release first. Either way the
-  `xfail` mark on `test_a_skill_one_prefix_cannot_build_is_named_nowhere_under_it` goes. kb's
-  rewritten names under that prefix may still name the skill (SKL-45).
-- **D8. Rules are counted like agents (#185).** A top-level `rules` and one for each library, one
-  for each `rule://` address, skipped rules counted out, and the existing fields unchanged
-  (HTTP-57). Whether each plugin gets `rules` too is Dr K's call (`rules-per-plugin`).
+- **D7. kb checks the prefixed description itself (Dr K).** Under a prefix, kb leaves out of its
+  indexes and hints a skill whose description, prefixed through the facade's `gateway.prefixed`,
+  is longer than SKL-45's 1,024 characters (SKL-69). It asks kubed-mcp nothing, so no quick-mcp
+  change is needed. That is the one way a prefix breaks a skill that anyone has seen; a skill a
+  prefix breaks some other way, and kb's rewritten names under a prefix, are still named (SKL-45).
+  The `xfail` mark on `test_a_skill_one_prefix_cannot_build_is_named_nowhere_under_it` goes.
+  My calls: the description measured is the one served, the frontmatter as written (SKL-60); no
+  check runs without a prefix; and under that prefix the skill is absent to kb's indexes and hints
+  alike, left out of every index's skill count, and a read of its directory fails as an absent
+  skill's does (SKL-35).
+- **D8. Rules are counted like agents (#185, Dr K).** A top-level `rules`, one for each library and
+  one for each plugin, one for each `rule://` address, skipped rules counted out, and the existing
+  fields unchanged (HTTP-57).
 - **D9. Formatting last (Dr K).** #182 formats every file once, so it comes after everything else
   here and after #191 is in `main` and merged into `issue-186`. Before that it would put #191 in
   conflict.
+- **D10. `/health` shows its whole report to anybody (Dr K).** A stranger reads library, plugin
+  and fetch names, never a file's contents (HTTP-56). kb's `CatalogueHealth` reads no caller.
 
 ## Waves
 
@@ -59,43 +70,51 @@ lines.
 
 ### Wave 1, side by side: #183, #184 and #185
 
-They change different files, except `spec/builder.py` (#183 the document's `security`, #185 the
-`Health` and `LibraryStatus` counts) and `AGENTS.md` (#183 the house rule, #184 the N15 line),
-whose lines are apart.
+They change different files, except `spec/builder.py` (#183 the document's `security` and
+`/reindex`, #185 the `Health`, `LibraryStatus` and `PluginStatus` counts) and `AGENTS.md` (#183
+the house rule, #184 the N15 line, #185 the `/health` paragraph), whose lines are apart.
 
-**#183, Add quick-mcp's sign-in, off by default.** Makes true: CFG-22, CFG-23, CFG-24, HTTP-23,
-HTTP-54, HTTP-55, HTTP-56, and HTTP-24 and HTTP-21 as `reindex-signin` settles them.
+**#183, Add quick-mcp's sign-in, off by default.** Makes true: CFG-22, CFG-23, CFG-24, HTTP-21,
+HTTP-23, HTTP-24, HTTP-54, HTTP-55, HTTP-56, HTTP-58 and HTTP-59.
 
 - `pyproject.toml`: the kubed-mcp floor (D1).
 - `config.py`: `TokenAuth()` and `OidcAuth()` in `load()`'s components, their sections in
   `schema()`; `app.py`: the same components in the load it makes and on the `QuickMCP`.
   `config.schema.json` and the generated wiki pages regenerated.
-- `routes.py` and `spec/builder.py`: the comments and docstrings that say there is no auth, and
-  what `/reindex` and the document declare under `reindex-signin`.
+- `routes.py`: `/reindex` checked as D5 says; its comments and docstrings, and `/openapi.yaml`'s,
+  no longer say there is no auth. `spec/builder.py`: the bearer scheme and `/reindex`'s `401`
+  while sign-in is set (HTTP-59), so `build_spec` learns whether it is; `security: []` otherwise.
 - Tests over a real HTTP server (as `tests/test_header_scope.py` runs one): nothing set lets in a
-  request with no bearer; a token or a whole `oidc` refuses one, and the probes and
-  `/openapi.yaml` still answer; a half-set `oidc` stops the start; no token in a log line.
-- Docs: `AGENTS.md`'s "No auth on this server, by design" rewritten to D1 to D4, and the layout
+  request with no bearer on `/mcp` and `/reindex`; a token, a whole `oidc` and both refuse one on
+  each with `401`, rebuild nothing on a refused `/reindex`, and let a good bearer in; the probes,
+  `/health`'s whole body and `/openapi.yaml` still answer without one; with `server.openapi` on,
+  kubed-mcp's document still has no `/reindex`; a half-set `oidc` stops the start; no token in a
+  log line or a `/health` body.
+- Docs: `AGENTS.md`'s "No auth on this server, by design" rewritten to D1 to D5 and D10, and the layout
   rows for `config.py` and `routes.py`; the wiki's `notes/Endpoints.notes.md` or the generator
   for the "Nothing here is authenticated" text, Deployment (its "the server has no auth" line) and
   Agentgateway (D6); a changelog line under Added.
 - Overtakes no other open issue.
 
 **#184, An index names a skill that can't be read under a gateway prefix.** Makes true: SKL-69,
-and SKL-45 as reworded. Waits for `n15-fix`.
+and SKL-45 as reworded.
 
-- `mcp/resources.py` (the indexes and hints) and, by the answer, `mcp/skills.py`.
-- The `xfail` mark goes from `tests/test_skills_extension.py`; `AGENTS.md`'s N15 sentence says
-  what is left (rewritten names).
-- Internal: no changelog line, unless the fix shows in a served index, which it does: a Fixed line.
+- `mcp/resources.py`, where the indexes and hints already read the request's prefix: the skills
+  D7 leaves out under it. Any pure part that goes in `catalogue/` takes the prefixed text, or a
+  function that makes it, and imports nothing of kubed-mcp's (`tests/test_boundaries.py`).
+- The `xfail` mark goes from `tests/test_skills_extension.py`, and a test holds the other half:
+  the same skill is named and reads with no prefix and under a prefix short enough. `AGENTS.md`'s
+  N15 sentence says what is left: another cause of a prefix-only failure, and rewritten names.
+- A changelog line under Fixed: an index under a gateway prefix no longer names a skill that
+  cannot be read there.
 - Overtakes no other open issue.
 
-**#185, Count the rules on /health.** Makes true: HTTP-8's `rules` row and HTTP-57, and HTTP-9 by
-`rules-per-plugin`.
+**#185, Count the rules on /health.** Makes true: HTTP-8's `rules` row and HTTP-57.
 
-- `health.py` (the top-level count), `mcp/skills.py` (each library's, and each plugin's by the
-  answer), `spec/builder.py` (`Health`, `LibraryStatus`, perhaps `PluginStatus`); the generated
-  Endpoints page if it carries the schema.
+- `health.py` (the top-level count), `mcp/skills.py` (each library's and each plugin's, beside
+  `agents`), `spec/builder.py` (`Health`, `LibraryStatus`, `PluginStatus`); the generated
+  Endpoints page if it carries the schema. A test serves a plugin in two libraries and one with a
+  rule file the plugin layer skips.
 - `AGENTS.md`'s `/health` paragraph names the rule count; a changelog line under Added.
 - #191 adds `marketplaces` beside `agents` in `health.py` and in HTTP-8's table: whichever merges
   second takes both lines.
@@ -123,6 +142,6 @@ Starts once wave 1 has merged into `issue-186`, #191 is in `main`, and `main` is
 ## When it is done
 
 The epic's pull request is marked ready once all four have ended, #182 included. Then it is
-checked against D1 to D9 and the epic's done-when: nothing set is as open as before; a token or an
+checked against D1 to D10 and the epic's done-when: nothing set is as open as before; a token or an
 issuer refuses a stranger on `/mcp`; no test carries an `xfail` mark; CI checks the formatting.
 #172, the fifth part, merged into `main` by itself and is not on this branch.

@@ -67,13 +67,11 @@ Mismatch: the code reports no `rules` (HTTP-57).
 **HTTP-57.** *(proposed)* `rules` at the top level counts the rules the plugin layer serves
 (SKL-65), one for each `rule://` address, across libraries, as `agents` counts agents: a plugin
 two libraries serve counts its rules in each. Each `libraries` entry has `rules`, the rules it
-serves. A rule file the plugin layer skips is
-counted in neither, as a skipped skill is not. `LibraryStatus` and kb's `Health` schema carry the
-field, so the OpenAPI document describes it. Every field HTTP-8 and HTTP-9 already name keeps its
-name, type and meaning.
-
-Unsettled: whether each `plugins` entry has `rules` too, as it has `skills`, `prompts` and
-`agents` (HTTP-9).
+serves. Each `plugins` entry has `rules`, what the plugin layer serves for it, counted as HTTP-9
+counts its `agents`: from the first library that adds it, and `0` for an `ok` plugin that no
+library adds. A rule file the plugin layer skips is counted nowhere, as a skipped skill is not.
+`LibraryStatus`, `PluginStatus` and kb's `Health` schema carry the field, so the OpenAPI document
+describes it. Every field HTTP-8 and HTTP-9 already name keeps its name, type and meaning.
 
 **HTTP-9.** The shape of each `libraries`, `plugins` and `fetches` entry is the one the OpenAPI
 document publishes (`LibraryStatus`, `PluginStatus`, `FetchStatus`). A real response MUST validate
@@ -153,7 +151,12 @@ describes them.
 `kubed-mcp-kb` distribution's metadata; without one they are `0.0.0` and a fixed description.
 `info.license` is MIT.
 
-**HTTP-21.** The document declares `security: []`.
+**HTTP-21.** With neither `auth.token` nor `oidc` set, the document declares `security: []`.
+
+**HTTP-59.** *(proposed)* With `auth.token` or `oidc` set, the document declares one security
+scheme, `type: http` with `scheme: bearer`, whichever of the two is set, since a caller sends either
+as a bearer. `/reindex` asks for it and lists a `401` response (HTTP-58). The document
+itself keeps a top-level `security: []`, as it answers without a bearer (HTTP-56).
 
 **HTTP-50.** The document's one server is `http://localhost:8000`, the Quick start's address. It
 names no deployment's address.
@@ -176,13 +179,18 @@ selects no library and changes no body, index, listing or instructions: a reques
 from its own headers and query alone (SCP-1).
 
 **HTTP-56.** *(proposed)* `/health`, `/started`, `/ready` and `/openapi.yaml` answer without a
-bearer, whatever is set.
+bearer, whatever is set, and so do the routes kubed-mcp serves its own document at while
+`server.openapi` is on (HTTP-18). `/health` answers a caller with no bearer with its whole body,
+`components.catalogue` included (HTTP-8).
 
-**HTTP-24.** Because `/reindex` takes no input, an unauthenticated caller can only make the server
-re-read what the config already names.
+**HTTP-24.** With neither `auth.token` nor `oidc` set, `/reindex` is open. Because it takes no
+input, an unauthenticated caller can only make the server re-read what the config already names.
 
-Unsettled: what `/reindex` asks of a caller once `auth.token` or `oidc` is set. HTTP-24 holds
-today, and with it HTTP-21's `security: []`.
+**HTTP-58.** *(proposed)* Over HTTP with `auth.token` or `oidc` set, `/reindex` lets in the bearers
+`/mcp` lets in (HTTP-54) and no other. A request whose bearer does not get in is refused before
+anything is rebuilt, as kubed-mcp refuses a route it checks (its AUTH-13): `401`, the header
+`WWW-Authenticate: Bearer` and the body `{"error": "unauthorized", "detail": null}`.
+kubed-mcp's own document still leaves `/reindex` out (HTTP-18).
 
 ## Protocol eras
 
