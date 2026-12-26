@@ -31,16 +31,9 @@ on:
     # Endpoints.md prints the OpenAPI document's title, version and
     # description, and spec/builder.py reads all three off this file's metadata.
     - pyproject.toml
+  # no paths: every push to a base brings its open pull requests up to date
   push:
     branches: [main, 'issue-*']
-    paths:
-    - kubed/**
-    - wiki
-    - scripts/generate_wiki.py
-    - .github/workflows/wiki.yml
-    # Endpoints.md prints the OpenAPI document's title, version and
-    # description, and spec/builder.py reads all three off this file's metadata.
-    - pyproject.toml
   workflow_dispatch:
     inputs:
       push:
@@ -230,13 +223,14 @@ jobs:
         git commit -m "chore: bump wiki submodule [skip ci]"
         git push "$remote" "HEAD:${GITHUB_REF_NAME}"
 
-    # A family branch's push (a pin moved straight onto issue-<P>) leaves the sub-issue PRs into
-    # it behind, their wiki pointer conflicting: this brings each one up to date, as the other
-    # agent-flow repositories' wiki.yml does (quick-mcp #41). Only on a family branch here; main's
-    # pushes are unchanged.
+    # A push to a base leaves the open PRs into it behind, their wiki pointer conflicting: this
+    # brings each one up to date, as the other agent-flow repositories' wiki.yml does
     - name: Bring the Open PRs Up to Date
-      if: ${{ !cancelled() && env.FAMILY == 'true' }}
+      if: ${{ !cancelled() && github.event_name == 'push' }}
       uses: kubed-io/actions/pr-update@main
       with:
         client-id: ${{ vars.GH_CLIENT_ID }}
         private-key: ${{ secrets.GH_APP_KEY }}
+        # starts no workflow, unlike the default, which starts a turn of the old flow
+        event-type: branch-update
+        label: conflict
