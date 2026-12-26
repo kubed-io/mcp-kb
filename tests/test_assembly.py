@@ -1458,3 +1458,43 @@ def test_a_marketplace_error_is_logged_once(caplog):
         ("WARNING", "marketplace m: gone"),
         ("WARNING", "marketplace m: moved"),
     ]
+
+
+# A library entry as /health shapes it, serving one rule.
+RULED = {"skills": 1, "prompts": 0, "files": 0, "agents": 0, "rules": 1}
+
+
+def _library_lines(caplog, before, after):
+    caplog.clear()
+    with caplog.at_level(logging.INFO, logger="kubed.mcp_kb.catalogue.snapshot"):
+        log_changes(before, after)
+    return [(r.levelname, r.getMessage()) for r in caplog.records]
+
+
+def test_a_change_in_rules_alone_logs_the_library_line(caplog):
+    """HTTP-57: the library line names its rules after its agents."""
+    lines = _library_lines(
+        caplog,
+        {"libraries": {"x": RULED}},
+        {"libraries": {"x": {**RULED, "rules": 2}}},
+    )
+    assert lines == [
+        ("INFO", "library x is serving 1 skill, 0 prompts, 0 files and 2 rules")
+    ]
+    agent = {**RULED, "agents": 1}
+    lines = _library_lines(
+        caplog,
+        {"libraries": {"x": agent}},
+        {"libraries": {"x": {**agent, "rules": 2}}},
+    )
+    assert lines == [
+        (
+            "INFO",
+            "library x is serving 1 skill, 0 prompts, 0 files, 1 agent and 2 rules",
+        )
+    ]
+
+
+def test_a_library_without_rules_does_not_name_them(caplog):
+    lines = _library_lines(caplog, {}, {"libraries": {"x": {**RULED, "rules": 0}}})
+    assert lines == [("INFO", "library x is serving 1 skill, 0 prompts and 0 files")]

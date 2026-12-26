@@ -1272,14 +1272,16 @@ def log_changes(before: dict[str, dict], after: dict[str, dict]) -> None:
     for name, now_ in after.get("libraries", {}).items():
         was = before.get("libraries", {}).get(name, {})
         watched = (
-            "skills", "prompts", "files", "agents", "error", "conflicts",
-            "renamed", "unserved",
+            "skills", "prompts", "files", "agents", "rules", "error",
+            "conflicts", "renamed", "unserved",
         )
         if all(now_.get(k) == was.get(k) for k in watched):
             continue
         kinds = [("skills", "skill"), ("prompts", "prompt"), ("files", "file")]
         if now_.get("agents"):
             kinds.append(("agents", "agent"))
+        if now_.get("rules"):
+            kinds.append(("rules", "rule"))
         counts = [_count(now_.get(key, 0), noun) for key, noun in kinds]
         log.info(
             "library %s is serving %s and %s",
