@@ -1,10 +1,27 @@
 """LIB-34 to LIB-38 and LIB-41: which plugins a library pulls in, and why one did not resolve."""
 
+import json
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+from kubed.mcp_kb import KnowledgeBase
+from kubed.mcp_kb.catalogue import harvest
 from kubed.mcp_kb.catalogue.dependencies import pull_dependencies
 from kubed.mcp_kb.catalogue.snapshot import MarketplaceState, Pick
 from kubed.mcp_kb.config import Config, LibraryConfig
 from kubed.mcp_kb.plugins.manifest import Dependency
-from tests.conftest import fake_plugin
+from tests.conftest import commit_all, fake_plugin
+from tests.test_assembly import (
+    _catalog,
+    _config,
+    _elsewhere,
+    _recording,
+    _skill,
+    _skills,
+    _write,
+)
 
 
 def _plugin(tmp_path, name, marketplace="m", needs=()):
@@ -224,3 +241,284 @@ def test_resolve_dependencies_defaults_on():
         }
     )
     assert config.served_libraries[0].resolve_dependencies is True
+
+
+# -- the assembly follows them (LIB-2, LIB-4, LIB-42, LIB-44) -------------------
+
+
+def _entry(name, **extra):
+    return {"name": name, "source": f"./{name}", **extra}
+
+
+def _manifest(root, name, needs):
+    _write(
+        root,
+        ".claude-plugin/plugin.json",
+        json.dumps({"name": name, "dependencies": list(needs)}),
+    )
+
+
+@pytest.fixture
+def talent(tmp_path):
+    """The `file://` marketplace `ts`: drawio, which depends on modeling,
+    modeling, and other, which nothing picks; each ships one skill."""
+    root = tmp_path / "ts"
+    for name in ("drawio", "modeling", "other"):
+        _skill(root, f"{name}/skills/{name}-skill", f"{name}-skill")
+    _manifest(root / "drawio", "drawio", ["modeling"])
+    _catalog(root, _entry("drawio"), _entry("modeling"), _entry("other"))
+    return root
+
+
+def _ts(talent, *libraries, **extra):
+    """`talent` declared as `ts`, beside the `lab` source over `tmp_path`."""
+    return _config(
+        talent.parent,
+        marketplaces=[{"name": "ts", "source": f"file://{talent}"}],
+        libraries=list(libraries),
+        **extra,
+    )
+
+
+def _diagrams(**extra):
+    return {"name": "diagrams", "plugins": ["drawio@ts"], **extra}
+
+
+def _away(talent, entry, url):
+    """`talent` with modeling's entry on the repository at `url` (one with
+    modeling's skill), and other's on a third repository."""
+    _skill(Path(url.removeprefix("file://")), "skills/modeling-skill", "modeling-skill")
+    commit_all(Path(url.removeprefix("file://")))
+    tmp_path = talent.parent
+    _skill(tmp_path / "other", "skills/other-skill", "other-skill")
+    commit_all(tmp_path / "other")
+    _catalog(
+        talent,
+        _entry("drawio"),
+        {**entry, "source": {"source": "url", "url": url}},
+        _elsewhere("other", tmp_path),
+    )
+
+
+def _modeling_away(talent):
+    _away(talent, {"name": "modeling"}, f"file://{talent.parent / 'modeling'}")
+
+
+async def test_a_library_listing_drawio_serves_modeling(talent):
+    kb = KnowledgeBase(_ts(talent, _diagrams()), talent.parent / "cache")
+
+    assert kb.status["libraries"]["diagrams"]["plugins"] == ["drawio@ts", "modeling@ts"]
+    assert await _skills(kb) == [
+        "skill://diagrams/drawio/drawio-skill/SKILL.md",
+        "skill://diagrams/modeling/modeling-skill/SKILL.md",
+    ]
+    assert kb.status["plugins"]["other@ts"]["status"] == "listed"
+
+
+async def test_a_dependencys_own_manifest_pulls_in_more(talent, monkeypatch):
+    """modeling's own manifest is read once modeling is held, and brings core;
+    every plugin is harvested exactly once."""
+    _skill(talent, "core/skills/core-skill", "core-skill")
+    _manifest(talent / "modeling", "modeling", ["core"])
+    _catalog(
+        talent, _entry("drawio"), _entry("modeling"), _entry("other"), _entry("core")
+    )
+    harvested = Counter()
+    real = KnowledgeBase._harvest
+
+    def counted(self, plugin, fetch, moves):
+        harvested[plugin.id] += 1
+        return real(self, plugin, fetch, moves)
+
+    monkeypatch.setattr(KnowledgeBase, "_harvest", counted)
+    kb = KnowledgeBase(_ts(talent, _diagrams()), talent.parent / "cache")
+
+    assert kb.status["libraries"]["diagrams"]["plugins"] == [
+        "drawio@ts",
+        "modeling@ts",
+        "core@ts",
+    ]
+    assert harvested == {"drawio@ts": 1, "modeling@ts": 1, "core@ts": 1}
+
+
+async def test_only_pulled_in_fetches_are_built(talent, monkeypatch):
+    _modeling_away(talent)
+    keys = _recording(monkeypatch)
+    kb = KnowledgeBase(_ts(talent, _diagrams()), talent.parent / "cache")
+
+    assert keys == [f"file://{talent}", "lab://modeling"]
+    assert list(kb.status["fetches"]) == [f"file://{talent}", "lab://modeling"]
+    assert kb.status["plugins"]["other@ts"]["status"] == "listed"
+    assert "skill://diagrams/modeling/modeling-skill/SKILL.md" in await _skills(kb)
+
+
+async def test_a_pulled_in_entry_from_a_file_marketplace_fetches_through_the_first_source_that_fits(
+    talent,
+):
+    """A `file://` marketplace has no source of its own, so of the declared
+    sources the first whose URL prefixes the entry's is the one (LIB-44)."""
+    tmp_path = talent.parent
+    _modeling_away(talent)
+    config = Config.model_validate(
+        {
+            "sources": [
+                {"name": "far", "url": f"git+file://{tmp_path / 'far'}"},
+                {"name": "lab", "url": f"git+file://{tmp_path}"},
+                {"name": "late", "url": f"git+file://{tmp_path}"},
+            ],
+            "marketplaces": [{"name": "ts", "source": f"file://{talent}"}],
+            "libraries": [_diagrams()],
+        }
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    assert kb.status["plugins"]["modeling@ts"]["fetch"] == "lab://modeling"
+    assert kb.status["plugins"]["modeling@ts"]["status"] == "ok"
+
+
+@pytest.mark.parametrize(
+    ("home", "key"),
+    [("markets", "own://modeling"), ("repos", "lab://repos/modeling")],
+    ids=["through-its-own", "through-another"],
+)
+async def test_a_pulled_in_entry_fetches_through_its_marketplaces_source(
+    tmp_path, monkeypatch, home, key
+):
+    """LIB-44 for a pulled-in entry: the marketplace's own source when it fits,
+    though `lab`, declared first, fits too; else the first declared that does."""
+    markets = tmp_path / "markets"
+    talent = markets / "ts"
+    _skill(talent, "drawio/skills/drawio-skill", "drawio-skill")
+    _manifest(talent / "drawio", "drawio", ["modeling"])
+    _away(talent, {"name": "modeling"}, f"file://{tmp_path / home / 'modeling'}")
+    commit_all(talent)
+    config = Config.model_validate(
+        {
+            "sources": [
+                {"name": "lab", "url": f"git+file://{tmp_path}"},
+                {"name": "own", "url": f"git+file://{markets}"},
+            ],
+            "marketplaces": [{"name": "ts", "source": "own://ts"}],
+            "libraries": [_diagrams()],
+        }
+    )
+    keys = _recording(monkeypatch)
+    kb = KnowledgeBase(config, tmp_path / "cache")
+
+    assert keys == ["own://ts", key]
+    assert kb.status["plugins"]["modeling@ts"]["status"] == "ok"
+
+
+async def test_the_switch_is_per_library(talent):
+    kb = KnowledgeBase(
+        _ts(
+            talent,
+            _diagrams(),
+            {"name": "plain", "plugins": ["drawio@ts"], "resolveDependencies": False},
+        ),
+        talent.parent / "cache",
+    )
+
+    assert kb.status["libraries"]["plain"]["plugins"] == ["drawio@ts"]
+    assert kb.status["plugins"]["modeling@ts"]["libraries"] == ["diagrams"]
+    assert await _skills(kb) == [
+        "skill://diagrams/drawio/drawio-skill/SKILL.md",
+        "skill://diagrams/modeling/modeling-skill/SKILL.md",
+        "skill://plain/drawio/drawio-skill/SKILL.md",
+    ]
+
+
+async def test_a_failed_dependency_is_placed_and_claims_nothing(talent):
+    _catalog(
+        talent,
+        _entry("drawio"),
+        {"name": "modeling", "source": "./gone"},
+        _entry("other"),
+    )
+    kb = KnowledgeBase(_ts(talent, _diagrams()), talent.parent / "cache")
+
+    library = kb.status["libraries"]["diagrams"]
+    assert library["plugins"] == ["drawio@ts", "modeling@ts"]
+    assert "conflicts" not in library
+    assert kb.status["plugins"]["modeling@ts"]["status"] == "failed"
+    assert await _skills(kb) == ["skill://diagrams/drawio/drawio-skill/SKILL.md"]
+
+
+@pytest.mark.parametrize("how", ["unparsable-manifest", "harvest-oserror"])
+async def test_a_failed_plugin_brings_its_entrys_dependencies_alone(
+    talent, monkeypatch, how
+):
+    """drawio's entry needs modeling and its manifest core. A manifest that
+    cannot be read, or a harvest that fails after it was read, leaves drawio
+    `failed` with its entry's dependency alone (LIB-34)."""
+    _skill(talent, "core/skills/core-skill", "core-skill")
+    _catalog(
+        talent,
+        _entry("drawio", dependencies=["modeling"]),
+        _entry("modeling"),
+        _entry("core"),
+    )
+    if how == "unparsable-manifest":
+        _write(talent / "drawio", ".claude-plugin/plugin.json", "{not json")
+    else:
+        _manifest(talent / "drawio", "drawio", ["core"])
+        real = harvest.rule_files
+
+        def refused(root):
+            if root.name == "drawio":
+                raise OSError("unreadable")
+            return real(root)
+
+        monkeypatch.setattr(harvest, "rule_files", refused)
+    kb = KnowledgeBase(_ts(talent, _diagrams()), talent.parent / "cache")
+
+    assert kb.status["plugins"]["drawio@ts"]["status"] == "failed"
+    assert kb.status["libraries"]["diagrams"]["plugins"] == ["drawio@ts", "modeling@ts"]
+    assert kb.status["plugins"]["core@ts"]["status"] == "listed"
+
+
+async def test_a_pulled_in_plugin_named_like_its_library_is_not_its_main_plugin(talent):
+    kb = KnowledgeBase(
+        _ts(talent, {"name": "modeling", "plugins": ["drawio@ts"]}),
+        talent.parent / "cache",
+    )
+
+    assert await _skills(kb) == [
+        "skill://modeling/drawio/drawio-skill/SKILL.md",
+        "skill://modeling/modeling/modeling-skill/SKILL.md",
+    ]
+
+
+async def test_a_refresh_fetches_a_dependency_the_manifest_gained(talent):
+    _modeling_away(talent)
+    _manifest(talent / "drawio", "drawio", [])
+    kb = KnowledgeBase(_ts(talent, _diagrams()), talent.parent / "cache")
+    assert "lab://modeling" not in kb.status["fetches"]
+
+    _manifest(talent / "drawio", "drawio", ["modeling"])
+
+    assert kb.refresh(force=True) == [f"file://{talent}", "lab://modeling"]
+    assert "skill://diagrams/modeling/modeling-skill/SKILL.md" in await _skills(kb)
+
+
+async def test_a_reused_index_keeps_the_pulled_in_fetch(talent, monkeypatch):
+    _modeling_away(talent)
+    config = _ts(talent, _diagrams())
+    KnowledgeBase(config, talent.parent / "cache")
+    keys = _recording(monkeypatch)
+
+    second = KnowledgeBase(config, talent.parent / "cache")
+
+    assert keys == []
+    assert "lab://modeling" in second.status["fetches"]
+    assert second.status["plugins"]["modeling@ts"]["status"] == "ok"
+
+
+async def test_a_library_with_the_switch_off_drops_the_pulled_in_fetch(talent):
+    _modeling_away(talent)
+    kb = KnowledgeBase(
+        _ts(talent, _diagrams(resolveDependencies=False)), talent.parent / "cache"
+    )
+
+    assert "lab://modeling" not in kb.status["fetches"]
+    assert kb.status["plugins"]["modeling@ts"]["status"] == "listed"

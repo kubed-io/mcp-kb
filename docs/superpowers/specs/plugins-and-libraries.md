@@ -163,9 +163,8 @@ root is refused (PLG-8), its manifest is refused (PLG-15), its entry conflicts w
 | `resolveDependencies` | boolean | `true` |
 
 **LIB-2.** A library's plugins are the union of three ways to pick them: `marketplace`
-(every entry of that marketplace), `plugins` (by id) and `pluginSelector` (by query). *(proposed)*
+(every entry of that marketplace), `plugins` (by id) and `pluginSelector` (by query).
 Then the plugins those depend on are added (LIB-34).
-Mismatch: the code follows no dependency.
 
 **LIB-3.** Loading the config refuses a library with none of the three, one with both
 `marketplace` and `pluginSelector`, a `marketplace` that names no declared marketplace, a `plugins`
@@ -178,9 +177,8 @@ only once it is read (LIB-6). A library holding `source` is refused with
 and its entries join the declared plugins in one list. Then each library picks from that list: the
 entries of its `marketplace` in catalogue order, then its `plugins` in listed order, then its
 selector's matches. Duplicates keep their first place. Each plugin picked is then fetched and
-completed by its manifest (LIB-42). *(proposed)* The plugins it depends on are appended (LIB-34),
+completed by its manifest (LIB-42). The plugins it depends on are appended (LIB-34),
 each fetched and completed in turn.
-Mismatch: the code appends no dependency.
 
 **LIB-5.** The selector runs over declared plugins in config order, then every
 marketplace's entries in `marketplaces:` order, so a selector can gather entries from any
@@ -230,11 +228,10 @@ on a marketplace named `mcp-kb`, and a `libraries:` entry named like a marketpla
 
 **LIB-41.** A marketplace's configured `name` is the one kb uses: in ids (LIB-13), in a
 library's `marketplace` and `plugins`, and in `/health`. When its catalogue's own `name` differs,
-`/health` shows that one under the marketplace (HTTP-51). *(proposed)* A dependency may name the
+`/health` shows that one under the marketplace (HTTP-51). A dependency may name the
 marketplace by either (LIB-35): a name that is one marketplace's configured `name` never resolves to
 another, and of two marketplaces whose catalogues share a `name`, the first in `marketplaces:` order
 answers to it.
-Mismatch: no dependency is resolved, so nothing reads a catalogue's name.
 
 **LIB-11.** The catalogue is the first of `.claude-plugin/marketplace.json`,
 `.github/plugin/marketplace.json` and `.agents/plugins/marketplace.json` under that root. A file
@@ -323,7 +320,7 @@ same address serves beside it, with its own metadata and globs, from the same fe
 
 ## What is fetched
 
-**LIB-42.** A library **holds** the plugins it picks (LIB-4). *(proposed)* It also holds the
+**LIB-42.** A library **holds** the plugins it picks (LIB-4). It also holds the
 plugins it pulls in (LIB-34). Reading the marketplaces costs their own fetches alone. kb builds a
 plugin's fetch only once a library holds the plugin, and harvests only the plugins some library
 holds. A plugin, listed or declared, that no library holds is never fetched or harvested, so
@@ -331,7 +328,6 @@ nothing about its fetch or its root is known: `/health` reports it with `status:
 never `failed`. A refresh at which a library starts holding a plugin builds its fetch then, and a
 fetch that no marketplace and no held plugin needs any more leaves the generation, `index.json` and
 `/health`'s `fetches`.
-Mismatch: the code pulls in no dependency.
 
 ## What a library says
 
@@ -381,14 +377,14 @@ agents and prompts then read as absent in that library, and the library's `skill
 
 ## Dependencies
 
-**LIB-34.** *(proposed)* With `resolveDependencies` on, a library appends the dependencies (PLG-28)
+**LIB-34.** With `resolveDependencies` on, a library appends the dependencies (PLG-28)
 of its plugins after its own picks (LIB-4), transitively and in the order found, each once, so a
 cycle ends. A plugin the library holds already keeps its earlier place. So the library's own picks
 win a conflict (LIB-28, LIB-29) and the listing cap (SKL-64). Dependencies are read before any
 conflict is decided, so a plugin that conflicts still brings its own. A plugin that fails (PLG-19)
 brings its entry's alone, since its manifest was not read.
 
-**LIB-35.** *(proposed)* A dependency `<name>` names the entry `<name>` of the declaring plugin's
+**LIB-35.** A dependency `<name>` names the entry `<name>` of the declaring plugin's
 own marketplace, or, for a plugin declared under `plugins:`, the declared plugin `<name>`. A
 dependency `<name>@<m>`, or an object with `marketplace: <m>`, names the entry `<name>` of the
 marketplace whose configured `name` is `<m>`, else of the one whose catalogue `name` is `<m>`
@@ -404,7 +400,7 @@ claims nothing.
 library's `dependencies` in `/health` maps each plugin pulled in to the ids of the plugins that
 asked for it, in the order found. A plugin the library picked itself is not listed there.
 
-**LIB-38.** *(proposed)* With `resolveDependencies: false`, dependencies change nothing but the
+**LIB-38.** With `resolveDependencies: false`, dependencies change nothing but the
 notes PLG-28 writes.
 
 ## Reading a plugin the way Claude Code does

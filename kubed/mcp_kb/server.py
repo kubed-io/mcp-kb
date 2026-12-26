@@ -41,9 +41,11 @@ import tempfile
 import threading
 import time
 from collections.abc import AsyncIterator, Callable, Iterable, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from .catalogue.dependencies import pull_dependencies
 from .catalogue.index import INDEX_VERSION, FetchRecord, Index, config_hash, now
 from .catalogue.prompts import FilePrompt
 from .catalogue.refresh import Schedule, keep_last_good, loop, moved, same_failure
@@ -163,7 +165,7 @@ class KnowledgeBase:
     @property
     def fetches(self) -> list[Fetch]:
         """This generation's fetches: the marketplaces', then every held
-        plugin's (LIB-42).
+        plugin's, those pulled in included (LIB-42).
 
         Derived from the libraries rather than stored, so a library that
         starts holding an entry on another repository brings that repository's
@@ -243,12 +245,16 @@ class KnowledgeBase:
         marketplace as it was read, by name.
 
         The libraries pick off the index before any plugin is fetched, so
-        whether a plugin is held is decided first (LIB-42). ``fetches`` is the
-        records already in hand -- reused from the index or left alone by a
-        refresh -- and is *added to*: every fetch a marketplace or a held
-        plugin needs that is not in it is built here, and every record nothing
-        needs any more is dropped, so on return it holds exactly this
-        generation's fetches. ``refusal_is_fatal`` therefore reaches only
+        whether a plugin is held is decided first (LIB-42). Then the phases
+        repeat until nothing new is held: the plugins the held ones depend on
+        are pulled in (LIB-34), and each new one is fetched and harvested, its
+        manifest perhaps depending on more. Each plugin is harvested once.
+
+        ``fetches`` is the records already in hand -- reused from the index or
+        left alone by a refresh -- and is *added to*: every fetch a marketplace
+        or a held plugin needs that is not in it is built here, and every
+        record nothing needs any more is dropped, so on return it holds exactly
+        this generation's fetches. ``refusal_is_fatal`` therefore reaches only
         those. Every held plugin whose fetch serves is harvested again off its
         tree, which is cheap and touches no network, so no harvest outlives
         the lists or the root that chose it (SRC-48).
@@ -312,33 +318,49 @@ class KnowledgeBase:
             )
 
         plugins = [*declared, *derived]
-        picks = pick_libraries(self.config, plugins, marketplaces=states)
-        holding = set(held(picks))
-        for plugin in plugins:
-            if plugin.id in holding:
-                self._fetch_record(fetches, plugin.fetch, refusal_is_fatal)
-        needed = {p.fetch.key for p in plugins if p.id in holding}
+        own = pick_libraries(self.config, plugins, marketplaces=states)
+        # Each held plugin is fetched and harvested once, and its completed
+        # self replaces it here: its manifest's dependencies may hold more, so
+        # the picks are pulled again from the libraries' own until nothing new
+        # is held. The held set only grows -- a completed plugin's dependencies
+        # include its entry's -- and the index bounds it (LIB-34, LIB-42).
+        by_id = {plugin.id: plugin for plugin in plugins}
+        harvests: dict[str, Harvest] = {}
+        taken: dict[str, dict[str, str]] = {}
+        while True:
+            picks = pull_dependencies(own, by_id, list(states.values()))
+            new = [pid for pid in held(picks) if pid not in harvests]
+            if not new:
+                break
+            for pid in new:
+                key = by_id[pid].fetch.key
+                record = self._fetch_record(fetches, by_id[pid].fetch, refusal_is_fatal)
+                if key not in taken and _serving(record):
+                    taken[key] = self._moves_of(key, record)
+                by_id[pid], harvests[pid] = self._harvest(
+                    by_id[pid], fetches[key], taken.get(key, {})
+                )
+
+        holding = held(picks)
+        needed = {by_id[pid].fetch.key for pid in holding}
         needed |= {fetch.key for _, fetch, _ in markets.values()}
         for key in [key for key in fetches if key not in needed]:
             del fetches[key]
         moves = {
-            key: self.loaders[key.partition("://")[0]].moves(Path(record.root or ""))
+            key: taken[key] if key in taken else self._moves_of(key, record)
             for key, record in fetches.items()
             if _serving(record)
         }
 
         # Each held plugin comes back completed by its manifest, the rest as
         # the index lists them, every one in its place in the index.
-        completed: list[Plugin] = []
-        harvests: dict[str, Harvest] = {}
-        for plugin in plugins:
-            if plugin.id in holding:
-                plugin, harvests[plugin.id] = self._harvest(
-                    plugin, fetches[plugin.fetch.key], moves.get(plugin.fetch.key, {})
-                )
-            completed.append(plugin)
+        completed = [by_id[plugin.id] for plugin in plugins]
         libraries = assemble_libraries(picks, completed, marketplaces=states)
         return completed, libraries, harvests, moves, states
+
+    def _moves_of(self, key: str, record: FetchRecord) -> dict[str, str]:
+        """The folders the serving tree of fetch ``key`` renamed (SKL-68)."""
+        return self.loaders[key.partition("://")[0]].moves(Path(record.root or ""))
 
     def _fetch_record(
         self, fetches: dict[str, FetchRecord], fetch: Fetch, refusal_is_fatal: bool
@@ -361,7 +383,8 @@ class KnowledgeBase:
         """The plugin completed by its manifest, and its harvest, made now.
 
         The manifest is read whenever the root is there: it is one small file,
-        and it decides what the harvest reads.
+        and it decides what the harvest reads. A plugin whose harvest fails
+        keeps the dependencies it came in with, its entry's.
         """
         if not _serving(fetch):
             return plugin, failed_plugin(plugin, fetch.error or "the fetch failed")
@@ -371,12 +394,17 @@ class KnowledgeBase:
             refusal = not_in(plugin.subdir, plugin.fetch.key, tree)
             return plugin, failed_plugin(plugin, refusal)
         try:
-            plugin, globs = with_manifest(plugin, root, moves)
+            completed, globs = with_manifest(plugin, root, moves)
         except ValueError as exc:
             # An OSError behind the read quotes the cache path; /health is
             # published, so the root comes back out of it here as everywhere.
             return plugin, failed_plugin(plugin, unrooted(str(exc), root))
-        return plugin, build_plugin(plugin, root, globs=globs)
+        harvested = build_plugin(completed, root, globs=globs)
+        if harvested.status == "failed":
+            # A failed plugin brings its entry's dependencies alone, whether
+            # its manifest was read or not (LIB-34).
+            completed = replace(completed, dependencies=plugin.dependencies)
+        return completed, harvested
 
     def _build(self, generation: int) -> Snapshot:
         return build_snapshot(

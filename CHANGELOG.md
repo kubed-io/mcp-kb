@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Declare marketplaces under `marketplaces:`**, and let each library pick a whole one, single entries by id, or a selector.
+- A library also serves the plugins its plugins list under `dependencies`.
 
 ### Changed
 
@@ -40,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A skill or command line that is only `@${CLAUDE_PLUGIN_ROOT}/…` or, in a skill, `@${CLAUDE_SKILL_DIR}/…` now serves that file's text, as Claude Code reads it.
 - `<plugin>:<skill>` and `<plugin>:<skill>/<path>` names and `${CLAUDE_PLUGIN_ROOT}` now read as `skill://` addresses in every Markdown file of a skill and in rules.
 - A `SKILL.md`'s frontmatter is now served as written: `${CLAUDE_SKILL_DIR}` and `${CLAUDE_PLUGIN_ROOT}` in it are no longer filled in.
+- An existing library may now serve plugins it did not list, the ones its plugins depend on; set `resolveDependencies: false` on it to keep the old behaviour.
 
 ### Fixed
 

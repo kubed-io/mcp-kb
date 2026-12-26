@@ -72,9 +72,15 @@ class Library:
 
     ``plugins`` is the union the config described -- the marketplace's
     entries, then the ``plugins:`` list, then the selector's matches --
-    deduplicated in that order. ``error`` is why part of that could not be
-    resolved (the marketplace could not be read, a named plugin does not
-    exist); the library still serves the rest.
+    deduplicated in that order, then the plugins those depend on (LIB-34).
+    ``error`` is why part of that could not be resolved (the marketplace
+    could not be read, a named plugin does not exist); the library still
+    serves the rest.
+
+    ``dependencies`` maps each plugin pulled in to the ids that asked for it
+    (LIB-37), and ``unresolved`` holds one ``{plugin, dependency, reason}`` row
+    per dependency that named no plugin (LIB-36): the pick's, as
+    ``pull_dependencies`` left them.
 
     ``main`` is the id of the plugin whose skills sit at ``<library>/<name>``,
     or None: every other plugin's sit at ``<library>/<plugin name>/<name>``
@@ -91,6 +97,8 @@ class Library:
     notes: str = ""
     list_skills: bool = True
     categories: tuple[str, ...] = ()
+    dependencies: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    unresolved: tuple[Mapping[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -744,7 +752,8 @@ def assemble_libraries(
     ``plugins`` is every plugin, the held ones completed by their manifests:
     only a held plugin's description is read, for the third tier of a
     library's description, which is the first non-empty of: configured, its
-    marketplace's, its plugins' joined by newlines (LIB-23).
+    marketplace's, its plugins' joined by newlines (LIB-23). Its plugins are
+    every one it holds, so the plugins pulled in follow its own picks there.
 
     A library picking a marketplace whose catalogue could not be read says
     only LIB-12's line, and the marketplace's own ``error`` and its skips are
@@ -776,6 +785,8 @@ def assemble_libraries(
                 plugins=pick.plugins,
                 main=pick.main,
                 error=scrub("; ".join(problems)) or None,
+                dependencies=pick.dependencies,
+                unresolved=pick.unresolved,
             )
         )
     return libraries
