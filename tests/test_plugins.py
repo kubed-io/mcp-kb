@@ -268,8 +268,8 @@ def test_marketplace_fetches_are_the_libraries_that_have_a_catalog():
     found = marketplace_fetches(here)
 
     assert list(found) == ["grafana"]
-    library, fetch, address = found["grafana"]
-    assert library is here.library("grafana")
+    market, fetch, address = found["grafana"]
+    assert market is here.marketplace("grafana")
     assert fetch == fetch_for(here, parse_address("github://grafana/skills?ref=v1"))
     assert address.path == "grafana/skills"
 

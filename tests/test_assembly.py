@@ -844,7 +844,12 @@ def _assembled(tmp_path, library, plugins, **kwargs):
         for n in (library.get("plugins") or [])
         if "@" not in n
     ]
-    config = _config(tmp_path, plugins=declared, libraries=[library])
+    config = _config(
+        tmp_path,
+        plugins=declared,
+        marketplaces=[{"name": "m", "source": "lab://market"}],
+        libraries=[library],
+    )
     [result] = assemble_libraries(config, plugins, **kwargs)
     return result
 
@@ -855,8 +860,8 @@ def test_description_chain(tmp_path):
         fake_plugin("b", tmp_path, description=""),
         fake_plugin("c", tmp_path, description="C words."),
     ]
-    lib = {"name": "lib", "plugins": ["c", "b", "a"]}
-    upstream = {"lib": "Upstream."}
+    lib = {"name": "lib", "marketplace": "m", "plugins": ["c", "b", "a"]}
+    upstream = {"m": "Upstream."}
 
     configured = _assembled(
         tmp_path, {**lib, "description": "Mine."}, plugins, descriptions=upstream
@@ -879,9 +884,9 @@ def test_plugins_sharing_a_description_resolve_to_it_once(tmp_path):
 
 def test_failed_marketplace_falls_back_to_plugin_descriptions(tmp_path):
     plugins = [fake_plugin("p", tmp_path, description="P words.")]
-    lib = {"name": "lib", "source": "lab://market", "plugins": ["p"]}
+    lib = {"name": "lib", "marketplace": "m", "plugins": ["p"]}
     result = _assembled(
-        tmp_path, lib, plugins, errors={"lib": "could not be fetched"}, descriptions={}
+        tmp_path, lib, plugins, errors={"m": "could not be fetched"}, descriptions={}
     )
     assert result.description == "P words."
 
@@ -889,10 +894,10 @@ def test_failed_marketplace_falls_back_to_plugin_descriptions(tmp_path):
 def test_fetched_descriptions_are_scrubbed(tmp_path):
     secret = "https://user:hunter2@example.com/x"
     plugins = [fake_plugin("p", tmp_path, description=f"see {secret}")]
-    lib = {"name": "lib", "plugins": ["p"]}
+    lib = {"name": "lib", "marketplace": "m", "plugins": ["p"]}
     assert "hunter2" not in _assembled(tmp_path, lib, plugins).description
     assert "hunter2" not in _assembled(
-        tmp_path, lib, plugins, descriptions={"lib": f"see {secret}"}
+        tmp_path, lib, plugins, descriptions={"m": f"see {secret}"}
     ).description
 
 
@@ -945,10 +950,18 @@ def test_a_blank_description_falls_through_to_the_next_tier(
     config = Config.model_validate(
         {
             "plugins": [{"name": "p", "source": f"file://{tmp_path}"}],
-            "libraries": [{"name": "lib", "description": configured, "plugins": ["p"]}],
+            "marketplaces": [{"name": "m", "source": f"file://{tmp_path}"}],
+            "libraries": [
+                {
+                    "name": "lib",
+                    "description": configured,
+                    "marketplace": "m",
+                    "plugins": ["p"],
+                }
+            ],
         }
     )
-    descriptions = None if upstream is None else {"lib": upstream}
+    descriptions = None if upstream is None else {"m": upstream}
     [lib] = assemble_libraries(config, [plugin], descriptions=descriptions)
     assert lib.description == "P words."
 

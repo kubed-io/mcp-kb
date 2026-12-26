@@ -157,13 +157,14 @@ errors. A failed plugin serves nothing in any library and carries `status: faile
 | `notes` | string | `""` |
 | `listSkills` | boolean | `true` |
 | `source` *(to go)* | an address (PLG-3) | none |
-| `marketplace` *(proposed)* | the name of a marketplace (LIB-39) | none |
+| `marketplace` | the name of a marketplace (LIB-39) | none |
 | `plugins` | list of plugin ids | `[]` |
 | `pluginSelector` | `{categories: [..], tags: [..]}` | none |
 | `categories` | list of strings | `[]` |
 | `resolveDependencies` *(proposed)* | boolean | `true` |
 
-Mismatch: the code has neither `marketplace` nor `resolveDependencies`.
+Mismatch: the code has no resolveDependencies, and still reads a library's source as a marketplace
+of the library's name.
 
 **LIB-2.** *(proposed)* A library's plugins are the union of three ways to pick them: `marketplace`
 (every entry of that marketplace), `plugins` (by id) and `pluginSelector` (by query), and then the
@@ -171,13 +172,13 @@ plugins those depend on (LIB-34).
 Mismatch: the code's first way is `source`, the entries of the marketplace at that address, and it
 follows no dependency.
 
-**LIB-3.** *(proposed)* Loading the config refuses a library with none of the three, one with both
+**LIB-3.** Loading the config refuses a library with none of the three, one with both
 `marketplace` and `pluginSelector`, a `marketplace` that names no declared marketplace, a `plugins`
 item without `@` that names no declared plugin, and an item `<entry>@<marketplace>` whose
 `<marketplace>` names no declared marketplace. Whether that marketplace lists the entry is known
-only once it is read (LIB-6). A library holding `source` is refused with
+only once it is read (LIB-6). *(proposed)* A library holding `source` is refused with
 `source is no longer a library key: declare the marketplace under marketplaces`.
-Mismatch: the code takes `source`, and checks no item with `@` at load.
+Mismatch: the code still reads a library's source as a marketplace of the library's name.
 
 **LIB-4.** *(proposed)* Libraries resolve in phases. First every marketplace's catalogue is read,
 and its entries join the declared plugins in one list. Then each library picks from that list: the
@@ -218,7 +219,7 @@ Mismatch: the code matches labels that the manifest's `keywords` completed.
 
 ## Marketplaces
 
-**LIB-39.** *(proposed)* A marketplace is an entry under the top-level `marketplaces:` list with
+**LIB-39.** A marketplace is an entry under the top-level `marketplaces:` list with
 these keys. Any other key fails the config.
 
 | Key | Type | Default |
@@ -227,14 +228,12 @@ these keys. Any other key fails the config.
 | `source` | an address (PLG-3) | required |
 | `library` | boolean (LIB-40) | `false` |
 
-Mismatch: the code has no `marketplaces:` list, and reads a marketplace from a library's `source`.
-
 **LIB-10.** *(proposed)* A marketplace's root is its fetch's tree joined with its address's
 subdir.
 Mismatch: the code calls a library with a `source` a marketplace library, and takes the root from
 that `source`.
 
-**LIB-40.** *(proposed)* A marketplace with `library: true` is also a library of its name, as if
+**LIB-40.** A marketplace with `library: true` is also a library of its name, as if
 `libraries:` held `{name: <marketplace>, marketplace: <marketplace>}` with every other key at its
 default, so its description is the marketplace's (LIB-23). A library that needs a `description`,
 `notes`, `categories`, `listSkills: false` or `resolveDependencies: false` is written out under

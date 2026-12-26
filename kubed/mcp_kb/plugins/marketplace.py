@@ -1,9 +1,9 @@
 """A ``marketplace.json``: somebody else's catalog, read as plugins of ours.
 
-A library whose ``source`` is a marketplace takes its shape from the catalog:
-every entry becomes a plugin, with the entry's own category, tags and version
-(though a ``plugin.json``'s version beats the entry's, PLG-17), and an id of
-``<entry>@<library>`` so two catalogs may publish the same name.
+A declared marketplace's catalog is read once: every entry becomes a plugin,
+with the entry's own category, tags and version (though a ``plugin.json``'s
+version beats the entry's, PLG-17), and an id of ``<entry>@<marketplace>``, by
+the marketplace's configured name, so two catalogs may publish the same name.
 Nothing about an entry is editable here -- to change one you declare your own
 plugin against the same repository, which costs no second clone because a
 fetch is keyed by URL and ref.
@@ -31,7 +31,7 @@ from .address import Address, parse_address
 from .manifest import Components, read_components
 
 if TYPE_CHECKING:
-    from ..config import Config, LibraryConfig, SourceConfig
+    from ..config import Config, MarketplaceConfig, SourceConfig
 
 MARKETPLACE_FILES = (
     ".claude-plugin/marketplace.json",
@@ -79,12 +79,12 @@ def find_marketplace(root: Path) -> Path | None:
 def read_marketplace(
     root: Path,
     *,
-    library: LibraryConfig,
+    marketplace: MarketplaceConfig,
     fetch: Fetch,
     address: Address,
     config: Config,
 ) -> Marketplace:
-    """The catalog at ``root``, as plugins of ``library``.
+    """The catalog at ``root``, as plugins of ``marketplace``.
 
     ``address`` travels with ``fetch`` because an entry's relative source is
     relative to the *marketplace's* own subdirectory, not to the tree root.
@@ -111,7 +111,11 @@ def read_marketplace(
         try:
             plugins.append(
                 _plugin(
-                    raw, library=library, fetch=fetch, address=address, config=config
+                    raw,
+                    marketplace=marketplace,
+                    fetch=fetch,
+                    address=address,
+                    config=config,
                 )
             )
         except _Skip as skip:
@@ -125,7 +129,7 @@ def read_marketplace(
     )
     return Marketplace(
         description=described or "",
-        name=_text(data.get("name")) or library.name,
+        name=_text(data.get("name")) or marketplace.name,
         plugins=tuple(plugins),
         skipped=tuple(skipped),
         entries=len(data["plugins"]),
@@ -135,7 +139,7 @@ def read_marketplace(
 def _plugin(
     raw: object,
     *,
-    library: LibraryConfig,
+    marketplace: MarketplaceConfig,
     fetch: Fetch,
     address: Address,
     config: Config,
@@ -155,7 +159,7 @@ def _plugin(
         raw.get("source"), fetch=fetch, address=address, config=config
     )
     return Plugin(
-        id=f"{name}@{library.name}",
+        id=f"{name}@{marketplace.name}",
         name=name,
         description=_text(raw.get("description")) or "",
         category=_text(raw.get("category")),
@@ -165,7 +169,7 @@ def _plugin(
         fetch=where,
         subdir=subdir,
         globs=Globs(),
-        marketplace=library.name,
+        marketplace=marketplace.name,
         entry=_components(raw),
         strict=raw.get("strict") is not False,
         manifest_entry={k: v for k, v in raw.items() if k != "source"},

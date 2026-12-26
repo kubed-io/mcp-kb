@@ -242,7 +242,7 @@ class KnowledgeBase:
         skipped: dict[str, tuple[dict[str, str], ...]] = {}
         descriptions: dict[str, str] = {}
         entries: dict[str, int] = {}
-        for name, (library, fetch, address) in markets.items():
+        for name, (marketplace, fetch, address) in markets.items():
             record = self._fetch_record(fetches, fetch, refusal_is_fatal)
             if not _serving(record):
                 errors[name] = record.error or "the marketplace could not be fetched"
@@ -258,7 +258,7 @@ class KnowledgeBase:
             try:
                 market = read_marketplace(
                     root,
-                    library=library,
+                    marketplace=marketplace,
                     fetch=fetch,
                     address=address,
                     config=self.config,

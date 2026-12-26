@@ -54,7 +54,7 @@ installer's, against whatever image tag it chooses.
 | `kubed/mcp_kb/main.py` | the `mcp-kb` console script: the `serve`/`schema` word, `--help` read off the schema, the `CONFIG` guard, and the run. It parses no item itself |
 | `kubed/mcp_kb/routes.py` | the plain-HTTP surface kb owns: `/reindex` and its own `/openapi.yaml` (kubed-mcp serves `/health`, `/started` and `/ready`, and answers `/openapi.yaml` with its own document only with `server.openapi` on, when kb registers none) |
 | `kubed/mcp_kb/health.py` | `report()`, the catalogue report, and `CatalogueHealth`, the component that serves it under `components.catalogue` on `/health`. It has no `ready()`: the first snapshot is built before the server exists |
-| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `PluginConfig`, `LibraryConfig`, `Selector`, `BasicAuth` and `EnvRef`; `Server` and `Telemetry`, kubed-mcp's `server` and `telemetry` sections with kb's defaults and guard; `SECTIONS`, `load()`, which hands them to kubed-mcp's `load_config` and refuses a `transport` other than `stdio` or `http`, and `schema()` |
+| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `MarketplaceConfig`, `PluginConfig`, `LibraryConfig`, `Selector`, `BasicAuth` and `EnvRef`; `Server` and `Telemetry`, kubed-mcp's `server` and `telemetry` sections with kb's defaults and guard; `SECTIONS`, `load()`, which hands them to kubed-mcp's `load_config` and refuses a `transport` other than `stdio` or `http`, and `schema()` |
 | `kubed/mcp_kb/plugins/` | what the config declares and a marketplace publishes, resolved |
 | ⤷ `address.py` | `<source>://<path>[//<subdir>][?ref=]` — `Address`, and the fetch key that makes two plugins one clone |
 | ⤷ `__init__.py` | `Fetch`, `Globs`, `Plugin`, and the resolution of a declared plugin. Imports no FastMCP |
@@ -186,7 +186,7 @@ names with a prefix, and these names are the agent's API.
 - **A telemetry setting** → kubed-io/quick-mcp's `TelemetrySettings`, never a
   field of kb's. `Telemetry` subclasses kubed-mcp's section for kb's `profiles`
   guard alone, `QuickMCP` reads it off the loaded config, and `config_hash`
-  reads the three lists alone, so it changes nothing served.
+  reads the four lists alone, so it changes nothing served.
   Metrics are pushed over OTLP, or scraped from the exporter's own port with
   `OTEL_METRICS_EXPORTER=prometheus` and `OTEL_EXPORTER_PROMETHEUS_HOST=0.0.0.0`
   for a scrape from another pod. The server adds no metrics route. Only the

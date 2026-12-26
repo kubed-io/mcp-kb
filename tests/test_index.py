@@ -294,15 +294,30 @@ def test_config_hash_leaves_the_telemetry_section_out(tmp_path):
     empty.write_text("")
     watched = tmp_path / "watched.yaml"
     watched.write_text("telemetry:\n  profiles: http://pyroscope.example.com:4040\n")
-    before = json.dumps({"libraries": [], "plugins": [], "sources": []}, sort_keys=True)
+    before = json.dumps(
+        {"libraries": [], "marketplaces": [], "plugins": [], "sources": []},
+        sort_keys=True,
+    )
     assert config_hash(_load_file(empty)) == hashlib.sha256(before.encode()).hexdigest()
     assert config_hash(_load_file(watched)) == config_hash(_load_file(empty))
 
 
 @pytest.mark.unit
-def test_config_hash_reads_the_three_lists_alone(skills_dir):
+def test_config_hash_changes_with_the_marketplaces():
+    """SRC-36: a marketplace is what is served, so moving one refetches."""
+    plain = load([], environ={}).config
+    market = json.dumps([{"name": "m", "source": "file:///srv/m"}])
+    marketed = load([], environ={"KB_MARKETPLACES": market}).config
+    assert config_hash(marketed) != config_hash(plain)
+
+
+@pytest.mark.unit
+def test_config_hash_reads_the_four_lists_alone(skills_dir):
     empty = load([], environ={}).config
-    before = json.dumps({"libraries": [], "plugins": [], "sources": []}, sort_keys=True)
+    before = json.dumps(
+        {"libraries": [], "marketplaces": [], "plugins": [], "sources": []},
+        sort_keys=True,
+    )
     assert config_hash(empty) == hashlib.sha256(before.encode()).hexdigest()
     busy = load(
         [],

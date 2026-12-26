@@ -619,35 +619,42 @@ def assemble_libraries(
     descriptions: dict[str, str] | None = None,
     entries: dict[str, int] | None = None,
 ) -> list[Library]:
-    """Each library's plugins, in config order: marketplace, ``plugins:``, selector.
+    """Each served library's plugins, in config order: marketplace, ``plugins:``,
+    selector.
+
+    The libraries are ``config.served_libraries``: the written-out ones, then
+    one per ``library: true`` marketplace (LIB-40).
 
     ``errors`` and ``skipped`` are what reading each marketplace produced,
-    keyed by library name: the caller materialised and read them, this only
-    reports them beside what the library still serves. A ``plugins:`` entry
-    with an ``@`` in it names a marketplace plugin that may not exist -- the
-    config could not check that -- so a missing one becomes the library's
-    error and the rest of the library serves.
+    keyed by marketplace name: the caller materialised and read them, this
+    only reports them beside what each library picking that marketplace still
+    serves. A ``plugins:`` entry with an ``@`` in it names a marketplace plugin
+    that may not exist -- the config could not check that -- so a missing one
+    becomes the library's error and the rest of the library serves.
 
-    ``descriptions`` is each marketplace library's upstream description. A
-    library's own is the first non-empty of: configured, upstream, its
-    plugins' joined by newlines.
+    ``descriptions`` is each marketplace's upstream description. A library's
+    own is the first non-empty of: configured, its marketplace's, its plugins'
+    joined by newlines.
 
-    ``entries`` is how many entries each marketplace library's catalog
-    publishes, skipped ones included; a library whose marketplace could not
-    be read has none, and so no main plugin by the lone-entry rule.
+    ``entries`` is how many entries each marketplace's catalog publishes,
+    skipped ones included; a marketplace that could not be read has none, and
+    so its library has no main plugin by the lone-entry rule.
     """
     by_id = {plugin.id: plugin for plugin in plugins}
     libraries: list[Library] = []
-    for lib in config.libraries:
-        problems = [errors[lib.name]] if errors and lib.name in errors else []
+    for lib in config.served_libraries:
+        market = lib.marketplace
+        # Every map is keyed by marketplace name, so a library with none finds
+        # nothing in any of them.
+        problems = [errors[market]] if errors and market in errors else []
         ids: list[str] = []
-        if lib.source:
-            ids += [p.id for p in plugins if p.marketplace == lib.name]
+        if market:
+            ids += [p.id for p in plugins if p.marketplace == market]
         missing = [name for name in lib.plugins if name not in by_id]
         ids += [name for name in lib.plugins if name in by_id]
         if lib.plugin_selector is not None:
             ids += [p.id for p in select(plugins, lib.plugin_selector)]
-        upstream = (descriptions or {}).get(lib.name, "")
+        upstream = (descriptions or {}).get(market, "")
         resolved = tuple(dict.fromkeys(ids))
         own = [by_id[i].description for i in resolved]
         if missing:
@@ -663,7 +670,7 @@ def assemble_libraries(
                 main=main_plugin(
                     lib.name,
                     [by_id[i] for i in resolved],
-                    (entries or {}).get(lib.name) if lib.source else None,
+                    (entries or {}).get(market),
                 ),
                 error=scrub("; ".join(problems)) or None,
                 # Both of these quote fetched content -- a marketplace entry's
@@ -673,7 +680,7 @@ def assemble_libraries(
                 # is what stops the next one that is not from being a leak.
                 skipped=tuple(
                     {key: scrub(value) for key, value in row.items()}
-                    for row in (skipped or {}).get(lib.name, ())
+                    for row in (skipped or {}).get(market, ())
                 ),
             )
         )

@@ -15,6 +15,8 @@ from kubed.mcp_kb.config import (
     Config,
     ConfigError,
     EnvRef,
+    LibraryConfig,
+    MarketplaceConfig,
     PluginConfig,
     Selector,
     SourceConfig,
@@ -483,6 +485,180 @@ def test_a_library_may_name_a_marketplace_plugin_which_is_checked_later(tmp_path
 def test_a_library_marketplace_scheme_with_no_source_is_refused(tmp_path):
     with pytest.raises(ConfigError, match="nope"):
         load_file(write(tmp_path, "libraries:\n- name: lib\n  source: nope://o/r\n"))
+
+
+# -- marketplaces --------------------------------------------------------------
+
+MARKET = {"name": "m", "source": "file:///srv/m"}
+
+
+def test_a_marketplace_is_declared_by_name_source_and_library():
+    """LIB-39's three keys, and nothing else; the name is CFG-6's."""
+    config = Config.model_validate({"marketplaces": [MARKET]})
+    [market] = config.marketplaces
+    assert (market.name, market.source, market.library) == ("m", "file:///srv/m", False)
+
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        Config.model_validate({"marketplaces": [{**MARKET, "plugins": ["x"]}]})
+    with pytest.raises(ValidationError, match="should match pattern"):
+        Config.model_validate({"marketplaces": [{**MARKET, "name": "Bad_Name"}]})
+
+
+def test_marketplace_names_are_unique():
+    markets = [MARKET, {"name": "m", "source": "file:///srv/other"}]
+    with pytest.raises(ValidationError, match="duplicate marketplace name: m"):
+        Config.model_validate({"marketplaces": markets})
+
+
+def test_a_marketplace_address_names_a_declared_source():
+    with pytest.raises(
+        ValidationError,
+        match=re.escape(
+            "marketplace m: no source named 'nope' is declared; declared sources: gh"
+        ),
+    ):
+        Config.model_validate(
+            {
+                "sources": [{"name": "gh", "url": "git+https://github.com"}],
+                "marketplaces": [{"name": "m", "source": "nope://x"}],
+            }
+        )
+
+
+def test_a_library_marketplace_must_be_declared():
+    """A blank one too: beside `plugins` it would otherwise do nothing (LIB-3)."""
+    for library, named in (
+        ({"name": "lib", "marketplace": "m"}, "m"),
+        ({"name": "lib", "marketplace": "", "plugins": ["x@other"]}, ""),
+    ):
+        message = (
+            f"library lib: no marketplace named '{named}' is declared;"
+            " declared marketplaces: other"
+        )
+        with pytest.raises(ValidationError, match=re.escape(message)):
+            Config.model_validate(
+                {
+                    "marketplaces": [{"name": "other", "source": "file:///srv/o"}],
+                    "libraries": [library],
+                }
+            )
+
+
+def test_a_plugins_item_must_name_a_declared_marketplace():
+    """Whether the marketplace lists the entry is known only once it is read
+    (LIB-6); whether the marketplace is declared is known now (LIB-3)."""
+    library = {"name": "lib", "plugins": ["x@m"]}
+    message = (
+        "library lib: plugin 'x@m' names marketplace 'm', which is not declared;"
+        " declared marketplaces: none"
+    )
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        Config.model_validate({"libraries": [library]})
+
+    config = Config.model_validate({"marketplaces": [MARKET], "libraries": [library]})
+    assert config.library("lib").plugins == ["x@m"]
+
+
+def test_a_library_takes_a_marketplace_or_a_selector_not_both():
+    message = (
+        "library lib: a library with a marketplace takes its shape from the"
+        " marketplace; use plugins: to add beside it"
+    )
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        Config.model_validate(
+            {
+                "marketplaces": [MARKET],
+                "libraries": [
+                    {"name": "lib", "marketplace": "m", "pluginSelector": {}}
+                ],
+            }
+        )
+
+
+def test_a_library_with_only_a_marketplace_selects_something():
+    config = Config.model_validate(
+        {"marketplaces": [MARKET], "libraries": [{"name": "lib", "marketplace": "m"}]}
+    )
+    assert config.library("lib").marketplace == "m"
+
+
+def test_library_true_appends_a_library_after_the_written_out_ones():
+    """LIB-40: one library per `library: true` marketplace, after `libraries:`,
+    in `marketplaces:` order -- served, never written into the field (P1)."""
+    config = Config.model_validate(
+        {
+            "plugins": [{"name": "p", "source": "file:///srv/p"}],
+            "marketplaces": [
+                {"name": "m1", "source": "file:///srv/m1", "library": True},
+                {"name": "m2", "source": "file:///srv/m2"},
+                {"name": "m3", "source": "file:///srv/m3", "library": True},
+            ],
+            "libraries": [{"name": "a", "plugins": ["p"]}],
+        }
+    )
+    assert [lib.name for lib in config.served_libraries] == ["a", "m1", "m3"]
+    assert config.served_libraries[1:] == (
+        LibraryConfig(name="m1", marketplace="m1"),
+        LibraryConfig(name="m3", marketplace="m3"),
+    )
+    assert config.library("m3") == LibraryConfig(name="m3", marketplace="m3")
+    assert config.library("m2") is None
+    assert [lib.name for lib in config.libraries] == ["a"]
+
+
+def test_library_true_is_refused_on_mcp_kb():
+    message = (
+        "marketplace mcp-kb cannot be library: true: mcp-kb is the server's own name"
+    )
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        Config.model_validate(
+            {
+                "marketplaces": [
+                    {"name": "mcp-kb", "source": "file:///srv/m", "library": True}
+                ]
+            }
+        )
+
+
+def test_a_library_named_like_a_library_true_marketplace_is_refused():
+    message = (
+        "library m is also marketplace m's library: true; drop library: true,"
+        " or name the library apart"
+    )
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        Config.model_validate(
+            {
+                "marketplaces": [{**MARKET, "library": True}],
+                "libraries": [{"name": "m", "marketplace": "m"}],
+            }
+        )
+
+
+def test_a_library_source_is_read_as_its_own_marketplace_for_now():
+    """P2's alias, until Task 5 moves every fixture and refuses `source`.
+
+    Through kubed-mcp's loader too, which validates its composed model, so the
+    env var and the flag are rewritten as the file is."""
+    libraries = [{"name": "n", "source": "file:///srv/n"}]
+    loaded = (
+        Config.model_validate({"libraries": libraries}),
+        load([], environ={"KB_LIBRARIES": json.dumps(libraries)}).config,
+        load(["--libraries", json.dumps(libraries)], environ={}).config,
+    )
+    for config in loaded:
+        assert config.marketplaces == [
+            MarketplaceConfig(name="n", source="file:///srv/n")
+        ]
+        assert config.libraries[0].marketplace == "n"
+
+
+def test_marketplaces_are_set_by_env_and_flag():
+    """CFG-1: the item reads its env var and its flag, through kubed-mcp's loader."""
+    markets = json.dumps([MARKET])
+    from_env = load([], environ={"KB_MARKETPLACES": markets}).config
+    from_flag = load(["--marketplaces", markets], environ={}).config
+    assert [m.name for m in from_env.marketplaces] == ["m"]
+    assert [m.name for m in from_flag.marketplaces] == ["m"]
 
 
 # -- duplicates and the schema -------------------------------------------------

@@ -67,6 +67,10 @@ def every_status(skills_dir, cache, monkeypatch):
     raw["libraries"].append({"name": "gone", "plugins": ["gone"]})
     flatsource = next(lib for lib in raw["libraries"] if lib["name"] == "flatsource")
     flatsource["plugins"].append("clash")
+    # Declared, as LIB-3 asks, at `gone`'s missing directory: no new fetch.
+    raw["marketplaces"].append(
+        {"name": "ghost", "source": f"file://{skills_dir / 'nope'}"}
+    )
     raw["libraries"].append({"name": "ghost", "plugins": ["nope@ghost"]})
     # A file named like an index: `deepsource` serves on, and lists it skipped.
     (skills_dir / "deepsource" / "shared" / "_index.md").write_text("not an index\n")

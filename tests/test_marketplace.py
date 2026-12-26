@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from kubed.mcp_kb.config import Config, LibraryConfig
+from kubed.mcp_kb.config import Config, MarketplaceConfig
 from kubed.mcp_kb.plugins import Globs, fetch_for
 from kubed.mcp_kb.plugins.address import parse_address
 from kubed.mcp_kb.plugins.marketplace import (
@@ -94,15 +94,15 @@ def marketplace(tmp_path, data, *, where=MARKETPLACE_FILES[0], subdir=""):
 
 
 def read(tmp_path, data, *, source="github://grafana/skills?ref=abc", **kwargs):
-    """Read a catalog written into ``tmp_path`` for a library at ``source``."""
+    """Read a catalog written into ``tmp_path`` for a marketplace at ``source``."""
     here = kwargs.pop("config", config())
-    library = LibraryConfig(name="grafana", source=source)
+    market = MarketplaceConfig(name="grafana", source=source)
     address = parse_address(source)
     root = tmp_path / address.subdir if address.subdir else tmp_path
     marketplace(tmp_path, data, subdir=address.subdir, **kwargs)
     return read_marketplace(
         root,
-        library=library,
+        marketplace=market,
         fetch=fetch_for(here, address),
         address=address,
         config=here,

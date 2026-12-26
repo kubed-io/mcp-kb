@@ -63,7 +63,7 @@ SEPARATOR = "\n\n"
 
 FOOTER_LINKS = "[Home](Home) · [Installing](Installing) · [Deployment](Deployment)"
 
-# The config models, in the order a reader meets them: the root, then its three
+# The config models, in the order a reader meets them: the root, then its four
 # lists, then the selector a library may carry, then the two small things a
 # source points at, then the sections, which are kubed-mcp's: server and
 # telemetry as kb changes them, and delivery as it is. `Config` is the schema's
@@ -71,6 +71,7 @@ FOOTER_LINKS = "[Home](Home) · [Installing](Installing) · [Deployment](Deploym
 MODELS = [
     "Config",
     "SourceConfig",
+    "MarketplaceConfig",
     "PluginConfig",
     "LibraryConfig",
     "Selector",
