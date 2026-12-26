@@ -297,7 +297,9 @@ def test_the_fingerprint_is_a_digest_of_every_files_etag(webdav, tmp_path):
     before = fingerprint_webdav(source, tmp_path, root)
     assert before["remote"] == root.name, "the copy is level with the folder"
     assert before["remote_files"] == 2
-    assert fingerprint_webdav(source, tmp_path, root) == before, "an idle folder must compare equal"
+    assert fingerprint_webdav(source, tmp_path, root) == before, (
+        "an idle folder must compare equal"
+    )
 
     webdav.skill("x", "an edit that is longer than the first")
     edited = fingerprint_webdav(source, tmp_path, root)
@@ -347,11 +349,15 @@ def test_the_fingerprint_of_an_export_from_before_the_corrector_cannot_be_taken(
     version, count = (root / VERSION_FILE).read_text().split()[:2]
     (root / VERSION_FILE).write_text(f"{version}\n{count}\n")
 
-    with pytest.raises(SourceError, match="the export predates this server's corrections"):
+    with pytest.raises(
+        SourceError, match="the export predates this server's corrections"
+    ):
         fingerprint_webdav(source, tmp_path, root)
 
 
-def test_a_webdav_export_with_a_corrupt_record_cannot_be_fingerprinted(webdav, tmp_path):
+def test_a_webdav_export_with_a_corrupt_record_cannot_be_fingerprinted(
+    webdav, tmp_path
+):
     webdav.write("skills/a-b/SKILL.md", "---\nname: A B\ndescription: D.\n---\n")
     source = _fetch(webdav)
     root = materialise_webdav(source, tmp_path)
@@ -458,7 +464,9 @@ def test_download_replaces_the_local_copy_rather_than_rewriting_it(webdav, tmp_p
     assert "edited in nextcloud" in _body(root)
 
 
-def test_download_of_a_skill_refuses_an_unreadable_record_before_fetching(webdav, tmp_path):
+def test_download_of_a_skill_refuses_an_unreadable_record_before_fetching(
+    webdav, tmp_path
+):
     """SRC-56: the file would be replaced and its record not, so nothing is
     fetched, nothing is replaced and no temp file is left."""
     rel = "skills/a-b/SKILL.md"
@@ -670,9 +678,7 @@ def _served_config(webdav, tmp_path, *, libraries=("notes", "local"), **source):
                     "source": f"file://{_local(tmp_path)}",
                 },
             ],
-            "libraries": [
-                {"name": name, "plugins": [name]} for name in libraries
-            ],
+            "libraries": [{"name": name, "plugins": [name]} for name in libraries],
         }
     )
 

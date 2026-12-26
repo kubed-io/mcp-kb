@@ -229,9 +229,7 @@ async def test_the_pin_narrows_the_mirrors_listing(server_url):
 @pytest.mark.integration
 async def test_the_pin_still_allows_its_own_library(server_url):
     async with _client(server_url, {"Kb-Library": "flatsource"}) as client:
-        body = (await client.read_resource("skill://flatsource/alpha/SKILL.md"))[
-            0
-        ].text
+        body = (await client.read_resource("skill://flatsource/alpha/SKILL.md"))[0].text
     assert "First skill." in body
 
 

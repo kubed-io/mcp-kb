@@ -294,13 +294,26 @@ def test_the_built_wheel_imports_with_no_checkout_to_sweep(built_wheel, tmp_path
     wheel, env = built_wheel
     installed = tmp_path / "installed"
     _run(
-        [sys.executable, "-m", "pip", "install", "--no-deps", "-t", str(installed), str(wheel)],
+        [
+            sys.executable,
+            "-m",
+            "pip",
+            "install",
+            "--no-deps",
+            "-t",
+            str(installed),
+            str(wheel),
+        ],
         tmp_path,
         env,
     )
 
     env["PYTHONPATH"] = os.pathsep.join([str(installed), env.get("PYTHONPATH", "")])
-    _run([sys.executable, "-c", "from kubed.mcp_kb.server import KnowledgeBase"], tmp_path, env)
+    _run(
+        [sys.executable, "-c", "from kubed.mcp_kb.server import KnowledgeBase"],
+        tmp_path,
+        env,
+    )
 
 
 @pytest.mark.integration

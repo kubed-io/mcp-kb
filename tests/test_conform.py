@@ -19,7 +19,9 @@ TITLE = (
 # dumping it overflows the stack, on Python 3.11 as on 3.14.
 DEEP = (
     b"---\nname: Title Case\ndescription: D.\ndeep: "
-    + b"{a: " * 400 + b"1" + b"}" * 400
+    + b"{a: " * 400
+    + b"1"
+    + b"}" * 400
     + b"\n---\nB\n"
 )
 
@@ -47,12 +49,18 @@ def test_dates_become_iso_strings_wherever_they_sit():
     assert row == {
         "values": [
             {"key": "verified", "from": "2026-07-26", "to": "2026-07-26"},
-            {"key": "metadata.seen.0", "from": "2026-01-02 03:04:05", "to": "2026-01-02T03:04:05"},
+            {
+                "key": "metadata.seen.0",
+                "from": "2026-01-02 03:04:05",
+                "to": "2026-01-02T03:04:05",
+            },
         ]
     }
     head, body = out.split(b"---\n")[1:3]
     assert yaml.safe_load(head) == {
-        "name": "x", "description": "D.", "verified": "2026-07-26",
+        "name": "x",
+        "description": "D.",
+        "verified": "2026-07-26",
         "metadata": {"seen": ["2026-01-02T03:04:05"]},
     }
     assert body == b"Body\n"
@@ -78,20 +86,29 @@ def test_a_valid_name_that_differs_from_its_folder_becomes_the_folder():
 @pytest.mark.parametrize(
     ("raw", "folder"),
     [
-        (b"---\nname: x\ndescription: D.\n---\nB\n", "x"),                 # valid
-        (b"---\ndescription: D.\n---\nB\n", "x"),                          # absent: SKL-5's
-        (b"---\nname: 123\ndescription: D.\n---\nB\n", "x"),               # not a string
-        (b"---\nname: MFA Deepdive\ndescription: D.\n---\nB\n", "MFA Deepdive"),  # #167's
-        (b"---\nname: x\nscore: .nan\n---\nB\n", "x"),                     # refused as before
-        (b"---\nname: Title Case\n1: one\n---\nB\n", "title-case"),        # non-string key
-        (b"---\nname: [unclosed\n---\nB\n", "x"),                          # does not parse
-        (b"---\n- a\n- b\n---\nB\n", "x"),                                 # not a mapping
+        (b"---\nname: x\ndescription: D.\n---\nB\n", "x"),  # valid
+        (b"---\ndescription: D.\n---\nB\n", "x"),  # absent: SKL-5's
+        (b"---\nname: 123\ndescription: D.\n---\nB\n", "x"),  # not a string
+        (
+            b"---\nname: MFA Deepdive\ndescription: D.\n---\nB\n",
+            "MFA Deepdive",
+        ),  # #167's
+        (b"---\nname: x\nscore: .nan\n---\nB\n", "x"),  # refused as before
+        (b"---\nname: Title Case\n1: one\n---\nB\n", "title-case"),  # non-string key
+        (b"---\nname: [unclosed\n---\nB\n", "x"),  # does not parse
+        (b"---\n- a\n- b\n---\nB\n", "x"),  # not a mapping
         (b"no frontmatter\n", "x"),
-        (b"---\nname: Title Case\n---\nB\xff\n", "title-case"),            # not UTF-8
-        (b"---\nname: Title Case\nverified: 2026-02-30\n---\nB\n", "title-case"),  # no such date
-        (DEEP, "title-case"),                                               # overflows the stack
-        (b"---\r\nname: Title Case\r\n---\r\nB\r\n", "title-case"),         # CRLF delimiters
-        (b"\xef\xbb\xbf---\nname: Title Case\ndescription: D.\n---\nB\n", "title-case"),  # BOM
+        (b"---\nname: Title Case\n---\nB\xff\n", "title-case"),  # not UTF-8
+        (
+            b"---\nname: Title Case\nverified: 2026-02-30\n---\nB\n",
+            "title-case",
+        ),  # no such date
+        (DEEP, "title-case"),  # overflows the stack
+        (b"---\r\nname: Title Case\r\n---\r\nB\r\n", "title-case"),  # CRLF delimiters
+        (
+            b"\xef\xbb\xbf---\nname: Title Case\ndescription: D.\n---\nB\n",
+            "title-case",
+        ),  # BOM
     ],
 )
 def test_what_is_not_corrected_is_left_byte_for_byte(raw, folder):
@@ -101,9 +118,11 @@ def test_what_is_not_corrected_is_left_byte_for_byte(raw, folder):
 def test_a_tree_corrects_each_outermost_skill_below_its_root(tmp_path):
     named = b"---\nname: {n}\ndescription: D.\n---\n"
     files = {
-        "SKILL.md": TITLE,                                                # the tree's root
+        "SKILL.md": TITLE,  # the tree's root
         "skills/a-b/SKILL.md": named.replace(b"{n}", b"A B"),
-        "skills/a-b/examples/c/SKILL.md": named.replace(b"{n}", b"C Example"),  # inside a skill
+        "skills/a-b/examples/c/SKILL.md": named.replace(
+            b"{n}", b"C Example"
+        ),  # inside a skill
         ".hidden/d/SKILL.md": named.replace(b"{n}", b"D D"),
         ".claude/skills/e/SKILL.md": named.replace(b"{n}", b"E"),
     }
@@ -121,7 +140,9 @@ def test_a_tree_corrects_each_outermost_skill_below_its_root(tmp_path):
     assert conform.tree(tmp_path / "absent") == {}
 
 
-def test_a_skill_file_not_on_disk_yet_applies_and_a_folder_in_its_place_does_not(tmp_path):
+def test_a_skill_file_not_on_disk_yet_applies_and_a_folder_in_its_place_does_not(
+    tmp_path,
+):
     """A live download may land a ``SKILL.md`` the export lost (SRC-56)."""
     rel = PurePosixPath("s/a/SKILL.md")
     assert conform.applies(tmp_path, rel) is True
@@ -137,23 +158,39 @@ def _skill(name_line: str) -> bytes:
     ("raw", "folder", "served"),
     [
         (_skill("name: MFA Deepdive\n"), "MFA Deepdive", "mfa-deepdive"),
-        (_skill("name: Anything\n"), "ok", "ok"),                         # folder keeps the rule
-        (_skill(""), "Kerberoasting Triage", "kerberoasting-triage"),       # absent: the folder
-        (_skill("name:\n"), "Kerberoasting Triage", None),                  # null: not a string
+        (_skill("name: Anything\n"), "ok", "ok"),  # folder keeps the rule
+        (
+            _skill(""),
+            "Kerberoasting Triage",
+            "kerberoasting-triage",
+        ),  # absent: the folder
+        (_skill("name:\n"), "Kerberoasting Triage", None),  # null: not a string
         (_skill("name: c2-beacon\n"), "C2 Beacon Investigation", "c2-beacon"),
-        (_skill("name: '  Inbox  Rule--Abuse__Triage!! '\n"), "X Y", "inbox-rule-abuse-triage"),
-        (_skill(f"name: {'A' * 63} Bee\n"), "X Y", "a" * 63),                # cut, no "-" last
-        (_skill("name: 日本語\n"), "日本語", None),                           # nothing left
-        (_skill("name: 日本語\n"), "Foo Bar", None),                          # from name, not folder
+        (
+            _skill("name: '  Inbox  Rule--Abuse__Triage!! '\n"),
+            "X Y",
+            "inbox-rule-abuse-triage",
+        ),
+        (_skill(f"name: {'A' * 63} Bee\n"), "X Y", "a" * 63),  # cut, no "-" last
+        (_skill("name: 日本語\n"), "日本語", None),  # nothing left
+        (_skill("name: 日本語\n"), "Foo Bar", None),  # from name, not folder
         (_skill("name: ''\n"), "Foo Bar", None),
-        (_skill("name: 123\n"), "Foo Bar", None),                           # not a string
-        (_skill("name: 2026-01-01\n"), "Foo Bar", "2026-01-01"),            # a date: its ISO string
+        (_skill("name: 123\n"), "Foo Bar", None),  # not a string
+        (
+            _skill("name: 2026-01-01\n"),
+            "Foo Bar",
+            "2026-01-01",
+        ),  # a date: its ISO string
         (_skill("name: 2026-01-01T10:00:00\n"), "Foo Bar", "2026-01-01t10-00-00"),
         (b"---\r\nname: MFA Deepdive\r\n---\r\nB\r\n", "MFA Deepdive", None),  # CRLF
         (b"\xef\xbb\xbf" + _skill("name: MFA Deepdive\n"), "MFA Deepdive", None),  # BOM
-        (b"# Just a body\n", "Foo Bar", None),                              # no frontmatter
-        (_skill("name: Foo\nverified: 2026-02-30\n"), "Foo Bar", None),   # would not carry it
-        (DEEP, "Title Case", None),                                         # loads, will not dump
+        (b"# Just a body\n", "Foo Bar", None),  # no frontmatter
+        (
+            _skill("name: Foo\nverified: 2026-02-30\n"),
+            "Foo Bar",
+            None,
+        ),  # would not carry it
+        (DEEP, "Title Case", None),  # loads, will not dump
     ],
 )
 def test_a_folder_moves_only_when_its_skill_md_will_name_it(raw, folder, served):
@@ -169,13 +206,18 @@ def _write(root, files):
         (root / rel).write_bytes(raw)
 
 
-def test_a_tree_serves_a_folder_that_breaks_the_rule_under_the_name_it_derives(tmp_path):
-    _write(tmp_path, {
-        "skills/MFA Deepdive/SKILL.md": DEEP_SKILL,
-        "skills/MFA Deepdive/references/a.md": b"ref\n",
-        "skills/Kerberoasting/SKILL.md": b"---\ndescription: D.\n---\n",   # case-only
-        "skills/日本語/SKILL.md": "---\nname: 日本語\ndescription: D.\n---\n".encode(),
-    })
+def test_a_tree_serves_a_folder_that_breaks_the_rule_under_the_name_it_derives(
+    tmp_path,
+):
+    _write(
+        tmp_path,
+        {
+            "skills/MFA Deepdive/SKILL.md": DEEP_SKILL,
+            "skills/MFA Deepdive/references/a.md": b"ref\n",
+            "skills/Kerberoasting/SKILL.md": b"---\ndescription: D.\n---\n",  # case-only
+            "skills/日本語/SKILL.md": "---\nname: 日本語\ndescription: D.\n---\n".encode(),
+        },
+    )
     assert conform.tree(tmp_path) == {
         "skills/kerberoasting": {
             "folder": {"from": "skills/Kerberoasting", "to": "skills/kerberoasting"}
@@ -186,12 +228,18 @@ def test_a_tree_serves_a_folder_that_breaks_the_rule_under_the_name_it_derives(t
         },
     }
     skills = tmp_path / "skills"
-    assert sorted(p.name for p in skills.iterdir()) == ["kerberoasting", "mfa-deepdive", "日本語"]
+    assert sorted(p.name for p in skills.iterdir()) == [
+        "kerberoasting",
+        "mfa-deepdive",
+        "日本語",
+    ]
     assert (skills / "mfa-deepdive/SKILL.md").read_bytes() == DEEP_SKILL.replace(
         b"name: MFA Deepdive", b"name: mfa-deepdive"
     )
     assert (skills / "mfa-deepdive/references/a.md").read_bytes() == b"ref\n"
-    assert (skills / "kerberoasting/SKILL.md").read_bytes() == b"---\ndescription: D.\n---\n"
+    assert (
+        skills / "kerberoasting/SKILL.md"
+    ).read_bytes() == b"---\ndescription: D.\n---\n"
 
 
 def test_a_folder_named_from_a_date_is_recorded_with_the_date_it_converted(tmp_path):
@@ -234,6 +282,11 @@ def test_a_derived_folder_already_taken_in_its_directory_is_left_and_recorded(tm
             "skipped": "folder 'Notes' corrects to 'notes', which is already there"
         },
     }
-    for rel in ("skills/mfa-deepdive/SKILL.md", "skills/MFA Deepdive/SKILL.md",
-                "skills/C D/SKILL.md", "skills/Notes/SKILL.md", "skills/notes"):
+    for rel in (
+        "skills/mfa-deepdive/SKILL.md",
+        "skills/MFA Deepdive/SKILL.md",
+        "skills/C D/SKILL.md",
+        "skills/Notes/SKILL.md",
+        "skills/notes",
+    ):
         assert (tmp_path / rel).read_bytes() == files[rel], rel

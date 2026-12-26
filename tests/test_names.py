@@ -7,8 +7,13 @@ pytestmark = pytest.mark.unit
 W = "skill://kit/writing/SKILL.md"
 NAMES = QualifiedNames(
     plugins=(
-        ("kit", {"writing": (W,), "twin": ("skill://kit/a/twin/SKILL.md",
-                                           "skill://kit/b/twin/SKILL.md")}),
+        (
+            "kit",
+            {
+                "writing": (W,),
+                "twin": ("skill://kit/a/twin/SKILL.md", "skill://kit/b/twin/SKILL.md"),
+            },
+        ),
         ("kit-extra", {"ops": ("skill://kit/ops/SKILL.md",)}),
         ("kit", {"late": ("skill://kit/late/SKILL.md",)}),
     )
@@ -33,10 +38,19 @@ def test_the_first_plugin_of_that_name_that_serves_it_answers():
 
 
 def test_a_name_inside_a_longer_token_is_left_alone():
-    for text in ("https://kit:writing", "a/kit:writing", "kb+kit:writing",
-                 "kit:writing.md", "kit:writing/x", "kit:writing:x", "xkit:writing",
-                 "skill://kit:writing", "kit:writing-", "kit:writing./x",
-                 "kit:writing.:x"):
+    for text in (
+        "https://kit:writing",
+        "a/kit:writing",
+        "kb+kit:writing",
+        "kit:writing.md",
+        "kit:writing/x",
+        "kit:writing:x",
+        "xkit:writing",
+        "skill://kit:writing",
+        "kit:writing-",
+        "kit:writing./x",
+        "kit:writing.:x",
+    ):
         assert NAMES.rewrite(text) == text
 
 
@@ -53,15 +67,22 @@ def test_a_placeholder_is_never_a_name():
 
 
 def test_what_does_not_resolve_is_served_as_written():
-    for text in ("kit:nope", "other:writing", "kit:twin", "/kit:db:migrate",
-                 "kit:Writing", "Note: kit"):
+    for text in (
+        "kit:nope",
+        "other:writing",
+        "kit:twin",
+        "/kit:db:migrate",
+        "kit:Writing",
+        "Note: kit",
+    ):
         assert NAMES.rewrite(text) == text
     assert QualifiedNames().rewrite("kit:writing") == "kit:writing"
 
 
 def test_preload_resolves_qualified_and_own_bare_names():
-    assert NAMES.preload(["kit:writing", " writing ", "ops", "kit-extra:ops",
-                          "twin", "nope", 3]) == {
+    assert NAMES.preload(
+        ["kit:writing", " writing ", "ops", "kit-extra:ops", "twin", "nope", 3]
+    ) == {
         "kit:writing": W,
         "writing": W,
         "kit-extra:ops": "skill://kit/ops/SKILL.md",
@@ -72,15 +93,18 @@ def test_preload_resolves_qualified_and_own_bare_names():
 
 def test_split_frontmatter_keeps_the_block_whole():
     assert split_frontmatter("---\nname: a\n---\nbody kit:writing\n") == (
-        "---\nname: a\n---\n", "body kit:writing\n"
+        "---\nname: a\n---\n",
+        "body kit:writing\n",
     )
     assert split_frontmatter("no block\n") == ("", "no block\n")
     assert split_frontmatter("---\nunterminated\n") == ("", "---\nunterminated\n")
     assert split_frontmatter("---\nname: a\n--- \nbody\n") == (
-        "---\nname: a\n--- \n", "body\n"
+        "---\nname: a\n--- \n",
+        "body\n",
     )
     assert split_frontmatter("----\nname: a\n----\nbody\n") == (
-        "----\nname: a\n----\n", "body\n"
+        "----\nname: a\n----\n",
+        "body\n",
     )
 
 
@@ -103,14 +127,21 @@ def test_a_deep_name_ends_before_a_closing_dot():
 
 
 def test_a_deep_name_to_no_file_stays_as_written():
-    for text in ("kit:writing/references/b.md", "kit:writing/references",
-                 "kit:writing/references/"):
+    for text in (
+        "kit:writing/references/b.md",
+        "kit:writing/references",
+        "kit:writing/references/",
+    ):
         assert DEEP.rewrite(text) == text
 
 
 def test_what_is_not_a_deep_name_stays_as_written():
-    for text in ("/kit:writing/references/a.md", "kit:writing/.env",
-                 "kit:writing/references/a.md:x", "a/kit:writing/references/a.md"):
+    for text in (
+        "/kit:writing/references/a.md",
+        "kit:writing/.env",
+        "kit:writing/references/a.md:x",
+        "a/kit:writing/references/a.md",
+    ):
         assert DEEP.rewrite(text) == text
 
 

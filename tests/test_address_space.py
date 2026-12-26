@@ -577,14 +577,54 @@ async def test_the_listing_is_a_skill_md_row_per_skill_then_the_files_rows(url):
     rows = await _rows(url)
     skills = [row for row in rows if row[0].endswith("/SKILL.md")]
     assert sorted(skills) == [
-        ("skill://grafana/grafana-k6/k6/SKILL.md", "grafana/grafana-k6/k6/SKILL.md", "Load test.", md),
-        ("skill://grafana/grafana-k6/testing/SKILL.md", "grafana/grafana-k6/testing/SKILL.md", "Test with k6.", md),
-        ("skill://grafana/grafana-lgtm/loki/SKILL.md", "grafana/grafana-lgtm/loki/SKILL.md", "Query logs.", md),
-        ("skill://grafana/grafana-lgtm/tempo/SKILL.md", "grafana/grafana-lgtm/tempo/SKILL.md", "Query traces.", md),
-        ("skill://grafana/grafana-lgtm/testing/SKILL.md", "grafana/grafana-lgtm/testing/SKILL.md", "Test the stack.", md),
-        ("skill://grafana/grafana-ops/runbook/SKILL.md", "grafana/grafana-ops/runbook/SKILL.md", "Run the book.", md),
-        ("skill://grafana/grafana-plugins/sdk/SKILL.md", "grafana/grafana-plugins/sdk/SKILL.md", "Build a plugin.", md),
-        ("skill://grafana/overview/SKILL.md", "grafana/overview/SKILL.md", "Start here.", md),
+        (
+            "skill://grafana/grafana-k6/k6/SKILL.md",
+            "grafana/grafana-k6/k6/SKILL.md",
+            "Load test.",
+            md,
+        ),
+        (
+            "skill://grafana/grafana-k6/testing/SKILL.md",
+            "grafana/grafana-k6/testing/SKILL.md",
+            "Test with k6.",
+            md,
+        ),
+        (
+            "skill://grafana/grafana-lgtm/loki/SKILL.md",
+            "grafana/grafana-lgtm/loki/SKILL.md",
+            "Query logs.",
+            md,
+        ),
+        (
+            "skill://grafana/grafana-lgtm/tempo/SKILL.md",
+            "grafana/grafana-lgtm/tempo/SKILL.md",
+            "Query traces.",
+            md,
+        ),
+        (
+            "skill://grafana/grafana-lgtm/testing/SKILL.md",
+            "grafana/grafana-lgtm/testing/SKILL.md",
+            "Test the stack.",
+            md,
+        ),
+        (
+            "skill://grafana/grafana-ops/runbook/SKILL.md",
+            "grafana/grafana-ops/runbook/SKILL.md",
+            "Run the book.",
+            md,
+        ),
+        (
+            "skill://grafana/grafana-plugins/sdk/SKILL.md",
+            "grafana/grafana-plugins/sdk/SKILL.md",
+            "Build a plugin.",
+            md,
+        ),
+        (
+            "skill://grafana/overview/SKILL.md",
+            "grafana/overview/SKILL.md",
+            "Start here.",
+            md,
+        ),
         ("skill://other/loki/SKILL.md", "other/loki/SKILL.md", "Another loki.", md),
     ]
     assert rows[len(skills) :] == [
@@ -704,7 +744,9 @@ async def test_every_listed_skill_is_one_an_index_names(url):
         "skill://grafana/grafana-plugins/_index.md",
         "skill://other/_index.md",
     ):
-        named |= set(re.findall(r"^(skill://\S+/SKILL\.md):", await _read(url, index), re.M))
+        named |= set(
+            re.findall(r"^(skill://\S+/SKILL\.md):", await _read(url, index), re.M)
+        )
     assert listed == named
 
 
@@ -845,7 +887,9 @@ async def test_a_skill_nested_inside_a_skill_is_the_outer_skills_files(tmp_path)
     assert "y/" not in index
     assert "inner body" in inner
     assert shared == "shared bytes\n"
-    assert {"y/SKILL.md", "y/refs/a.md"} <= {f["path"] for f in json.loads(manifest)["files"]}
+    assert {"y/SKILL.md", "y/refs/a.md"} <= {
+        f["path"] for f in json.loads(manifest)["files"]
+    }
     assert [s["uri"] for s in listed["skills"]] == ["skill://lib/x/SKILL.md"]
 
 

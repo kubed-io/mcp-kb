@@ -54,7 +54,9 @@ def url(tmp_path_factory):
         "---\nLook at **{{app}}**.\n"
     )
     (base / "notes").mkdir()
-    (base / "notes" / "standup.md").write_text("---\ndescription: Stand up.\n---\nGo.\n")
+    (base / "notes" / "standup.md").write_text(
+        "---\ndescription: Stand up.\n---\nGo.\n"
+    )
     config = Config.model_validate(
         {
             "plugins": [
@@ -127,7 +129,8 @@ async def _seen(url, query="", headers=None):
 async def _skills(url, query=""):
     async with _client(url, query) as client:
         return sorted(
-            str(r.uri) for r in await client.list_resources()
+            str(r.uri)
+            for r in await client.list_resources()
             if str(r.uri).endswith("/SKILL.md")
         )
 
@@ -149,9 +152,9 @@ async def test_prompts_list_gives_each_prompts_arguments(url):
     async with _client(url) as client:
         listed = {p.name: p for p in await client.list_prompts()}
     assert set(listed) == {"observe_debug", "notes_standup"}
-    assert [(a.name, a.description, a.required) for a in listed["observe_debug"].arguments] == [
-        ("app", "The workload.", True)
-    ]
+    assert [
+        (a.name, a.description, a.required) for a in listed["observe_debug"].arguments
+    ] == [("app", "The workload.", True)]
 
 
 async def test_prompts_get_returns_rendered_role_tagged_messages(url):
@@ -167,7 +170,11 @@ async def test_prompts_get_returns_rendered_role_tagged_messages(url):
 
 async def test_a_library_is_the_whole_library(url):
     _, resources, prompts = await _seen(url, "?library=observe")
-    assert resources == ["observe/loki/SKILL.md", "observe/observe-extra/alerts/SKILL.md", "observe/tempo/SKILL.md"]
+    assert resources == [
+        "observe/loki/SKILL.md",
+        "observe/observe-extra/alerts/SKILL.md",
+        "observe/tempo/SKILL.md",
+    ]
     assert prompts == ["observe_debug"]
     assert await _skills(url, "?library=observe") == [
         "skill://observe/loki/SKILL.md",
@@ -184,7 +191,11 @@ async def test_a_library_of_prompts_alone_is_visible_by_name(url):
 
 async def test_tags_select_across_libraries(url):
     _, resources, prompts = await _seen(url, "?tag=ops")
-    assert resources == ["observe/loki/SKILL.md", "observe/observe-extra/alerts/SKILL.md", "observe/tempo/SKILL.md"]
+    assert resources == [
+        "observe/loki/SKILL.md",
+        "observe/observe-extra/alerts/SKILL.md",
+        "observe/tempo/SKILL.md",
+    ]
     assert prompts == ["notes_standup", "observe_debug"]
 
 
@@ -206,7 +217,9 @@ async def test_a_comma_in_a_tag_means_all_of_them(url):
     _, resources, prompts = await _seen(url, "?tag=extra,ops")
     assert resources == ["observe/observe-extra/alerts/SKILL.md"]
     assert prompts == []
-    assert await _skills(url, "?tag=extra,ops") == ["skill://observe/observe-extra/alerts/SKILL.md"]
+    assert await _skills(url, "?tag=extra,ops") == [
+        "skill://observe/observe-extra/alerts/SKILL.md"
+    ]
 
 
 async def test_a_category_selects_the_plugins_declaring_it(url):
@@ -328,7 +341,11 @@ async def test_a_header_beats_the_url_parameter(url):
     _, resources, prompts = await _seen(
         url, "?library=design", {"Kb-Library": "observe"}
     )
-    assert resources == ["observe/loki/SKILL.md", "observe/observe-extra/alerts/SKILL.md", "observe/tempo/SKILL.md"]
+    assert resources == [
+        "observe/loki/SKILL.md",
+        "observe/observe-extra/alerts/SKILL.md",
+        "observe/tempo/SKILL.md",
+    ]
     assert prompts == ["observe_debug"]  # design has no prompts
 
 
@@ -353,6 +370,7 @@ def mixed(tmp_path):
     """One library fed by two differently-tagged plugins, and a prompts-only
     library named like a folder of another. The shapes the simple fixture
     above cannot express."""
+
     def skill(root, *parts):
         d = root.joinpath("skills", *parts)
         d.mkdir(parents=True)
@@ -364,19 +382,33 @@ def mixed(tmp_path):
     (tmp_path / "ui" / "shared" / "tokens.md").write_text("ui-only material")
     skill(tmp_path / "alpha", "notes", "x")
     (tmp_path / "alpha" / "prompts").mkdir()
-    (tmp_path / "alpha" / "prompts" / "a.md").write_text("---\ndescription: a\n---\nhi\n")
+    (tmp_path / "alpha" / "prompts" / "a.md").write_text(
+        "---\ndescription: a\n---\nhi\n"
+    )
     (tmp_path / "notes").mkdir()
     (tmp_path / "notes" / "n.md").write_text("---\ndescription: n\n---\nhi\n")
     config = Config.model_validate(
         {
             "plugins": [
-                {"name": "ops", "tags": ["ops"], "source": f"file://{tmp_path / 'ops'}",
-                 "prompts": []},
-                {"name": "ui", "tags": ["ui"], "source": f"file://{tmp_path / 'ui'}",
-                 "prompts": [], "files": ["shared/**/*"]},
+                {
+                    "name": "ops",
+                    "tags": ["ops"],
+                    "source": f"file://{tmp_path / 'ops'}",
+                    "prompts": [],
+                },
+                {
+                    "name": "ui",
+                    "tags": ["ui"],
+                    "source": f"file://{tmp_path / 'ui'}",
+                    "prompts": [],
+                    "files": ["shared/**/*"],
+                },
                 {"name": "alpha", "source": f"file://{tmp_path / 'alpha'}"},
-                {"name": "notes", "source": f"file://{tmp_path / 'notes'}",
-                 "prompts": ["*.md"]},
+                {
+                    "name": "notes",
+                    "source": f"file://{tmp_path / 'notes'}",
+                    "prompts": ["*.md"],
+                },
             ],
             "libraries": [
                 {"name": "obs", "plugins": ["ops", "ui"]},
@@ -405,7 +437,9 @@ def test_a_tag_scope_cannot_read_another_plugins_library_file(mixed):
     catalogue = knowledge_base.snapshot.catalogue
 
     assert catalogue.read("skill://obs/shared/tokens.md", _tag("ops")) is None
-    assert catalogue.read("skill://obs/shared/tokens.md", _tag("ui")) == "ui-only material"
+    assert (
+        catalogue.read("skill://obs/shared/tokens.md", _tag("ui")) == "ui-only material"
+    )
 
 
 def test_a_tag_scope_does_not_list_another_plugins_library_files(mixed):

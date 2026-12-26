@@ -487,9 +487,7 @@ class KnowledgeBase:
             if not rebuilt:
                 return []
             known = set(fetches)
-            plugins, libraries, harvests, moves, marketplaces = self._assemble(
-                fetches
-            )
+            plugins, libraries, harvests, moves, marketplaces = self._assemble(fetches)
             # A marketplace re-read above may have gained an entry on another
             # repository that a library holds, which `_assemble` materialises
             # -- after the loop, which only ever sees the fetches this

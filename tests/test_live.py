@@ -118,7 +118,11 @@ def _knowledge_base(webdav, tmp_path, cache="live", extra=None):
             ],
             "libraries": [
                 {"name": "notes", "plugins": ["notes"]},
-                *([{"name": extra["name"], "plugins": [extra["name"]]}] if extra else []),
+                *(
+                    [{"name": extra["name"], "plugins": [extra["name"]]}]
+                    if extra
+                    else []
+                ),
             ],
         }
     )
@@ -180,18 +184,25 @@ def test_a_live_edit_in_a_renamed_folder_is_served_where_it_is(webdav, tmp_path)
 
     webdav.write(
         "skills/MFA Deepdive/SKILL.md",
-        DEEP.replace("MFA Deepdive", "MFA Deep Dive").replace("first", "edited upstream, and longer"),
+        DEEP.replace("MFA Deepdive", "MFA Deep Dive").replace(
+            "first", "edited upstream, and longer"
+        ),
     )
     landed(knowledge_base)
 
     text = read_served(knowledge_base, RENAMED)
-    assert text.startswith("---\nname: mfa-deepdive\n") and "edited upstream, and longer" in text
+    assert (
+        text.startswith("---\nname: mfa-deepdive\n")
+        and "edited upstream, and longer" in text
+    )
     assert "edited upstream, and longer" in read_served(
         knowledge_base, "skill://deep/mfa-deepdive/SKILL.md"
     )
     tree = knowledge_base.served_tree(KEY)
     assert not (tree / "skills/MFA Deepdive").exists()
-    assert knowledge_base.snapshot.stats(KEY)["fetched"] == 1, "nothing unchanged was fetched"
+    assert knowledge_base.snapshot.stats(KEY)["fetched"] == 1, (
+        "nothing unchanged was fetched"
+    )
     assert json.loads((tree / CORRECTIONS_FILE).read_text())["skills/mfa-deepdive"] == {
         "folder": {"from": "skills/MFA Deepdive", "to": "skills/mfa-deepdive"},
         "name": {"from": "MFA Deep Dive", "to": "mfa-deepdive"},
@@ -394,7 +405,9 @@ def test_an_edit_upstream_fastmcp_refuses_unlists_the_skill(webdav, tmp_path):
     """MD-57 for a live skill: once it no longer builds, nothing names it --
     from the first request after the pass on (N6)."""
     knowledge_base = _knowledge_base(webdav, tmp_path)
-    assert "skill://notes/x/SKILL.md" in read_served(knowledge_base, "skill://notes/_index.md")
+    assert "skill://notes/x/SKILL.md" in read_served(
+        knowledge_base, "skill://notes/_index.md"
+    )
 
     webdav.write("skills/x/SKILL.md", "---\nname: x\ndescription: ''\n---\nBody.\n")
     landed(knowledge_base)
@@ -485,7 +498,9 @@ async def _keeps_the_last_good_build(webdav, tmp_path, caplog, broken, reason):
             "prompts/p.md", PROMPT.format(body="the third body, longest of all")
         )
         landed(kb)
-        assert "the third body" in await _rendered(client, "notes_p")  # the first after it
+        assert "the third body" in await _rendered(
+            client, "notes_p"
+        )  # the first after it
         assert "the third body" in await _rendered(client, "notes_p")
 
 
@@ -579,9 +594,7 @@ def test_a_broken_edit_to_a_file_that_lost_its_name_does_not_block_a_reread(
 # -- and what it does not ------------------------------------------------------
 
 
-def test_a_manifest_is_priced_against_the_server_before_it_is_served(
-    webdav, tmp_path
-):
+def test_a_manifest_is_priced_against_the_server_before_it_is_served(webdav, tmp_path):
     """A size and a hash are claims about bytes. Served without revalidating,
     they describe the copy on disk and the very next read serves something
     else.
@@ -619,7 +632,9 @@ def test_a_new_upstream_file_needs_a_refresh(webdav, tmp_path):
     assert [s.name for s in knowledge_base.index.visible()] == ["x"]
 
     assert knowledge_base.refresh() == [KEY]
-    assert "a skill added after" in read_served(knowledge_base, "skill://notes/y/SKILL.md")
+    assert "a skill added after" in read_served(
+        knowledge_base, "skill://notes/y/SKILL.md"
+    )
 
 
 def test_reads_within_the_ttl_do_not_hit_the_server(webdav, tmp_path, monkeypatch):
@@ -741,7 +756,9 @@ def test_a_server_that_hangs_is_asked_once_and_then_left_alone(
 
     with caplog.at_level("WARNING"):
         first = _elapsed(knowledge_base, URI)
-        assert not knowledge_base.snapshot.live.wait(0), "the read did not wait for the pass"
+        assert not knowledge_base.snapshot.live.wait(0), (
+            "the read did not wait for the pass"
+        )
         assert knowledge_base.snapshot.live.wait(5)
         for _ in range(5):
             read_served(knowledge_base, URI)
@@ -750,7 +767,9 @@ def test_a_server_that_hangs_is_asked_once_and_then_left_alone(
 
     assert first < 1.0, f"one read must not wait for the server: {first:.2f}s"
     assert asked == [KEY], f"a wedged server must not be asked twice: {asked}"
-    assert "first" in read_served(knowledge_base, URI), "the cached copy is still served"
+    assert "first" in read_served(knowledge_base, URI), (
+        "the cached copy is still served"
+    )
     assert caplog.text.count("revalidating") == 1
 
 
@@ -767,7 +786,9 @@ async def test_health_says_a_live_source_is_cooling_after_a_failure(
     landed(knowledge_base)
 
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
-    async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://knowledge_base"
+    ) as http:
         body = (await http.get("/health")).json()["components"]["catalogue"]
 
     assert body["fetches"][KEY]["cooling"] is True
@@ -821,7 +842,9 @@ def test_the_ttl_runs_from_the_answer_and_not_from_the_question(
 # -- the machinery ------------------------------------------------------------
 
 
-def test_a_thread_that_will_not_start_fails_no_read(webdav, tmp_path, monkeypatch, caplog):
+def test_a_thread_that_will_not_start_fails_no_read(
+    webdav, tmp_path, monkeypatch, caplog
+):
     """SRC-23: the kick swallows a start failure, logs it and frees the flag."""
     knowledge_base = _knowledge_base(webdav, tmp_path)
     revalidator = knowledge_base.snapshot.live
@@ -837,7 +860,9 @@ def test_a_thread_that_will_not_start_fails_no_read(webdav, tmp_path, monkeypatc
         with caplog.at_level(logging.WARNING, logger="kubed.mcp_kb"):
             revalidator.revalidate(path)
 
-    lines = [r.getMessage() for r in caplog.records if "could not start" in r.getMessage()]
+    lines = [
+        r.getMessage() for r in caplog.records if "could not start" in r.getMessage()
+    ]
     assert lines == [f"{KEY}: revalidating could not start: can't start new thread"]
 
     revalidator.revalidate(path)
@@ -899,7 +924,9 @@ async def test_health_reports_what_a_live_source_revalidated(webdav, tmp_path):
     assert knowledge_base.snapshot.live.wait(5)
 
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
-    async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://knowledge_base"
+    ) as http:
         body = (await http.get("/health")).json()["components"]["catalogue"]
 
     fetch = body["fetches"][KEY]
@@ -920,7 +947,9 @@ async def test_health_says_nothing_about_the_backend_or_the_credentials(
     read_served(knowledge_base, URI)
 
     transport = httpx.ASGITransport(app=server_of(knowledge_base).http_app())
-    async with httpx.AsyncClient(transport=transport, base_url="http://knowledge_base") as http:
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://knowledge_base"
+    ) as http:
         body = (await http.get("/health")).text
 
     assert PASSWORD not in body
@@ -941,7 +970,9 @@ def test_a_snapshot_source_reports_no_live_fields(webdav, tmp_path):
 async def test_a_blocked_listing_delays_no_request(webdav, tmp_path, monkeypatch):
     """L1: the server holds every PROPFIND for 2 s, and no request waits for it --
     not the one that starts the revalidation, not another client's, not ``/health``."""
-    monkeypatch.setattr(live, "REVALIDATE_TIMEOUT", 5.0)  # a read on the loop would wait 2 s
+    monkeypatch.setattr(
+        live, "REVALIDATE_TIMEOUT", 5.0
+    )  # a read on the loop would wait 2 s
     kb = _knowledge_base(webdav, tmp_path)
     serving_of(kb)
     assert kb.snapshot.live.wait(5), "the boot publish's pass is done"
@@ -951,13 +982,17 @@ async def test_a_blocked_listing_delays_no_request(webdav, tmp_path, monkeypatch
             start = time.monotonic()
             await kicker.list_resources()  # kicks the pass
             kicked = time.monotonic() - start
-            assert await asyncio.to_thread(arrived.wait, 5), "the pass never reached the server"
+            assert await asyncio.to_thread(arrived.wait, 5), (
+                "the pass never reached the server"
+            )
             start = time.monotonic()
             await other.list_resources()
             listed = time.monotonic() - start
             async with httpx.AsyncClient() as http:
                 start = time.monotonic()
-                assert (await http.get(url.removesuffix("/mcp") + "/health")).status_code == 200
+                assert (
+                    await http.get(url.removesuffix("/mcp") + "/health")
+                ).status_code == 200
                 health = time.monotonic() - start
     assert kicked < 1.0 and listed < 1.0 and health < 1.0, (kicked, listed, health)
 
@@ -1007,9 +1042,7 @@ def test_kicks_while_a_pass_runs_start_no_second(webdav, tmp_path, monkeypatch):
 def test_one_pass_prices_every_due_live_fetch(webdav, tmp_path, monkeypatch):
     """SKL-38: the pass a kick starts covers every live fetch that is due, the
     one kicked and the others, one listing each."""
-    webdav.write(
-        "other/skills/z/SKILL.md", "---\nname: z\ndescription: Z.\n---\n\nz\n"
-    )
+    webdav.write("other/skills/z/SKILL.md", "---\nname: z\ndescription: Z.\n---\n\nz\n")
     kb = _live_config(
         webdav,
         tmp_path,
@@ -1228,9 +1261,7 @@ def _live_config(webdav, tmp_path, plugins, libraries):
 def _two_libraries(webdav, tmp_path):
     """``notes`` as ``_knowledge_base`` has it, and ``other``, a plugin in a
     folder of the same live source, in a library of its own."""
-    webdav.write(
-        "other/skills/z/SKILL.md", "---\nname: z\ndescription: Z.\n---\n\nz\n"
-    )
+    webdav.write("other/skills/z/SKILL.md", "---\nname: z\ndescription: Z.\n---\n\nz\n")
     return _live_config(
         webdav,
         tmp_path,
@@ -1729,9 +1760,7 @@ def test_a_publisher_that_raises_leaves_the_records_as_they_were(
     assert "and live again after it" in read_served(knowledge_base, URI)
 
 
-def test_a_reread_that_reads_a_new_export_is_abandoned(
-    webdav, tmp_path, monkeypatch
-):
+def test_a_reread_that_reads_a_new_export_is_abandoned(webdav, tmp_path, monkeypatch):
     """The root a moved plugin is added from is checked after it is read, not
     only before: a refresh that points the fetch at a new export in between
     leaves the re-read unserved, for the refresh to publish."""
@@ -2135,7 +2164,9 @@ def black_hole(webdav, monkeypatch):
             cache="live",
         )
         answering = live.client
-        monkeypatch.setattr(live, "client", lambda _, **kwargs: answering(void, **kwargs))
+        monkeypatch.setattr(
+            live, "client", lambda _, **kwargs: answering(void, **kwargs)
+        )
         monkeypatch.setattr(live, "TTL_SECONDS", 0.0)
         return knowledge_base
 

@@ -214,7 +214,9 @@ def test_a_previous_version_index_meets_the_hash_check(
     config = make_config(skills_dir)
     KnowledgeBase(config, cache)
 
-    assert sorted(seen) == sorted(key_of(config, n) for n in ("deepsource", "flatsource"))
+    assert sorted(seen) == sorted(
+        key_of(config, n) for n in ("deepsource", "flatsource")
+    )
 
 
 @pytest.mark.unit
@@ -253,7 +255,9 @@ def test_two_writers_in_the_same_directory_do_not_share_a_temp_name(
         names.append(name)
         return fd, name
 
-    monkeypatch.setattr("kubed.mcp_kb.catalogue.index.tempfile.mkstemp", recording_mkstemp)
+    monkeypatch.setattr(
+        "kubed.mcp_kb.catalogue.index.tempfile.mkstemp", recording_mkstemp
+    )
 
     _index().write(path)
     _index().write(path)

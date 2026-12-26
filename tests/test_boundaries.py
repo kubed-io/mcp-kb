@@ -37,9 +37,7 @@ PLUGINS_MODULES = (
     "kubed.mcp_kb.plugins",
     *(
         f"kubed.mcp_kb.plugins.{module.name}"
-        for module in pkgutil.iter_modules(
-            [str(REPO / "kubed" / "mcp_kb" / "plugins")]
-        )
+        for module in pkgutil.iter_modules([str(REPO / "kubed" / "mcp_kb" / "plugins")])
     ),
 )
 

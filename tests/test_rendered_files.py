@@ -63,7 +63,9 @@ EDITOR_HEAD = "---\nname: editor\ndescription: Edits in ${CLAUDE_SKILL_DIR}.\n--
 def _build(base):
     drawio = base / "drawio"
     _write(drawio, ".claude-plugin/plugin.json", json.dumps({"name": "drawio"}))
-    _write(drawio, "skills/editor/SKILL.md", EDITOR_HEAD + "\nIn ${CLAUDE_SKILL_DIR}.\n")
+    _write(
+        drawio, "skills/editor/SKILL.md", EDITOR_HEAD + "\nIn ${CLAUDE_SKILL_DIR}.\n"
+    )
     _write(drawio, "skills/editor/references/links.md", LINKS)
     _write(drawio, "skills/editor/references/UPPER.MD", "drawio:editor\n")
     _write(

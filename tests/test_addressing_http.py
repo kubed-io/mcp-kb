@@ -148,7 +148,9 @@ async def test_invalid_prefix_is_ignored(server_url):
 
 @pytest.mark.integration
 async def test_directory_hint_is_translated(server_url):
-    with pytest.raises(Exception, match=re.escape("skill://kb/flatsource/alpha/SKILL.md")):
+    with pytest.raises(
+        Exception, match=re.escape("skill://kb/flatsource/alpha/SKILL.md")
+    ):
         await read(server_url, "skill://flatsource/alpha", BOTH)
 
 
@@ -278,7 +280,9 @@ async def test_listing_descriptions_are_addressed(server_url):
     assert "kb+" not in rows["skill://flatsource/alpha/SKILL.md"]
     # N4: kubed-mcp's list_resources answers {"resources": rows}.
     tools = json.loads(
-        await tool(server_url, "list_resources", headers={**headers, "X-MCP-Resources": "off"})
+        await tool(
+            server_url, "list_resources", headers={**headers, "X-MCP-Resources": "off"}
+        )
     )["resources"]
     by_uri = {r["uri"]: r["description"] for r in tools}
     assert by_uri["skill://kb/flatsource/alpha/SKILL.md"] == ALPHA_DESCRIPTION
@@ -324,7 +328,9 @@ async def skills_request(url, method, headers, **params):
 
 @pytest.mark.integration
 async def test_skills_extension_with_the_prefix(server_url):
-    listed = (await skills_request(server_url, "skills/list", {**BOTH, **VIA_EXTENSION}))["skills"]
+    listed = (
+        await skills_request(server_url, "skills/list", {**BOTH, **VIA_EXTENSION})
+    )["skills"]
     assert listed
     for entry in listed:
         assert entry["uri"].startswith("skill://flatsource/")
@@ -379,7 +385,10 @@ def _served(knowledge_base):
     port = _free_port()
     server = uvicorn.Server(
         uvicorn.Config(
-            server_of(knowledge_base).http_app(), host="127.0.0.1", port=port, log_level="error"
+            server_of(knowledge_base).http_app(),
+            host="127.0.0.1",
+            port=port,
+            log_level="error",
         )
     )
     thread = threading.Thread(target=server.run, daemon=True)
@@ -418,10 +427,11 @@ async def test_every_served_scheme_is_prefixed_in_the_instructions(tmp_path):
                         "Ask agent://lib/agents/x.md or prompt://lib/p."
                     ),
                 }
-            ]
+            ],
         }
     )
     with _served(KnowledgeBase(config, tmp_path / "cache")) as url:
+
         async def told(headers):
             async with _client(url, headers) as client:
                 return client.instructions
@@ -518,12 +528,16 @@ async def _written(url, headers):
         return {
             "directory": json.dumps(listed["resources"]),
             "instructions": client.instructions,
-            "index": (await client.read_resource("skill://flatsource/_index.md"))[0].text,
-            "children": (
-                await client.read_resource("skill://flatsource/_index.json")
-            )[0].text,
+            "index": (await client.read_resource("skill://flatsource/_index.md"))[
+                0
+            ].text,
+            "children": (await client.read_resource("skill://flatsource/_index.json"))[
+                0
+            ].text,
             "template": template.description,
-            "prompt": (await client.get_prompt("flatsource_cite")).messages[0].content.text,
+            "prompt": (await client.get_prompt("flatsource_cite"))
+            .messages[0]
+            .content.text,
             "hint": str(hint.value),
         }
 

@@ -32,7 +32,10 @@ URIS = [
 PREFIX = {"Kb-Resource-Prefix": "kb+"}
 # Reads a scope narrows rather than hides: the leading folder holds what it admits.
 NARROWED = {
-    ("?tag=t", "prompt://lib/_index.md"): "prompt://lib/a: A folder of prompts in lib/a\n"
+    (
+        "?tag=t",
+        "prompt://lib/_index.md",
+    ): "prompt://lib/a: A folder of prompts in lib/a\n"
 }
 
 
@@ -60,7 +63,7 @@ def _two_libraries(tmp_path) -> KnowledgeBase:
                     lib.model_dump(mode="json", exclude_defaults=True)
                     for lib in other.libraries
                 ),
-            ]
+            ],
         }
     )
     return KnowledgeBase(both, tmp_path / "cache")
@@ -118,13 +121,17 @@ async def test_every_scope_reads_an_addition_or_an_absence(tmp_path):
 
 
 @pytest.mark.integration
-async def test_a_scoped_json_index_and_directory_hold_only_the_folder_in_scope(tmp_path):
+async def test_a_scoped_json_index_and_directory_hold_only_the_folder_in_scope(
+    tmp_path,
+):
     # PRM-63: under ?tag=t the leading folder lists plugin a alone, in every shape.
     kb = KnowledgeBase(_three(tmp_path), tmp_path / "cache")
     with serve_http(kb) as url:
         async with http_client(url + "?tag=t") as client:
             index = (await client.read_resource("prompt://lib/_index.json"))[0].text
-            listed = await request(client, "resources/directory/read", uri="prompt://lib")
+            listed = await request(
+                client, "resources/directory/read", uri="prompt://lib"
+            )
     for shape in (index, json.dumps(listed["resources"])):
         assert "prompt://lib/a" in shape, shape
         for out_of_scope in ("top.md", "prompt://lib/b", "house", "agent://"):
@@ -203,7 +210,9 @@ async def test_a_card_and_its_definition_carry_the_agents_address(tmp_path, head
     with serve_http(kb) as url:
         async with http_client(url, headers) as client:
             cards = (await ext_request(client, "agents/list"))["agents"]
-            got = await ext_request(client, "agents/get", name="drawio_diagrammer@extra")
+            got = await ext_request(
+                client, "agents/get", name="drawio_diagrammer@extra"
+            )
     assert {c["name"]: c["_meta"] for c in cards} == {
         name: {"io.kubed/agent": {"uri": uri}} for name, uri in CARD_URIS.items()
     }

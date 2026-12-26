@@ -187,7 +187,9 @@ async def test_the_token_is_never_logged_or_reported(kb_for, issuer, caplog):
         for credential in ("wrong", TOKEN, jwt):
             httpx.post(f"{base}/reindex", headers=bearer(credential))
             for path in OPEN:
-                bodies.append(httpx.get(f"{base}{path}", headers=bearer(credential)).text)
+                bodies.append(
+                    httpx.get(f"{base}{path}", headers=bearer(credential)).text
+                )
     for secret in (TOKEN, jwt):
         assert secret not in caplog.text
         assert not [body for body in bodies if secret in body]

@@ -513,9 +513,7 @@ def _plugin(base, rel, frontmatter, body, **plugin):
     write(root / rel, frontmatter, body)
     config = Config.model_validate(
         {
-            "plugins": [
-                {"name": "src", "source": f"file://{root}", **plugin}
-            ],
+            "plugins": [{"name": "src", "source": f"file://{root}", **plugin}],
             "libraries": [{"name": "lib", "plugins": ["src"]}],
         }
     )
@@ -530,8 +528,10 @@ def _manifested(base, rel, frontmatter, body, commands):
     return _plugin(base, rel, frontmatter, body)
 
 
-PENPOT = ("description: Work on a Penpot file.\nargument-hint: '[file] [board]'\n",
-          "Open the file named in the arguments.")
+PENPOT = (
+    "description: Work on a Penpot file.\nargument-hint: '[file] [board]'\n",
+    "Open the file named in the arguments.",
+)
 
 
 def test_a_manifests_command_is_claudes_wherever_it_sits(tmp_path):
@@ -613,12 +613,27 @@ def test_a_prompt_md_in_a_commands_tree_is_copilots(tmp_path):
 # table holds is the *class* -- every field each dialect reads, in the wrong
 # shapes YAML can hand it -- because the failure is not any one field.
 MALFORMED = [
-    ("own-arguments-boolean", "mcp-kb", "description: d\narguments: true\n", "arguments"),
+    (
+        "own-arguments-boolean",
+        "mcp-kb",
+        "description: d\narguments: true\n",
+        "arguments",
+    ),
     ("own-arguments-number", "mcp-kb", "description: d\narguments: 3\n", "arguments"),
     # A string iterates one character at a time: four arguments named a, p, p.
     ("own-arguments-scalar", "mcp-kb", "description: d\narguments: app\n", "arguments"),
-    ("own-arguments-numbers", "mcp-kb", "description: d\narguments:\n- 1\n- 2\n", "arguments"),
-    ("own-arguments-mapping", "mcp-kb", "description: d\narguments:\n  a: b\n", "arguments"),
+    (
+        "own-arguments-numbers",
+        "mcp-kb",
+        "description: d\narguments:\n- 1\n- 2\n",
+        "arguments",
+    ),
+    (
+        "own-arguments-mapping",
+        "mcp-kb",
+        "description: d\narguments:\n  a: b\n",
+        "arguments",
+    ),
     (
         "own-argument-name-mapping",
         "mcp-kb",
@@ -639,10 +654,30 @@ MALFORMED = [
     ),
     ("own-description-mapping", "mcp-kb", "description:\n  a: b\n", "description"),
     ("own-title-list", "mcp-kb", "description: d\ntitle: [a, b]\n", "title"),
-    ("claude-arguments-boolean", "claude", "description: d\narguments: true\n", "arguments"),
-    ("claude-arguments-number", "claude", "description: d\narguments: 3\n", "arguments"),
-    ("claude-arguments-numbers", "claude", "description: d\narguments:\n- 1\n- 2\n", "arguments"),
-    ("claude-arguments-mapping", "claude", "description: d\narguments:\n  a: b\n", "arguments"),
+    (
+        "claude-arguments-boolean",
+        "claude",
+        "description: d\narguments: true\n",
+        "arguments",
+    ),
+    (
+        "claude-arguments-number",
+        "claude",
+        "description: d\narguments: 3\n",
+        "arguments",
+    ),
+    (
+        "claude-arguments-numbers",
+        "claude",
+        "description: d\narguments:\n- 1\n- 2\n",
+        "arguments",
+    ),
+    (
+        "claude-arguments-mapping",
+        "claude",
+        "description: d\narguments:\n  a: b\n",
+        "arguments",
+    ),
     (
         "claude-hint-mapping",
         "claude",

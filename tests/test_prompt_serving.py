@@ -152,7 +152,9 @@ async def test_a_same_named_prompt_is_skipped_once(tmp_path):
     assert names == ["lib_debug"]
     [pid] = kb.status["plugins"]
     rows = [
-        r for r in kb.status["plugins"][pid]["skipped"] if r["path"] == "prompts/debug.md"
+        r
+        for r in kb.status["plugins"][pid]["skipped"]
+        if r["path"] == "prompts/debug.md"
     ]
     assert rows == [
         {
@@ -247,7 +249,9 @@ async def test_names_and_plugin_root_render_at_build_and_arguments_as_typed(tmp_
         tmp_path / "cache",
     )
     async with Client(server_of(kb)) as client:
-        got = await client.get_prompt("lib_cite", {"arguments": "${CLAUDE_PLUGIN_ROOT}"})
+        got = await client.get_prompt(
+            "lib_cite", {"arguments": "${CLAUDE_PLUGIN_ROOT}"}
+        )
     text = got.messages[0].content.text
     # P2: names and the plugin root at the build, the argument as typed.
     assert text == (

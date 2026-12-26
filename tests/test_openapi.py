@@ -211,7 +211,9 @@ def test_every_registered_route_kb_owns_is_documented(knowledge_base):
     temporarily (`@mcp.custom_route("/throwaway", methods=["GET"])`) and
     watching it fail before removing it again.
     """
-    registered = {route.path for route in server_of(knowledge_base)._additional_http_routes}
+    registered = {
+        route.path for route in server_of(knowledge_base)._additional_http_routes
+    }
     assert registered - PROBES - {"/openapi.yaml"} == set(build_spec()["paths"])
 
 
@@ -276,26 +278,67 @@ def test_each_status_documents_every_field_report_can_produce():
     """Every key `snapshot.status[...]` or `snapshot.stats(key)` can add."""
     schemas = build_spec()["components"]["schemas"]
     assert set(schemas["FetchStatus"]["properties"]) == {
-        "status", "built", "fingerprint", "live", "error", "revalidated",
-        "fetched", "cooling",
+        "status",
+        "built",
+        "fingerprint",
+        "live",
+        "error",
+        "revalidated",
+        "fetched",
+        "cooling",
     }
     assert set(schemas["PluginStatus"]["properties"]) == {
-        "status", "fetch", "root", "category", "tags", "keywords", "version",
-        "libraries", "skills", "prompts", "files", "agents", "rules", "built",
-        "error", "skipped", "notes", "corrected",
+        "status",
+        "fetch",
+        "root",
+        "category",
+        "tags",
+        "keywords",
+        "version",
+        "libraries",
+        "skills",
+        "prompts",
+        "files",
+        "agents",
+        "rules",
+        "built",
+        "error",
+        "skipped",
+        "notes",
+        "corrected",
     }
     assert set(schemas["LibraryStatus"]["properties"]) == {
-        "description", "categories", "plugins", "skills", "prompts", "files",
-        "agents", "rules", "error", "conflicts", "renamed", "unserved",
-        "dependencies", "unresolved",
+        "description",
+        "categories",
+        "plugins",
+        "skills",
+        "prompts",
+        "files",
+        "agents",
+        "rules",
+        "error",
+        "conflicts",
+        "renamed",
+        "unserved",
+        "dependencies",
+        "unresolved",
     }
 
 
 def test_health_documents_every_top_level_field():
     health = build_spec()["components"]["schemas"]["Health"]
     fields = {
-        "status", "generation", "built", "skills", "prompts", "agents", "rules",
-        "marketplaces", "libraries", "plugins", "fetches",
+        "status",
+        "generation",
+        "built",
+        "skills",
+        "prompts",
+        "agents",
+        "rules",
+        "marketplaces",
+        "libraries",
+        "plugins",
+        "fetches",
     }
     assert set(health["properties"]) == fields
     assert set(health["required"]) == fields
@@ -372,7 +415,11 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
     assert body["libraries"]["ghost"]["error"]
     assert body["libraries"]["needy"]["dependencies"] == {"deepsource": ["needy"]}
     assert body["libraries"]["needy"]["unresolved"] == [
-        {"plugin": "needy", "dependency": "nope", "reason": "no plugin named nope is declared"}
+        {
+            "plugin": "needy",
+            "dependency": "nope",
+            "reason": "no plugin named nope is declared",
+        }
     ]
     assert body["marketplaces"]["shop"]["name"] == "upstream"
     assert body["marketplaces"]["shop"]["skipped"]
@@ -453,11 +500,13 @@ async def test_a_failed_fetch_carries_only_its_status_and_error(every_status):
     is checked here rather than the field list, which a superset satisfies."""
     transport = httpx.ASGITransport(app=server_of(every_status).http_app())
     async with httpx.AsyncClient(transport=transport, base_url="http://kb") as http:
-        fetches = (await http.get("/health")).json()["components"]["catalogue"]["fetches"]
+        fetches = (await http.get("/health")).json()["components"]["catalogue"][
+            "fetches"
+        ]
 
-    assert [
-        set(info) for info in fetches.values() if info["status"] == "failed"
-    ] == [{"status", "error"}]
+    assert [set(info) for info in fetches.values() if info["status"] == "failed"] == [
+        {"status", "error"}
+    ]
     for info in fetches.values():
         if info["status"] != "failed":
             assert info["built"] and info["fingerprint"] is not None
@@ -499,8 +548,15 @@ async def test_health_counts_the_agents_and_validates(tmp_path):
 def test_an_unserved_agent_validates_against_the_library_schema():
     row = {"plugin": "extra@drawio", "path": "agents/a.md", "reason": "taken"}
     library = {
-        "description": "d", "categories": [], "plugins": [], "skills": 0,
-        "prompts": 0, "agents": 0, "rules": 0, "files": 0, "unserved": [row],
+        "description": "d",
+        "categories": [],
+        "plugins": [],
+        "skills": 0,
+        "prompts": 0,
+        "agents": 0,
+        "rules": 0,
+        "files": 0,
+        "unserved": [row],
         "renamed": {"diagrammer@extra": "drawio has diagrammer"},
     }
     validate("LibraryStatus", library)

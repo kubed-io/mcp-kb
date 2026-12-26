@@ -59,9 +59,15 @@ KINDS = [
     (LIBRARY_INDEX, ["skill://flatsource/_index.md", "skill://deepsource/_index.md"]),
     (
         FOLDER_INDEX,
-        ["skill://deepsource/plugin-a/_index.md", "skill://deepsource/plugin-b/_index.md"],
+        [
+            "skill://deepsource/plugin-a/_index.md",
+            "skill://deepsource/plugin-b/_index.md",
+        ],
     ),
-    (LIBRARY_JSON, ["skill://flatsource/_index.json", "skill://deepsource/_index.json"]),
+    (
+        LIBRARY_JSON,
+        ["skill://flatsource/_index.json", "skill://deepsource/_index.json"],
+    ),
     (
         FOLDER_JSON,
         [
@@ -221,7 +227,9 @@ async def test_a_read_after_a_miss_is_labelled_by_its_own_kind(knowledge_base, r
     assert await _labels(reader, reads) == {LIBRARY_INDEX: 1, None: 1}
 
 
-async def test_a_skills_own_file_is_not_labelled_by_a_kb_pattern(knowledge_base, reader):
+async def test_a_skills_own_file_is_not_labelled_by_a_kb_pattern(
+    knowledge_base, reader
+):
     app = _APPS[knowledge_base]
 
     async def reads():
@@ -348,7 +356,8 @@ async def test_a_served_read_marks_its_pattern(provider, pattern, uris):
 
 
 @pytest.mark.parametrize(
-    "uri", ["skill://flatsource/nope.md", "skill://nolib/_index.md", "skill://flatsource"]
+    "uri",
+    ["skill://flatsource/nope.md", "skill://nolib/_index.md", "skill://flatsource"],
 )
 async def test_a_miss_marks_nothing(provider, uri):
     served = _Served()

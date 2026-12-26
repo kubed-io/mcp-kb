@@ -1272,8 +1272,15 @@ def log_changes(before: dict[str, dict], after: dict[str, dict]) -> None:
     for name, now_ in after.get("libraries", {}).items():
         was = before.get("libraries", {}).get(name, {})
         watched = (
-            "skills", "prompts", "files", "agents", "rules", "error",
-            "conflicts", "renamed", "unserved",
+            "skills",
+            "prompts",
+            "files",
+            "agents",
+            "rules",
+            "error",
+            "conflicts",
+            "renamed",
+            "unserved",
         )
         if all(now_.get(k) == was.get(k) for k in watched):
             continue
@@ -1330,9 +1337,7 @@ class _Admitted:
     skipped: list[dict[str, str]]
 
 
-def _admit(
-    harvested: Harvest, refused: Mapping[str, str] | None = None
-) -> _Admitted:
+def _admit(harvested: Harvest, refused: Mapping[str, str] | None = None) -> _Admitted:
     """What of one plugin the address space has room for, and what it has not.
 
     Returns the skills and library files to serve, and a
@@ -1626,6 +1631,4 @@ def failed_fetch(key: str, error: str) -> FetchRecord:
 
 
 def failed_plugin(plugin: Plugin, error: str) -> Harvest:
-    return Harvest(
-        id=plugin.id, root=None, status="failed", error=error, built=now()
-    )
+    return Harvest(id=plugin.id, root=None, status="failed", error=error, built=now())

@@ -172,9 +172,7 @@ class ServedTrees:
         return root
 
 
-def plugin_root(
-    fetch_root: Path, subdir: str, moves: Mapping[str, str]
-) -> Path | None:
+def plugin_root(fetch_root: Path, subdir: str, moves: Mapping[str, str]) -> Path | None:
     """The plugin or marketplace root inside a materialised fetch, or None.
 
     ``subdir`` is upstream's path, as an operator or a publisher wrote it, and

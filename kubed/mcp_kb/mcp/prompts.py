@@ -37,6 +37,7 @@ if TYPE_CHECKING:
 # for its arguments and nothing else, so there is exactly one.
 ARGUMENTS = "arguments"
 
+
 class MCPFilePrompt(Prompt):
     """FastMCP's ``Prompt``, backed by a catalogue ``FilePrompt``.
 

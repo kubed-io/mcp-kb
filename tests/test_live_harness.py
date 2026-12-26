@@ -15,10 +15,19 @@ REPO = Path(__file__).resolve().parent.parent
 def test_the_live_checks_skip_without_a_url():
     run = subprocess.run(
         [
-            sys.executable, "-m", "pytest", "tests/live", "-q", "-rs",
-            "-p", "no:cacheprovider",
+            sys.executable,
+            "-m",
+            "pytest",
+            "tests/live",
+            "-q",
+            "-rs",
+            "-p",
+            "no:cacheprovider",
         ],
-        cwd=REPO, capture_output=True, text=True, check=False,
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert run.returncode == 0, run.stdout
     assert "a live check: needs --kb-url" in run.stdout

@@ -602,11 +602,19 @@ def test_a_category_and_a_tag_narrow_each_other():
 def test_select_keeps_the_plugins_a_selector_admits_in_order():
     here = config(
         plugins=[
-            {"name": "a", "source": "github://o/r", "category": "engineering",
-             "tags": ["runbooks", "oncall"]},
+            {
+                "name": "a",
+                "source": "github://o/r",
+                "category": "engineering",
+                "tags": ["runbooks", "oncall"],
+            },
             {"name": "b", "source": "github://o/r2", "category": "engineering"},
-            {"name": "c", "source": "github://o/r3", "category": "design",
-             "keywords": ["runbooks", "oncall"]},
+            {
+                "name": "c",
+                "source": "github://o/r3",
+                "category": "design",
+                "keywords": ["runbooks", "oncall"],
+            },
         ]
     )
     selector = Selector(categories=["engineering", "design"], tags=["runbooks,oncall"])

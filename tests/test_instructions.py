@@ -52,7 +52,11 @@ CUT = "3 of 4 skills are listed; every skill reads through its library's _index.
 def _resolved(resources="on", extensions=None, prefix=None, via="mcp", skills=None):
     """What kubed-mcp hands the hook; the real one always has ``skills``."""
     return SimpleNamespace(
-        resources=resources, extensions=extensions, prefix=prefix, via=via, skills=skills
+        resources=resources,
+        extensions=extensions,
+        prefix=prefix,
+        via=via,
+        skills=skills,
     )
 
 
@@ -248,7 +252,10 @@ def served(knowledge_base):
     """``knowledge_base`` on a loopback port: the headers only exist over HTTP."""
     port = _free_port()
     config = uvicorn.Config(
-        server_of(knowledge_base).http_app(), host="127.0.0.1", port=port, log_level="error"
+        server_of(knowledge_base).http_app(),
+        host="127.0.0.1",
+        port=port,
+        log_level="error",
     )
     server = uvicorn.Server(config)
     thread = threading.Thread(target=server.run, daemon=True)
@@ -799,7 +806,9 @@ def test_local_has_no_rules_line(tmp_path):
     cat = _catalogue(tmp_path, {LibraryText("lib", "L.", list_skills=False): ["x"]})
     folders = {"lib": Folders(rules=("lib",))}
     assert "Rules:" not in _build(cat, folders=folders, via="local")
-    assert "Rules: rule://lib/_index.md" in _build(cat, folders=folders, via="extension")
+    assert "Rules: rule://lib/_index.md" in _build(
+        cat, folders=folders, via="extension"
+    )
 
 
 @pytest.mark.unit
@@ -816,7 +825,9 @@ def test_folders_name_the_namespaces_serving_a_rule(tmp_path):
     kb = KnowledgeBase(_ruled(tmp_path), tmp_path / "cache")
     server_of(kb)
     assert kb.snapshot.folders() == {"lib": Folders(rules=("lib", "lib/a"))}
-    assert kb.snapshot.folders(Scope.parse(tags="t")) == {"lib": Folders(rules=("lib/a",))}
+    assert kb.snapshot.folders(Scope.parse(tags="t")) == {
+        "lib": Folders(rules=("lib/a",))
+    }
     assert kb.snapshot.folders(Scope.parse(library="else")) == {}
 
 
@@ -1027,7 +1038,11 @@ VIA_INPUTS = [
     ({"Kb-Via": "local"}, "", "local"),
     ({"X-MCP-Via": "extension"}, "", "extension"),
     ({}, "?via=local", "local"),
-    ({"Kb-Via": "extension", "X-MCP-Via": "local"}, "", "extension"),  # Kb- first (DLV-16)
+    (
+        {"Kb-Via": "extension", "X-MCP-Via": "local"},
+        "",
+        "extension",
+    ),  # Kb- first (DLV-16)
     ({"Kb-Via": "EXTENSION"}, "", "extension"),  # case-insensitive (SCP-3)
     ({"Kb-Via": "nonsense"}, "", "mcp"),
     ({}, "", "mcp"),
@@ -1348,12 +1363,18 @@ _FLAT_PROMPTS = "Prompts: prompt://flatsource/flatsource-prompts/_index.md"
 
 # case -> (query, headers, extension declared, expected text)
 MCP_TEXTS = {
-    "unscoped": ("", {}, False, f"[deepsource]\n{_DEEP}\n\n[flatsource]\n{_FLAT}\n\n" + RES_FOOTER),
+    "unscoped": (
+        "",
+        {},
+        False,
+        f"[deepsource]\n{_DEEP}\n\n[flatsource]\n{_FLAT}\n\n" + RES_FOOTER,
+    ),
     "flatsource": (
         "",
         {"Kb-Library": "flatsource"},
         False,
-        f"Skills (skill://flatsource/_index.md): alpha, beta\n{_FLAT_PROMPTS}\n\n" + RES_FOOTER,
+        f"Skills (skill://flatsource/_index.md): alpha, beta\n{_FLAT_PROMPTS}\n\n"
+        + RES_FOOTER,
     ),
     "deepsource": (
         "",
@@ -1385,8 +1406,10 @@ MCP_TEXTS = {
         "",
         {"Kb-Library": "flatsource"},
         True,
-        "Skills (skill://flatsource/_index.md): alpha, beta\n" + _FLAT_PROMPTS
-        + "\n\n" + RES_FOOTER,
+        "Skills (skill://flatsource/_index.md): alpha, beta\n"
+        + _FLAT_PROMPTS
+        + "\n\n"
+        + RES_FOOTER,
     ),
 }
 
@@ -1478,7 +1501,11 @@ def test_a_failing_build_with_a_count_answers_the_bare_footer(monkeypatch):
     [
         ({"Kb-Max": "3"}, CUT, False),
         ({"Kb-Max": "3", "Kb-Via": "extension"}, CUT, False),
-        ({"Kb-Max": "3", "Kb-Resource-Prefix": "kb+"}, CUT, True),  # same text, prefixed
+        (
+            {"Kb-Max": "3", "Kb-Resource-Prefix": "kb+"},
+            CUT,
+            True,
+        ),  # same text, prefixed
         (
             {"Kb-Library": "flatsource", "Kb-Max": "1"},
             "1 of 2 skills are listed; every skill reads through its library's _index.md.",

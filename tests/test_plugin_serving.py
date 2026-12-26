@@ -82,13 +82,19 @@ def market(
     _write(root, files)
     _write(
         root,
-        {".claude-plugin/marketplace.json": json.dumps({"name": name, "plugins": entries})},
+        {
+            ".claude-plugin/marketplace.json": json.dumps(
+                {"name": name, "plugins": entries}
+            )
+        },
     )
     markets = [{"name": name, "source": f"file://{root}"}, *(extra or [])]
     return Config.model_validate(
         {
             "marketplaces": markets,
-            "libraries": [{"name": m["name"], "marketplace": m["name"]} for m in markets],
+            "libraries": [
+                {"name": m["name"], "marketplace": m["name"]} for m in markets
+            ],
         }
     )
 
@@ -265,7 +271,9 @@ async def test_two_scopes_with_one_key_read_the_same_bytes(tmp_path, monkeypatch
     serving = serving_of(knowledge_base)
     keys = []
     for scope in (Scope.parse(library="lib"), Scope.parse(tags="t")):
-        monkeypatch.setattr("kubed.mcp_kb.mcp.skills.requested_scope", lambda s=scope: s)
+        monkeypatch.setattr(
+            "kubed.mcp_kb.mcp.skills.requested_scope", lambda s=scope: s
+        )
         keys.append(serving.view().key)
     assert keys[0] == keys[1] != EMPTY
 
@@ -344,7 +352,9 @@ async def test_a_refused_add_is_a_conflict(tmp_path, monkeypatch):
         with pytest.raises(MCPError):
             await client.read_resource("skill://lib/b/sb/SKILL.md")
         index = await _text(client, "skill://lib/_index.md")
-        names = [a["name"] for a in (await ext_request(client, "agents/list"))["agents"]]
+        names = [
+            a["name"] for a in (await ext_request(client, "agents/list"))["agents"]
+        ]
         listing = await ext_request(client, "skills/list")
         refused = await _agent_miss(client, "lib_gb")
         absent = await _agent_miss(client, "lib_nobody")
@@ -544,7 +554,9 @@ async def test_a_skill_holding_a_hidden_path_is_served_without_it(
     assert "skill://lib/vault/SKILL.md" in index
     assert {f["path"] for f in manifest["files"]} == {"SKILL.md", "ref.md"}
     assert "lib/vault" in [s.address for s in knowledge_base.catalogue.visible_skills()]
-    lines = [r.getMessage() for r in caplog.records if r.name == "kubed.mcp_kb.mcp.skills"]
+    lines = [
+        r.getMessage() for r in caplog.records if r.name == "kubed.mcp_kb.mcp.skills"
+    ]
     assert lines == []
     seen = json.dumps([listing, manifest, index, folder, entry, knowledge_base.status])
     assert "SECRET" not in seen
@@ -607,7 +619,9 @@ async def test_a_skill_kb_did_not_find_is_not_served(tmp_path, caplog, monkeypat
             async with Client(server_of(knowledge_base)) as again:
                 await ext_request(again, "skills/list")
     assert {entry["uri"] for entry in listing["skills"]} == {"skill://lib/kit/SKILL.md"}
-    lines = [r.getMessage() for r in caplog.records if r.name == "kubed.mcp_kb.mcp.skills"]
+    lines = [
+        r.getMessage() for r in caplog.records if r.name == "kubed.mcp_kb.mcp.skills"
+    ]
     assert lines == ["skill lib/other is not served: kb did not find it"]
 
 
@@ -627,7 +641,9 @@ async def test_a_misnamed_folder_claimed_first_takes_the_address(tmp_path, caplo
     )
     config = Config.model_validate(
         {
-            "plugins": [{"name": "lib", "source": f"file://{root}", "skills": ["./extra"]}],
+            "plugins": [
+                {"name": "lib", "source": f"file://{root}", "skills": ["./extra"]}
+            ],
             "libraries": [{"name": "lib", "plugins": ["lib"]}],
         }
     )

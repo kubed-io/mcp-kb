@@ -366,4 +366,3 @@ def library_files(root: Path, globs: Globs, skill_dirs: Sequence[Path]) -> list[
         for f in files(root, "files", globs)
         if not any(f == d or d in f.parents for d in skills)
     ]
-

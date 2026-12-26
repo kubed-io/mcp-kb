@@ -754,9 +754,7 @@ class SkillServing:
             else tuple(root / rel for rel in snapshot.rule_files.get(plugin.id, ()))
         )
         stamp = _stamp(snapshot, tuple(skills), (*agents, *prompts, *rules))
-        return _Watch(
-            tuple(skills), agents, stamp, root, commands=prompts, rules=rules
-        )
+        return _Watch(tuple(skills), agents, stamp, root, commands=prompts, rules=rules)
 
     def _clean(self, text: str, plugin: Plugin, read_from: Path | None = None) -> str:
         """A kubed-mcp message with no cache path and no credential in it.

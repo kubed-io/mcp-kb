@@ -228,7 +228,12 @@ PLUGIN_STATUS = {
         "`listed`: no library holds the plugin, so nothing of it was fetched."
     ),
     "required": [
-        "status", "fetch", "category", "tags", "keywords", "libraries",
+        "status",
+        "fetch",
+        "category",
+        "tags",
+        "keywords",
+        "libraries",
     ],
     # HTTP-52: a listed plugin was never fetched, so it has no root.
     "if": {"properties": {"status": {"const": "listed"}}},
@@ -454,8 +459,7 @@ MARKETPLACE_STATUS = {
         ),
         "name": _field(
             "string",
-            "Present when the catalogue's own `name` differs from the "
-            "configured one.",
+            "Present when the catalogue's own `name` differs from the configured one.",
         ),
     },
 }
@@ -469,8 +473,17 @@ HEALTH = {
         "failed request."
     ),
     "required": [
-        "status", "generation", "built", "skills", "prompts", "agents", "rules",
-        "marketplaces", "libraries", "plugins", "fetches",
+        "status",
+        "generation",
+        "built",
+        "skills",
+        "prompts",
+        "agents",
+        "rules",
+        "marketplaces",
+        "libraries",
+        "plugins",
+        "fetches",
     ],
     "properties": {
         "status": {"type": "string", "const": "ok"},
@@ -484,9 +497,7 @@ HEALTH = {
         "rules": _field("integer", "Rules currently served, across libraries."),
         "marketplaces": {
             "type": "object",
-            "additionalProperties": {
-                "$ref": "#/components/schemas/MarketplaceStatus"
-            },
+            "additionalProperties": {"$ref": "#/components/schemas/MarketplaceStatus"},
             "description": "One entry per configured marketplace, keyed by name.",
         },
         "libraries": {

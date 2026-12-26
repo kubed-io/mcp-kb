@@ -110,7 +110,11 @@ def test_the_sketch_config_parses(tmp_path):
     config = load_file(write(tmp_path, SKETCH))
 
     assert [s.name for s in config.sources] == ["nextcloud", "github"]
-    assert [p.name for p in config.plugins] == ["drive", "team-notes", "homelab-prompts"]
+    assert [p.name for p in config.plugins] == [
+        "drive",
+        "team-notes",
+        "homelab-prompts",
+    ]
     assert [lib.name for lib in config.libraries] == [
         "penpot",
         "grafana",
@@ -191,9 +195,7 @@ def test_an_undeclared_source_name_is_a_key_error(tmp_path):
 
 
 def test_a_file_source_needs_no_auth_and_no_scheme_entry(tmp_path):
-    config = load_file(
-        write(tmp_path, "sources:\n- name: local\n  url: file:///srv\n")
-    )
+    config = load_file(write(tmp_path, "sources:\n- name: local\n  url: file:///srv\n"))
     assert config.source("local").backend == "file"
 
 
@@ -220,9 +222,7 @@ def test_a_refused_load_carries_no_unscrubbed_context(tmp_path):
 
 def test_a_relative_file_url_is_refused(tmp_path):
     with pytest.raises(ConfigError, match="absolute"):
-        load_file(
-            write(tmp_path, "sources:\n- name: a\n  url: file://relative/path\n")
-        )
+        load_file(write(tmp_path, "sources:\n- name: a\n  url: file://relative/path\n"))
 
 
 @pytest.mark.parametrize("name", ["Bad", "-a", "a-", "a" * 65, "a/b", ".."])
@@ -665,9 +665,7 @@ def test_duplicate_source_names_are_refused(tmp_path):
 
 
 def test_duplicate_plugin_names_are_refused(tmp_path):
-    text = (
-        "plugins:\n- name: a\n  source: file:///a\n- name: a\n  source: file:///b\n"
-    )
+    text = "plugins:\n- name: a\n  source: file:///a\n- name: a\n  source: file:///b\n"
     with pytest.raises(ConfigError, match="duplicate"):
         load_file(write(tmp_path, text))
 
@@ -951,7 +949,9 @@ def test_kb_serves_stdio_or_http_alone(transport):
 
 def test_a_files_transport_is_refused_by_its_file(tmp_path):
     path = write(tmp_path, "transport: sse\n")
-    with pytest.raises(ConfigError, match=re.escape(f"transport (file {path}): kb serves")):
+    with pytest.raises(
+        ConfigError, match=re.escape(f"transport (file {path}): kb serves")
+    ):
         load(["--config-file", str(path)], environ={})
 
 
@@ -1007,7 +1007,10 @@ def test_log_level_reads_case_insensitively_and_a_flag_beats_it():
 @pytest.mark.unit
 def test_graceful_timeout_is_a_server_item():
     assert load([], environ={}).config.server.graceful_timeout == 15
-    assert load([], environ={"GRACEFUL_TIMEOUT": "30"}).config.server.graceful_timeout == 30
+    assert (
+        load([], environ={"GRACEFUL_TIMEOUT": "30"}).config.server.graceful_timeout
+        == 30
+    )
     flagged = load(["--graceful-timeout", "5"], environ={"GRACEFUL_TIMEOUT": "30"})
     assert flagged.config.server.graceful_timeout == 5
 
@@ -1017,8 +1020,16 @@ def test_the_schema_is_the_composed_one():
     assert published == config_schema(*SECTIONS, AuthSettings, OidcSettings)
     props = published["properties"]
     assert {
-        "sources", "plugins", "libraries", "cache_dir",
-        "transport", "server", "telemetry", "delivery", "auth", "oidc",
+        "sources",
+        "plugins",
+        "libraries",
+        "cache_dir",
+        "transport",
+        "server",
+        "telemetry",
+        "delivery",
+        "auth",
+        "oidc",
     } <= set(props)
     assert "serving" not in props
     assert (
@@ -1028,10 +1039,12 @@ def test_the_schema_is_the_composed_one():
     ) == ("stdio", "TRANSPORT", "--transport")
     assert props["transport"]["enum"] == ["stdio", "http", "sse", "streamable-http"]
     assert (props["sources"]["env"], props["sources"]["arg"]) == (
-        "KB_SOURCES", "--sources"
+        "KB_SOURCES",
+        "--sources",
     )
     assert (props["cache_dir"]["env"], props["cache_dir"]["arg"]) == (
-        "CACHE_DIR", "--cache-dir"
+        "CACHE_DIR",
+        "--cache-dir",
     )
     server = published["$defs"]["Server"]["properties"]
     assert server["host"]["default"] == "0.0.0.0"

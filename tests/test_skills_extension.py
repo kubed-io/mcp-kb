@@ -40,7 +40,8 @@ class ExtensionParams(RequestParams):
 
 async def request(client, method, **params):
     return await client.session.send_request(
-        types.Request(method=method, params=ExtensionParams(**params)), TypeAdapter(dict)
+        types.Request(method=method, params=ExtensionParams(**params)),
+        TypeAdapter(dict),
     )
 
 
@@ -73,13 +74,17 @@ async def test_discovery_get_and_verified_reads(skills_dir, mode):
                 result = await client.read_resource(resource["uri"])
                 data = result[0].text.encode("utf-8")
                 assert resource["size"] == len(data)
-                assert resource["digest"] == f"sha256:{hashlib.sha256(data).hexdigest()}"
+                assert (
+                    resource["digest"] == f"sha256:{hashlib.sha256(data).hexdigest()}"
+                )
 
 
 async def test_fastmcps_client_reads_every_skill_and_verifies_it(skills_dir):
     """``read_skill`` checks every file against the entry's digest (MD-59)."""
     server = extension_kb(make_config(skills_dir), skills_dir / "cache")
-    async with Client(server_of(server), extensions=[SkillsClientExtension()]) as client:
+    async with Client(
+        server_of(server), extensions=[SkillsClientExtension()]
+    ) as client:
         entries = await client.list_skills()
         assert len(entries) == 4
         for entry in entries:
@@ -114,7 +119,11 @@ async def test_the_manifest_the_entry_and_the_read_are_one_set_of_bytes(skills_d
             assert "${CLAUDE_" not in text
             assert "\r" not in text
             assert resource["digest"] == _sha(text) == hashes[resource["uri"]]["hash"]
-            assert resource["size"] == len(text.encode()) == hashes[resource["uri"]]["size"]
+            assert (
+                resource["size"]
+                == len(text.encode())
+                == hashes[resource["uri"]]["size"]
+            )
 
 
 async def test_a_skill_holding_a_dot_file_is_offered_without_it(skills_dir):
@@ -139,7 +148,9 @@ async def test_direct_get_needs_no_listing_and_follows_refresh(skills_dir):
     async with Client(server_of(server)) as client:
         before = (await request(client, "skills/get", uri=ALPHA))["skill"]
         path = skills_dir / "flatsource" / "alpha" / "SKILL.md"
-        path.write_text(path.read_text() + "\nUpdated instructions.\n", encoding="utf-8")
+        path.write_text(
+            path.read_text() + "\nUpdated instructions.\n", encoding="utf-8"
+        )
         server.refresh(force=True)
         after = (await request(client, "skills/get", uri=ALPHA))["skill"]
         assert before["resources"] != after["resources"]
@@ -178,13 +189,16 @@ async def test_a_skill_folder_is_a_directory_with_its_indexes(skills_dir):
         listed = await request(client, "resources/directory/read", uri=root)
         uris = [r["uri"] for r in listed["resources"]]
         assert uris == [f"{root}/SKILL.md", f"{root}/references"]
-        inner = await request(client, "resources/directory/read", uri=f"{root}/references")
+        inner = await request(
+            client, "resources/directory/read", uri=f"{root}/references"
+        )
         assert [r["uri"] for r in inner["resources"]] == [f"{root}/references/a.md"]
         index = json.loads((await client.read_resource(f"{root}/_index.json"))[0].text)
         assert index == listed["resources"]
-        assert f"{root}/references/a.md: A" in (
-            await client.read_resource(f"{root}/references/_index.md")
-        )[0].text
+        assert (
+            f"{root}/references/a.md: A"
+            in (await client.read_resource(f"{root}/references/_index.md"))[0].text
+        )
         with pytest.raises(MCPError, match=r"references/_index\.md to list it"):
             await client.read_resource(f"{root}/references")
         with pytest.raises(MCPError, match="Directory not found"):
@@ -270,8 +284,13 @@ async def test_http_scope_and_header_precedence(server_url):  # noqa: F811
     async with Client(transport) as client:
         listing = await request(client, "skills/list")
         assert len(listing["skills"]) == 2
-        assert all(s["uri"].startswith("skill://flatsource/") for s in listing["skills"])
-        for uri in ("skill://deepsource/plugin-a/gamma/SKILL.md", "skill://missing/nope/SKILL.md"):
+        assert all(
+            s["uri"].startswith("skill://flatsource/") for s in listing["skills"]
+        )
+        for uri in (
+            "skill://deepsource/plugin-a/gamma/SKILL.md",
+            "skill://missing/nope/SKILL.md",
+        ):
             with pytest.raises(MCPError) as error:
                 await request(client, "skills/get", uri=uri)
             # Out of scope and absent fail identically (SCP-24).
@@ -345,7 +364,9 @@ async def test_every_child_a_directory_names_is_readable(server_url, headers):  
                 if child["mimeType"] == "inode/directory":
                     todo.append(child["uri"])
                 else:
-                    assert (await client.read_resource(child["uri"]))[0].text is not None
+                    assert (await client.read_resource(child["uri"]))[
+                        0
+                    ].text is not None
         assert seen
         for absent in ("skill://nope", "skill://flatsource/nope"):
             with pytest.raises(MCPError, match="Directory not found"):
@@ -385,7 +406,9 @@ async def test_the_mirror_reads_what_resources_read_does(server_url):  # noqa: F
             tool = await client.call_tool("read_resource", {"uri": uri})
             read = await client.read_resource(uri)
             assert tool.content[0].text == read[0].text
-        index = (await client.read_resource("skill://flatsource/alpha/_index.md"))[0].text
+        index = (await client.read_resource("skill://flatsource/alpha/_index.md"))[
+            0
+        ].text
         assert index.startswith("skill://kb/flatsource/alpha/SKILL.md: ")
 
 
@@ -479,7 +502,9 @@ async def _alpha_named(skills_dir, description: str, prefix: str | None) -> bool
     return any("flatsource/alpha" in u for u in named)
 
 
-@pytest.mark.parametrize(("prefix", "kept"), [("kb+", False), ("a+", True), (None, True)])
+@pytest.mark.parametrize(
+    ("prefix", "kept"), [("kb+", False), ("a+", True), (None, True)]
+)
 async def test_a_skill_one_prefix_cannot_build_is_named_nowhere_under_it(
     skills_dir, prefix, kept
 ):
@@ -526,7 +551,9 @@ async def test_instructions_name_no_skill_a_prefix_leaves_out(skills_dir):
             )
             async with Client(transport) as client:
                 [line] = [
-                    x for x in client.instructions.splitlines() if x.startswith("Skills (")
+                    x
+                    for x in client.instructions.splitlines()
+                    if x.startswith("Skills (")
                 ]
             assert ("alpha" in line) is named
             assert "beta" in line
@@ -760,9 +787,7 @@ async def test_the_rewriter_writes_no_view(tmp_path):
     (root / "x.md").write_text("x\n")
     config = Config.model_validate(
         {
-            "plugins": [
-                {"name": "flatsource", "source": f"file://{root}"}
-            ],
+            "plugins": [{"name": "flatsource", "source": f"file://{root}"}],
             "libraries": [{"name": "flatsource", "plugins": ["flatsource"]}],
         }
     )
