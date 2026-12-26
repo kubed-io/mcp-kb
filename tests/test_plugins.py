@@ -18,6 +18,7 @@ from kubed.mcp_kb.plugins import (
 from kubed.mcp_kb.plugins.address import parse_address
 from kubed.mcp_kb.plugins.manifest import (
     Components,
+    Dependency,
     Manifest,
     read_components,
     read_manifest,
@@ -260,16 +261,17 @@ def test_marketplace_fetches_are_the_libraries_that_have_a_catalog():
     named plugins has no catalog to read and must not appear."""
     here = config(
         plugins=[{"name": "mine", "source": "github://o/r"}],
+        marketplaces=[{"name": "grafana", "source": "github://grafana/skills?ref=v1"}],
         libraries=[
-            {"name": "grafana", "source": "github://grafana/skills?ref=v1"},
+            {"name": "grafana", "marketplace": "grafana"},
             {"name": "kubed", "plugins": ["mine"]},
         ],
     )
     found = marketplace_fetches(here)
 
     assert list(found) == ["grafana"]
-    library, fetch, address = found["grafana"]
-    assert library is here.library("grafana")
+    market, fetch, address = found["grafana"]
+    assert market is here.marketplace("grafana")
     assert fetch == fetch_for(here, parse_address("github://grafana/skills?ref=v1"))
     assert address.path == "grafana/skills"
 
@@ -464,6 +466,79 @@ def test_an_unparsable_manifest_is_an_error(tmp_path):
     (tmp_path / "plugin.json").write_text("{not json")
     with pytest.raises(ValueError, match=r"plugin\.json"):
         read_manifest(tmp_path)
+
+
+def test_a_manifests_dependencies_are_read(tmp_path):
+    root = manifest(
+        tmp_path,
+        {
+            "dependencies": [
+                "modeling",
+                "core@kit",
+                {"name": "x", "marketplace": "m", "version": "^1"},
+                {"name": "y"},
+            ]
+        },
+    )
+    read = read_manifest(root).components
+
+    assert read.dependencies == (
+        Dependency("modeling"),
+        Dependency("core", "kit"),
+        Dependency("x", "m"),
+        Dependency("y"),
+    )
+    assert read.notes == ()
+
+
+def test_a_bad_dependency_item_is_dropped_with_a_note(tmp_path):
+    root = manifest(
+        tmp_path,
+        {
+            "dependencies": [
+                "ok",
+                7,
+                "Not A Name",
+                "a@",
+                "https://u:tok@example.com/x",
+                "x@https://u:tok@example.com",
+                {"marketplace": "m"},
+                {"name": "z", "marketplace": 3},
+                {"name": "z", "marketplace": ""},
+            ]
+        },
+    )
+    read = read_manifest(root).components
+
+    assert read.dependencies == (Dependency("ok"),)
+    assert read.notes == tuple(
+        f"dependencies item {n} is not a plugin name" for n in range(2, 10)
+    )
+
+
+def test_dependencies_that_are_not_a_list_fail_the_manifest(tmp_path):
+    with pytest.raises(ValueError, match="dependencies must be a list"):
+        read_manifest(manifest(tmp_path, {"dependencies": "modeling"}))
+
+
+def test_the_manifests_dependencies_come_before_the_entrys(tmp_path):
+    from dataclasses import replace
+
+    from kubed.mcp_kb.catalogue.snapshot import with_manifest
+
+    root = manifest(tmp_path, {"dependencies": ["a", "c"]})
+    entry = read_components({"dependencies": ["b", "a"]})
+    listed = replace(
+        plugin(), entry=entry, dependencies=entry.dependencies, marketplace="m"
+    )
+
+    completed, _ = with_manifest(listed, root)
+
+    assert completed.dependencies == (
+        Dependency("a"),
+        Dependency("c"),
+        Dependency("b"),
+    )
 
 
 # -- selectors -----------------------------------------------------------------

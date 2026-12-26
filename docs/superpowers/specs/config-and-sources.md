@@ -2,8 +2,8 @@
 
 The config file and the backends it names: how the file is read and validated, how a credential
 is referenced, how a source turns an address into a directory on this machine, and how that
-directory is kept current. What a plugin or a library selects out of a source is
-[plugins-and-libraries.md](plugins-and-libraries.md); the wire shape of `/health` and `/reindex`
+directory is kept current. What a plugin or a marketplace reads out of a source, and what a
+library picks, is [plugins-and-libraries.md](plugins-and-libraries.md); the wire shape of `/health` and `/reindex`
 is [http-and-tools.md](http-and-tools.md).
 
 ## Running it
@@ -63,10 +63,13 @@ the config file with CONFIG_FILE`. `--config` is an unknown flag (CFG-7).
 
 ## The config file
 
-**CFG-4.** The file is YAML with three optional top-level lists `sources`, `plugins` and
-`libraries`, a `cache_dir`, a `transport`, and the mappings `server`, `telemetry` (CFG-15) and
-`delivery` (CFG-19). An empty file, or none, is a valid config with all three lists empty, kb's run defaults,
-and every telemetry signal off.
+**CFG-4.** The file is YAML with four optional top-level lists `sources`,
+`marketplaces`, `plugins` and `libraries`, a `cache_dir`, a `transport`, and the mappings `server`,
+`telemetry` (CFG-15), `delivery` (CFG-19), `auth` (CFG-22) and `oidc` (CFG-23). An empty file, or
+none, is a valid config with all four lists empty, kb's run defaults, every telemetry signal off
+and no sign-in.
+
+Mismatch: the code takes no `auth` or `oidc` (CFG-22, CFG-23).
 
 ```yaml
 sources:
@@ -82,8 +85,8 @@ libraries:
 
 **CFG-5.** A key the schema does not define, at any level, is a config error, never ignored.
 
-**CFG-6.** Every source, plugin and library `name` matches `^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$`
-and is unique within its own list.
+**CFG-6.** Every source, marketplace, plugin and library `name` matches
+`^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$` and is unique within its own list.
 
 **CFG-7.** The whole config is validated before anything is fetched. A file that cannot be read,
 is not YAML or fails validation exits with code 2 and `mcp-kb: the config did not load:` on
@@ -173,13 +176,13 @@ delivery:
 
 ## Sign-in
 
-**CFG-22.** *(proposed)* Beside CFG-4's mappings, the config takes an optional `auth` mapping:
-kubed-mcp's `auth` section (its AUTH-3), with the one item `token`, set by `AUTH_TOKEN` and
-`--auth-token` (CFG-1). It is unset by default. The token is a credential: it never reaches a log,
-an error, the index, `/health` or a served body, and a config error that names it does not quote
-it (CFG-8). A blank value leaves it unset; an empty one given in code is a config error.
+**CFG-22.** *(proposed)* The optional `auth` mapping is kubed-mcp's `auth` section (its AUTH-3),
+with the one item `token`, set by `AUTH_TOKEN` and `--auth-token` (CFG-1). It is unset by
+default. The token is a credential: it never reaches a log, an error, the index, `/health` or a
+served body, and a config error that names it does not quote it (CFG-8). A blank value leaves it
+unset; an empty one given in code is a config error.
 
-**CFG-23.** *(proposed)* The config takes an optional `oidc` mapping: kubed-mcp's `oidc` section
+**CFG-23.** *(proposed)* The optional `oidc` mapping is kubed-mcp's `oidc` section
 (its AUTH-4), with `issuer`, `audience`, `jwks_uri`, `roles` and `roles_claim`, each set by its
 `OIDC_*` variable and `--oidc-*` flag (CFG-1). `issuer`, `audience` and `jwks_uri` are set
 together or not at all; one or two of them set is a config error that names the missing ones, and
@@ -215,7 +218,7 @@ changes only them rebuilds no fetch. Who gets in is HTTP-23's and HTTP-54's.
 
 ## Addresses and fetches
 
-**SRC-4.** A plugin's or a marketplace library's `source` is an address; its grammar is in
+**SRC-4.** A plugin's or a marketplace's `source` is an address; its grammar is in
 [plugins-and-libraries.md](plugins-and-libraries.md).
 
 **SRC-5.** An address scheme is a declared source's name or `file`, which needs no source entry.
@@ -424,15 +427,15 @@ fingerprints like a plain tree.
 **SRC-35.** The catalogue is built before the server binds its port.
 
 **SRC-36.** Boot reuses `index.json` only when the server reads its format version and its config
-hash equals that of the parsed config, so formatting and comments do not count. The hash covers
-`sources`, `plugins` and `libraries` alone, so editing `transport`, `server`, `cache_dir`, `telemetry` or
+hash equals that of the parsed config, so formatting and comments do not count. The
+hash covers `sources`, `marketplaces`, `plugins` and `libraries` alone, so editing `transport`, `server`, `cache_dir`, `telemetry` or
 `delivery` costs no refetch. The server writes version 12. It also
 reads version 11, for its `fetches` alone, ignoring its `plugins`, until every deployment has
 written 12.
 
 **SRC-37.** From a reused index, boot keeps each `ok` or `stale` fetch record whose tree is on
-disk, and builds the rest. Every plugin is harvested again from its fetch's tree, which touches no
-network.
+disk, and builds the rest. Every held plugin (LIB-42) is harvested again from its fetch's tree,
+which touches no network.
 
 **SRC-38.** Boot takes no fingerprints. The first background pass, started with the server,
 fingerprints every fetch.
@@ -440,8 +443,8 @@ fingerprints every fetch.
 **SRC-39.** A fetch that fails at boot is recorded `failed` and everything else is served, except
 as SRC-41 says.
 
-**SRC-40.** Deleting the cache costs one full fetch of everything at the next boot, and nothing
-else.
+**SRC-40.** Deleting the cache costs one full fetch of every marketplace and every held plugin at
+the next boot, and nothing else.
 
 **SRC-41.** A fetch built at boot whose server refuses its credentials exits the process with code
 3 and the error on stderr. A fetch kept from the index is not built and cannot.
@@ -477,9 +480,10 @@ outside boot is handled the same way. With no tree on disk, the fetch is `failed
 **SRC-47.** A rebuild that ends in the status and error the record already holds is not a change,
 and a pass with no change leaves the generation where it is.
 
-**SRC-48.** On a change, every plugin is harvested again from its tree on disk, every marketplace
-is re-read from disk, any fetch a marketplace starts needing is built, and a snapshot with the
-next generation replaces the served one in one assignment. So a marketplace entry on another
+**SRC-48.** On a change, every marketplace is re-read from disk, the libraries pick
+again (LIB-4), any fetch a held plugin (LIB-42) starts needing is built, every held plugin is
+harvested again from its tree on disk, and a snapshot with the next generation replaces the served one in one
+assignment. So a marketplace entry on another
 repository serves its edited `skills`, `commands`, `agents` or `git-subdir` `path` though its own
 fetch did not move. A request in flight finishes on the snapshot it started with.
 

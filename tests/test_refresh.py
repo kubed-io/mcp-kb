@@ -292,8 +292,9 @@ def cross_repo(tmp_path):
         {
             "sources": [{"name": "lab", "url": f"git+file://{tmp_path}"}],
             "plugins": [{"name": "own", "source": f"file://{tmp_path / 'own'}"}],
+            "marketplaces": [{"name": "up", "source": "lab://market"}],
             "libraries": [
-                {"name": "up", "source": "lab://market"},
+                {"name": "up", "marketplace": "up"},
                 {"name": "own", "plugins": ["own"]},
             ],
         }

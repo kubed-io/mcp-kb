@@ -35,7 +35,7 @@ def knowledge_base(skills_dir, cache):
 
 
 @pytest.fixture
-def every_status(skills_dir, cache, monkeypatch):
+def every_status(skills_dir, cache, monkeypatch, tmp_path_factory):
     """A catalogue holding one fetch of each status at once, and every plugin
     and library shape.
 
@@ -47,8 +47,14 @@ def every_status(skills_dir, cache, monkeypatch):
     not there, so it never had a tree and is `failed`, which carries `status`
     and `error` and nothing else, and its plugin fails with it. `clash` serves
     `flatsource`'s tree again in the same library, as files at the addresses of
-    `flatsource`'s skills, so that library carries a `conflicts` entry; `ghost` names a marketplace plugin that does not exist,
-    so its library carries an `error`. A document checked against nothing but
+    `flatsource`'s skills, so that library carries a `conflicts` entry; `loose`
+    is in no library, so it is `listed`; `ghost` names a marketplace plugin that does not exist,
+    so its library carries an `error`; `shop`'s catalogue is named `upstream`
+    and skips its one entry, so its marketplace carries `name` and `skipped`.
+    `needy`'s manifest depends on `deepsource`, which resolves, and on `nope`,
+    which no declared plugin answers to, so its library carries both
+    `dependencies` and `unresolved`.
+    A document checked against nothing but
     a healthy body says nothing about the shapes an operator actually goes to
     `/health` for.
     """
@@ -64,10 +70,34 @@ def every_status(skills_dir, cache, monkeypatch):
             "version": "1",
         }
     )
+    # In no library, so never harvested: `listed`, with no root (HTTP-52).
+    raw["plugins"].append({"name": "loose", "source": f"file://{skills_dir / 'nope'}"})
     raw["libraries"].append({"name": "gone", "plugins": ["gone"]})
     flatsource = next(lib for lib in raw["libraries"] if lib["name"] == "flatsource")
     flatsource["plugins"].append("clash")
+    # Declared, as LIB-3 asks, at `gone`'s missing directory: no new fetch.
+    raw["marketplaces"].append(
+        {"name": "ghost", "source": f"file://{skills_dir / 'nope'}"}
+    )
     raw["libraries"].append({"name": "ghost", "plugins": ["nope@ghost"]})
+    needy = tmp_path_factory.mktemp("needy")
+    (needy / "skills" / "needy-skill").mkdir(parents=True)
+    (needy / "skills" / "needy-skill" / "SKILL.md").write_text(
+        "---\nname: needy-skill\ndescription: Needs others.\n---\n\nBody.\n"
+    )
+    (needy / ".claude-plugin").mkdir()
+    (needy / ".claude-plugin" / "plugin.json").write_text(
+        '{"name": "needy", "dependencies": ["deepsource", "nope"]}'
+    )
+    raw["plugins"].append({"name": "needy", "source": f"file://{needy}"})
+    raw["libraries"].append({"name": "needy", "plugins": ["needy"]})
+    # A catalogue named apart from its marketplace, skipping its one entry.
+    market = tmp_path_factory.mktemp("market")
+    (market / ".claude-plugin").mkdir()
+    (market / ".claude-plugin" / "marketplace.json").write_text(
+        '{"name": "upstream", "plugins": [{"name": "cli", "source": {"source": "npm"}}]}'
+    )
+    raw["marketplaces"].append({"name": "shop", "source": f"file://{market}"})
     # A file named like an index: `deepsource` serves on, and lists it skipped.
     (skills_dir / "deepsource" / "shared" / "_index.md").write_text("not an index\n")
     knowledge_base = KnowledgeBase(Config.model_validate(raw), cache)
@@ -178,16 +208,19 @@ def test_each_status_documents_every_field_report_can_produce():
     }
     assert set(schemas["LibraryStatus"]["properties"]) == {
         "description", "categories", "plugins", "skills", "prompts", "files",
-        "agents", "error", "skipped", "conflicts", "renamed", "unserved",
+        "agents", "error", "conflicts", "renamed", "unserved", "dependencies",
+        "unresolved",
     }
 
 
 def test_health_documents_every_top_level_field():
-    props = set(build_spec()["components"]["schemas"]["Health"]["properties"])
-    assert props == {
+    health = build_spec()["components"]["schemas"]["Health"]
+    fields = {
         "status", "generation", "built", "skills", "prompts", "agents",
-        "libraries", "plugins", "fetches",
+        "marketplaces", "libraries", "plugins", "fetches",
     }
+    assert set(health["properties"]) == fields
+    assert set(health["required"]) == fields
 
 
 def test_reindex_extends_health_with_rebuilt():
@@ -248,14 +281,29 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
         "stale",
         "failed",
     }
-    assert {info["status"] for info in body["plugins"].values()} == {"ok", "failed"}
+    assert {info["status"] for info in body["plugins"].values()} == {
+        "ok",
+        "failed",
+        "listed",
+    }
     assert body["plugins"]["deepsource"]["skipped"]
     assert body["plugins"]["clash"]["version"] == "1"
     # I4: `clash` is declared `skills: []`, so the plugin layer never adds it.
     assert body["plugins"]["clash"]["prompts"] == 0
     assert body["libraries"]["flatsource"]["conflicts"]
     assert body["libraries"]["ghost"]["error"]
+    assert body["libraries"]["needy"]["dependencies"] == {"deepsource": ["needy"]}
+    assert body["libraries"]["needy"]["unresolved"] == [
+        {"plugin": "needy", "dependency": "nope", "reason": "no plugin named nope is declared"}
+    ]
+    assert body["marketplaces"]["shop"]["name"] == "upstream"
+    assert body["marketplaces"]["shop"]["skipped"]
     validate("Health", body)
+    # HTTP-52: only a `listed` row may go without a `root`.
+    for status in ("ok", "failed"):
+        row = next(r for r in body["plugins"].values() if r["status"] == status)
+        with pytest.raises(jsonschema.ValidationError, match="'root'"):
+            validate("PluginStatus", {k: v for k, v in row.items() if k != "root"})
 
     schemas = build_spec()["components"]["schemas"]
     assert set(body) == set(schemas["Health"]["properties"])
@@ -263,6 +311,7 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
         ("fetches", "FetchStatus"),
         ("plugins", "PluginStatus"),
         ("libraries", "LibraryStatus"),
+        ("marketplaces", "MarketplaceStatus"),
     ):
         for info in body[part].values():
             assert set(info) <= set(schemas[schema]["properties"]), (part, info)

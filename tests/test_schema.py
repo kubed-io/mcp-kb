@@ -128,6 +128,7 @@ def test_help_names_every_item_and_exits_0(capsys):
     for flag, env in [
         ("--config-file", "CONFIG_FILE"),
         ("--sources", "KB_SOURCES"),
+        ("--marketplaces", "KB_MARKETPLACES"),
         ("--cache-dir", "CACHE_DIR"),
         ("--port", "PORT"),
         ("--telemetry-profiles", "TELEMETRY_PROFILES"),

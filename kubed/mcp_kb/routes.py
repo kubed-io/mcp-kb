@@ -65,8 +65,9 @@ def register(mcp: QuickMCP, knowledge_base: KnowledgeBase) -> None:
         """Rebuild every fetch now, and report the catalogue that results.
 
         Unauthenticated on purpose. This server is read-only, and the endpoint
-        takes no input: it re-reads exactly the fetches the config already
-        names, which the background loop would re-read on its own anyway. There
+        takes no input: it re-reads exactly this generation's fetches, the
+        marketplaces' and the held plugins' (HTTP-12), which the background
+        loop would re-read on its own anyway. There
         is nothing here to authorise that the config has not already decided.
         The response is the catalogue report plus ``rebuilt``, the fetch keys actually
         rebuilt this pass -- with ``force=True`` that is every fetch that did

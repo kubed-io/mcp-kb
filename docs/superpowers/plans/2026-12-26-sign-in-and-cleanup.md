@@ -6,7 +6,8 @@
 > as Dr K wrote them, and his answers to this plan's four questions (D5, D7, D8, D10). It changes
 > an earlier decision: mcp-kb had no sign-in by design, and Dr K asked on 2026-12-26 for
 > selenium-flow, Hotline and mcp-kb to sign in the same way. Each sub-issue writes its own step
-> plan; this one holds the decisions and the order. Nothing here is built yet.
+> plan; this one holds the decisions and the order. `main` was merged in after #191 (the epic
+> #190) landed there on 2026-12-26; its rows sit beside these. Nothing here is built yet.
 
 **Goal:** mcp-kb can ask callers to sign in, with the same settings as selenium-flow and Hotline,
 and stays open unless somebody sets them. A known bug, a missing count and the formatting go
@@ -58,8 +59,7 @@ below. The HTTP numbers start at 54 because the epic #190 (PR #191) takes the th
   one for each plugin, one for each `rule://` address, skipped rules counted out, and the existing
   fields unchanged (HTTP-57).
 - **D9. Formatting last (Dr K).** #182 formats every file once, so it comes after everything else
-  here and after #191 is in `main` and merged into `issue-186`. Before that it would put #191 in
-  conflict.
+  here. #191, which it would have put in conflict, is in `main` and merged into `issue-186`.
 - **D10. `/health` shows its whole report to anybody (Dr K).** A stranger reads library, plugin
   and fetch names, never a file's contents (HTTP-56). kb's `CatalogueHealth` reads no caller.
 
@@ -116,14 +116,15 @@ and SKL-45 as reworded.
   Endpoints page if it carries the schema. A test serves a plugin in two libraries and one with a
   rule file the plugin layer skips.
 - `AGENTS.md`'s `/health` paragraph names the rule count; a changelog line under Added.
-- #191 adds `marketplaces` beside `agents` in `health.py` and in HTTP-8's table: whichever merges
-  second takes both lines.
+- `rules` goes beside `agents`, before the `marketplaces` that #191 added in `health.py`, as in
+  HTTP-8's table. A `listed` plugin (HTTP-52) has no `rules`, as it has no other count, so
+  `PluginStatus` does not require it there.
 - Overtakes no other open issue.
 
 ### Wave 2: #182, format the code and check it in CI
 
-Starts once wave 1 has merged into `issue-186`, #191 is in `main`, and `main` is merged into
-`issue-186`.
+Starts once wave 1 has merged into `issue-186`. #191 is already in `main` and merged here; merge
+`main` again first if it has moved.
 
 - `pyproject.toml`: a ruff floor and `[tool.ruff.format]` that keeps ruff away from Markdown, as
   Hotline has it.
@@ -144,4 +145,4 @@ Starts once wave 1 has merged into `issue-186`, #191 is in `main`, and `main` is
 The epic's pull request is marked ready once all four have ended, #182 included. Then it is
 checked against D1 to D10 and the epic's done-when: nothing set is as open as before; a token or an
 issuer refuses a stranger on `/mcp`; no test carries an `xfail` mark; CI checks the formatting.
-#172, the fifth part, merged into `main` by itself and is not on this branch.
+#172, the fifth part, merged into `main` by itself before this branch began, so nothing of it is built here.

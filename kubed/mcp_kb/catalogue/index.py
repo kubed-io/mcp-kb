@@ -3,8 +3,9 @@
 A ``FetchRecord`` is one materialised tree -- a clone, a copy, a directory --
 and the fingerprint it had, which is the expensive thing: building one is a
 network round trip. Nothing harvested out of a tree is written. A boot and a
-refresh harvest every plugin again from the trees on disk, which is a local
-walk and the one way a harvest cannot outlive the lists that chose it (SRC-48).
+refresh harvest every held plugin (LIB-42) again from the trees on disk, which
+is a local walk and the one way a harvest cannot outlive the lists that chose
+it (SRC-48).
 
 ``Index`` is a frozen dataclass whose one mapping field is a plain ``dict``.
 Python does not stop a caller from mutating a dict reached through a frozen
@@ -140,14 +141,16 @@ class Index:
 def config_hash(config: Config) -> str:
     """A stable fingerprint of the config, independent of key order.
 
-    It reads the three lists alone (SRC-36): ``transport``, ``server``, ``cache_dir``,
+    It reads the four lists alone (SRC-36): ``transport``, ``server``, ``cache_dir``,
     ``telemetry`` and ``delivery`` say how the process runs and reports, not
     what it serves, so changing one must not discard a warm index. The bytes
     are the ones the root alone dumped before it was composed, so an index
     written then is still this config's.
     """
     payload = json.dumps(
-        config.model_dump(mode="json", include={"sources", "plugins", "libraries"}),
+        config.model_dump(
+            mode="json", include={"sources", "marketplaces", "plugins", "libraries"}
+        ),
         sort_keys=True,
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()

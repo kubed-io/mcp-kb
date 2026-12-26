@@ -145,11 +145,12 @@ the option. Without it the re-read checks skip.
 
 To run them against a deployment:
 
-- Add the libraries `live`, `live-other`, `clash` and `clash-appended` to its config, with each
-  `file://@ROOT@/tests/fixtures/live...` source rewritten as
-  `<its git source>://kubed-io/mcp-kb//tests/fixtures/live...?ref=<sha>`. Leave out the `dav`
-  source, the `dav-kit` plugin and the `dav` library: a deployment has no share the checks can
-  edit, and `dav` alone fails validation because `dav-kit` is declared in `plugins:`.
+- Add the marketplaces `live` and `live-other` and the libraries `live`, `live-other`, `clash` and
+  `clash-appended` to its config, with each marketplace's `file://@ROOT@/tests/fixtures/live...`
+  source rewritten as `<its git source>://kubed-io/mcp-kb//tests/fixtures/live...?ref=<sha>`.
+  Leave out the `dav` source, the `dav-kit` plugin and the `dav` library: a deployment has no
+  share the checks can edit, and `dav` alone fails validation because `dav-kit` is declared in
+  `plugins:`.
 - Push the fixtures first, because a ref names a pushed commit.
 - Run with `--kb-url` set to kb's own URL, never a gateway's: one check reads the `serverInfo` kb
   itself answers with.
