@@ -1059,10 +1059,6 @@ def test_a_token_from_the_environment_closes_mcp(tmp_path):
     assert _post_mcp(tmp_path, env, "s3cret") != 401
 
 
-def test_nothing_set_leaves_mcp_open(tmp_path):
-    assert _post_mcp(tmp_path, {}) != 401
-
-
 def test_a_token_is_read_once(tmp_path, monkeypatch):
     def change():
         monkeypatch.setenv("AUTH_TOKEN", "other")

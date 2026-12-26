@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Sign in, off by default:** set `AUTH_TOKEN`, the `OIDC_*` issuer or both, and `/mcp` and `/reindex` ask for a bearer.
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

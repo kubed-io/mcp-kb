@@ -180,7 +180,8 @@ def test_the_pygit2_floor_has_the_api_the_git_source_calls():
 def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
     """The floor is the oldest kubed-mcp with what kb counts on, the ceiling a break.
 
-    0.16.0 is the release that serves a body line that is only an `@` include as the
+    0.17.0 is the sign-in, `auth.token` and `oidc`, which kb loads and which close
+    `/mcp` and `/reindex`. 0.16.0 is the release that serves a body line that is only an `@` include as the
     file's text, as SKL-25 and PRM-12 say. 0.15.0 is the first whose rules are always
     on or scoped by paths, which the wiki's Rules section is written against. 0.14.0
     is the first release that supports Python 3.15, which the image runs on: its
