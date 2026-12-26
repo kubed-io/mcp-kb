@@ -97,7 +97,8 @@ HTTP-51 (the marketplace map).
   marketplace's entry count and description.
 - `health.py` and `spec/builder.py`: `MarketplaceStatus`; `PluginStatus`'s description names
   `<entry>@<marketplace>`.
-- `examples/config.yaml` moves its four libraries to `marketplaces:` with `library: true`; the
+- `examples/config.yaml` declares its four marketplaces under `marketplaces:`, and keeps its four
+  libraries written out with `marketplace:`, since each sets keys of its own (D2, LIB-40); the
   wiki pages that describe a library's `source` (Libraries, Plugins, Sources, Config-File,
   How-It-Works, Home, Operations, Skills, and `notes/Configuration.notes.md`) follow, and so does
   AGENTS.md (the `config.py` and `examples/config.yaml` layout rows, and the `/health` paragraph's
@@ -162,3 +163,7 @@ None open.
   to Dr K, and wave 2 proposed as its own sub-issue.
 - 2026-12-26: Dr K took all three recommendations (D10 to D12), kept the other calls, and filed
   wave 2. LIB-41's and PLG-17's `Unsettled:` lines are gone; SCP-14 is marked. #189 starts next.
+- 2026-12-26: #189's spec and plan approved (its plan:
+  `2026-12-26-marketplaces-top-level.md`, seven tasks; it adds a row on its branch for a
+  marketplace's error, logged once). Wave 1's example-config line corrected to follow D2. #192's
+  spec is ready; its approval waits until #189 has merged.
