@@ -71,6 +71,20 @@ from .request import requested_scope
 
 TEMPLATE_URI = "skill://{library}/{+path}"
 
+
+def as_prefixed(catalogue: Catalogue, p: str | None) -> Catalogue:
+    """``catalogue`` as the request's gateway prefix ``p`` leaves it (SKL-69).
+
+    No prefix, no check: the catalogue as it is. Under one, the skills whose
+    description the prefix takes past the limit are left out, measured with
+    the writer kubed-mcp writes the prefix with. This is the one writer
+    ``Catalogue.under`` memoises a prefix's answer for.
+    """
+    if p is None:
+        return catalogue
+    return catalogue.under(p, lambda text: prefixed(text, p))
+
+
 TEMPLATE_DESCRIPTION = (
     "A skill, index or file this server serves: {library} is a library's name"
     " and {path} a path below it. Start at skill://{library}/_index.md;"
@@ -176,8 +190,8 @@ class CatalogueProvider(Provider):
     async def _get_resource(
         self, uri: str, version: VersionSpec | None = None
     ) -> Resource | None:
-        catalogue = self._catalogue()
         p = prefix()
+        catalogue = as_prefixed(self._catalogue(), p)
         name = uri.removeprefix(SCHEME)
         parent, _, last = uri.rpartition("/")
         if last == INDEX_JSON:
@@ -220,7 +234,7 @@ class CatalogueProvider(Provider):
         else, a skill's own folders included, which are the skill provider's.
         """
         p = prefix()
-        entries = self._catalogue().directory(uri, requested_scope())
+        entries = as_prefixed(self._catalogue(), p).directory(uri, requested_scope())
         if entries is None:
             return None
         return [
@@ -309,7 +323,9 @@ class NameTheFileToRead(Middleware):
                 and "%2f" not in received.lower()
                 and not climbs(received)
             ):
-                hint = self._catalogue().hint(address, requested_scope())
+                hint = as_prefixed(self._catalogue(), p).hint(
+                    address, requested_scope()
+                )
             if hint is not None:
                 # On the read_resource tool this is the address as sent, dot
                 # segments and all, as kubed-mcp names a miss; on resources/read

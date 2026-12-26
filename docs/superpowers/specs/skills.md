@@ -531,10 +531,7 @@ none of kb's indexes, hints or instructions' skill names under that prefix (SKL-
 for any other reason is still named in them, and kb's rewritten names under a prefix may name
 either.
 
-Mismatch: the code names one that fails for its description in kb's indexes, hints and
-instructions' skill names under that prefix too.
-
-**SKL-69.** *(proposed)* kb works out for itself which skills a request's prefix takes past SKL-45's
+**SKL-69.** kb works out for itself which skills a request's prefix takes past SKL-45's
 1024 characters: a skill whose `description` as served, which is its frontmatter's as written
 (SKL-60), is longer than 1024 characters once `kubed.mcp.gateway.prefixed` writes that prefix into
 it, as the plugin layer does (SKL-41). Under that prefix such a skill is treated as absent by

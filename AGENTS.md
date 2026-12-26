@@ -313,10 +313,12 @@ one set of bytes:
   earlier plugin serves included. A live re-read narrows the catalogue again
   and logs what it changed, as a refresh does: on the first request after a
   background pass moved a file, the view re-reads before kb's state and
-  kubed-mcp's are pinned (SKL-37), so that request serves the edit. What it
-  cannot cover is a skill that fails
-  one view's build alone (N15): that one is still named in kb's indexes under
-  that view.
+  kubed-mcp's are pinned (SKL-37), so that request serves the edit. Under a
+  prefix, kb's indexes, hints and the instructions' skill names also leave out
+  a skill whose description that prefix takes past 1024 characters (SKL-69),
+  read through `as_prefixed` in `mcp/resources.py`. A skill a prefix breaks
+  any other way is still named there (N15), and so is a skill named by kb's
+  rewritten names.
 
 A served prompt's file reads, unlisted, at `prompt://<namespace>/<place>`, the place being its path
 below the commands folder it was read from, or the path its manifest lists it by (PRM-63), and an

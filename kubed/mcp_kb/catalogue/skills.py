@@ -51,6 +51,10 @@ class Skill:
     ``category`` and ``tags`` are the plugin's, copied here so a scope is a
     question the skill answers by itself. ``live`` is whether its fetch is
     ``cache: live``, so a reader knows which files to revalidate.
+
+    ``description`` has its whitespace collapsed, for kb's indexes;
+    ``written_description`` is the frontmatter's value as parsed, which is
+    what the plugin layer measures against its limit (SKL-69).
     """
 
     name: str
@@ -64,6 +68,7 @@ class Skill:
     tags: frozenset[str] = frozenset()
     library_categories: frozenset[str] = frozenset()
     live: bool = False
+    written_description: str = ""
 
     @property
     def address(self) -> str:
@@ -108,17 +113,19 @@ def load_skills(
     skills: list[Skill] = []
     for skill_dir in dirs:
         meta = _frontmatter(skill_dir / harvest.MAIN_FILE)
+        written = str(meta.get("description", ""))
         skills.append(
             Skill(
                 name=str(meta.get("name") or skill_dir.name),
                 library=library,
                 folder=folder,
-                description=" ".join(str(meta.get("description", "")).split()),
+                description=" ".join(written.split()),
                 path=skill_dir,
                 plugin=plugin.id,
                 root=root,
                 category=plugin.category,
                 tags=plugin.labels,
+                written_description=written,
             )
         )
     return skills
