@@ -189,15 +189,13 @@ fetched and completed in turn.
 Mismatch: the code fetches every plugin and completes it by its manifest before any library picks,
 and appends no dependency.
 
-**LIB-5.** *(proposed)* The selector runs over declared plugins in config order, then every
+**LIB-5.** The selector runs over declared plugins in config order, then every
 marketplace's entries in `marketplaces:` order, so a selector can gather entries from any
 marketplace.
-Mismatch: the code takes the marketplaces in library order.
 
-**LIB-6.** *(proposed)* A `plugins` item `<entry>@<marketplace>` that matches no plugin is an `error`
+**LIB-6.** A `plugins` item `<entry>@<marketplace>` that matches no plugin is an `error`
 on the library, `no plugin named '<id>'; <marketplace> publishes: <names>` (the list is left off
 when that marketplace publishes nothing). The rest of the library serves.
-Mismatch: the code reads the name after `@` as a library's.
 
 ## The selector
 
@@ -228,10 +226,8 @@ these keys. Any other key fails the config.
 | `source` | an address (PLG-3) | required |
 | `library` | boolean (LIB-40) | `false` |
 
-**LIB-10.** *(proposed)* A marketplace's root is its fetch's tree joined with its address's
+**LIB-10.** A marketplace's root is its fetch's tree joined with its address's
 subdir.
-Mismatch: the code calls a library with a `source` a marketplace library, and takes the root from
-that `source`.
 
 **LIB-40.** A marketplace with `library: true` is also a library of its name, as if
 `libraries:` held `{name: <marketplace>, marketplace: <marketplace>}` with every other key at its
@@ -268,13 +264,13 @@ carries an `error` in `/health` (HTTP-51). A library whose `marketplace` it is c
 
 Mismatch: the code puts the error on the library whose `source` it is.
 
-**LIB-13.** *(proposed)* Each entry becomes a plugin with id `<entry name>@<marketplace>`, the
+**LIB-13.** Each entry becomes a plugin with id `<entry name>@<marketplace>`, the
 marketplace's configured `name` (LIB-41), and with the entry's `name`, `description` (`""` unless a
 string), `category` (a string or none), `tags` and `keywords` (lists; non-string items dropped, any
 other type read as empty) and `version`, which the plugin's own `plugin.json` overrides when it sets
-one (PLG-17). Other entry fields are ignored, except as LIB-14, LIB-31 and PLG-28 say.
-Mismatch: the code's id names the library whose `source` the marketplace is, and it ignores an
-entry's `dependencies`.
+one (PLG-17). Other entry fields are ignored, except as LIB-14 and LIB-31 say. *(proposed)* An entry's
+dependencies are read as PLG-28 says.
+Mismatch: the code ignores an entry's dependencies.
 
 **LIB-14.** An entry's `skills`, `commands`, `agents` and `mcpServers` are read as a manifest's are
 (PLG-15, PLG-16), except that a wrong type skips the entry (LIB-19) rather than failing it, and its
@@ -291,12 +287,11 @@ sets `files`.
 | `{source: url, url, sha\|ref}` | the repository below a declared git source whose URL prefixes `url`, chosen by LIB-44 |
 | `{source: git-subdir, url, path, sha\|ref}` | as `url`, with `path` as the subdir |
 
-**LIB-44.** *(proposed)* For a `github`, `url` or `git-subdir` entry, the declared git source is the
+**LIB-44.** For a `github`, `url` or `git-subdir` entry, the declared git source is the
 marketplace's own one, the source its address's scheme names, when that one fits (its URL is
 `https://github.com`, or prefixes `url`), and otherwise the first declared source that fits, in
 config order. So a private marketplace read through a source with `auth` fetches its entries on
 that host through the same source.
-Mismatch: the code takes the first declared source that fits, whichever marketplace asks.
 
 **LIB-16.** A string source drops `.` segments. Its `..` segments may climb back only through what
 it added, never above the marketplace's subdir.

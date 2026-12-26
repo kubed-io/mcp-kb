@@ -549,3 +549,79 @@ def test_a_blank_marketplace_description_defers_to_metadata(tmp_path):
         "plugins": [],
     }
     assert read(tmp_path, catalog).description == "Meta words."
+
+
+# -- read by name, through its own source first (LIB-13, LIB-41, LIB-44) --------
+
+TWO_HOSTS = {
+    "sources": [
+        {"name": "pub", "url": "git+https://github.com"},
+        {"name": "priv", "url": "git+https://github.com"},
+    ]
+}
+
+
+def read_at(tmp_path, source, entries, *, name="talent", **extra):
+    """Entries read from a marketplace called ``name`` at ``source``."""
+    here = config(**{**TWO_HOSTS, **extra})
+    address = parse_address(source)
+    marketplace(tmp_path, {"name": "other", "plugins": entries})
+    return read_marketplace(
+        tmp_path,
+        marketplace=MarketplaceConfig(name=name, source=source),
+        fetch=fetch_for(here, address),
+        address=address,
+        config=here,
+    )
+
+
+def test_an_entry_id_names_its_marketplace(tmp_path):
+    catalog = read_at(
+        tmp_path, "pub://org/market", [{"name": "grafana", "source": "./"}]
+    )
+
+    plugin = only(catalog)
+    assert plugin.id == "grafana@talent"
+    assert plugin.marketplace == "talent"
+
+
+ENTRIES = [
+    {"name": "g", "source": {"source": "github", "repo": "org/x"}},
+    {"name": "u", "source": {"source": "url", "url": "https://github.com/org/x"}},
+    {
+        "name": "s",
+        "source": {
+            "source": "git-subdir",
+            "url": "https://github.com/org/x",
+            "path": "sub",
+        },
+    },
+]
+
+
+def test_a_marketplace_entry_goes_through_its_own_source_first(tmp_path):
+    private = read_at(tmp_path, "priv://org/market", ENTRIES)
+    public = read_at(tmp_path, "pub://org/market", ENTRIES)
+
+    assert [p.fetch.key for p in private.plugins] == ["priv://org/x"] * 3
+    assert [p.fetch.key for p in public.plugins] == ["pub://org/x"] * 3
+
+
+def test_a_file_marketplace_takes_the_first_source_that_fits(tmp_path):
+    catalog = read_at(tmp_path, f"file://{tmp_path}", ENTRIES[:1])
+
+    assert only(catalog).fetch.key == "pub://org/x"
+
+
+def test_an_own_source_that_does_not_fit_falls_back(tmp_path):
+    catalog = read_at(
+        tmp_path,
+        "gl://org/market",
+        ENTRIES,
+        sources=[
+            {"name": "pub", "url": "git+https://github.com"},
+            {"name": "gl", "url": "git+https://gitlab.example.com"},
+        ],
+    )
+
+    assert [p.fetch.key for p in catalog.plugins] == ["pub://org/x"] * 3

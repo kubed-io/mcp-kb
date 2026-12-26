@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from ..catalogue.harvest import readable
-from ..config import NAME
+from ..config import BUILTIN_SCHEMES, NAME
 from . import Fetch, Globs, Plugin, fetch_for
 from .address import Address, parse_address
 from .manifest import Components, read_components
@@ -89,6 +89,7 @@ def read_marketplace(
     ``address`` travels with ``fetch`` because an entry's relative source is
     relative to the *marketplace's* own subdirectory, not to the tree root.
     """
+    own = None if address.scheme in BUILTIN_SCHEMES else config.source(address.scheme)
     path = find_marketplace(root)
     if path is None:
         looked = ", ".join(MARKETPLACE_FILES)
@@ -116,6 +117,7 @@ def read_marketplace(
                     fetch=fetch,
                     address=address,
                     config=config,
+                    own=own,
                 )
             )
         except _Skip as skip:
@@ -143,6 +145,7 @@ def _plugin(
     fetch: Fetch,
     address: Address,
     config: Config,
+    own: SourceConfig | None,
 ) -> Plugin:
     if not isinstance(raw, dict):
         raise _Skip("an entry must be an object")
@@ -156,7 +159,7 @@ def _plugin(
     if not isinstance(name, str) or not re.fullmatch(NAME, name):
         raise _Skip(f"{name!r} is not a plugin name")
     where, subdir = _where(
-        raw.get("source"), fetch=fetch, address=address, config=config
+        raw.get("source"), fetch=fetch, address=address, config=config, own=own
     )
     return Plugin(
         id=f"{name}@{marketplace.name}",
@@ -177,7 +180,12 @@ def _plugin(
 
 
 def _where(
-    source: object, *, fetch: Fetch, address: Address, config: Config
+    source: object,
+    *,
+    fetch: Fetch,
+    address: Address,
+    config: Config,
+    own: SourceConfig | None,
 ) -> tuple[Fetch, str]:
     """The fetch and subdir one entry's ``source`` names.
 
@@ -185,7 +193,9 @@ def _where(
     what makes a seven-entry catalog one clone. Every other form names a
     repository, which has to be one of *our* declared sources: a catalog does
     not get to introduce a host, because a host is where credentials and a
-    refresh interval are configured.
+    refresh interval are configured. The marketplace's own source, when it fits,
+    is the one chosen (LIB-44), so a private marketplace's entries on its host
+    go through the credential it was read with.
     """
     if isinstance(source, str):
         return fetch, _join(address.subdir, source)
@@ -198,7 +208,7 @@ def _where(
         repo = source.get("repo")
         if not isinstance(repo, str) or not repo:
             raise _Skip("a github entry needs a repo")
-        declared = _declared(config, "https://github.com")
+        declared = _declared(config, "https://github.com", own)
         if declared is None:
             raise _Skip("no source for github.com is declared")
         return _fetch(config, declared, repo, ref), ""
@@ -206,7 +216,7 @@ def _where(
         url = source.get("url")
         if not isinstance(url, str) or not url:
             raise _Skip(f"a {kind} entry needs a url")
-        found = _under(config, url)
+        found = _under(config, url, own)
         if found is None:
             raise _Skip(f"no source for {_host(url)} is declared")
         declared, path = found
@@ -251,28 +261,39 @@ def _host(url: str) -> str:
     return urlsplit(url).hostname or "that url"
 
 
-def _declared(config: Config, url: str) -> SourceConfig | None:
-    """The declared git source that *is* this host, e.g. github.com."""
-    for source in config.sources:
+def _declared(
+    config: Config, url: str, own: SourceConfig | None
+) -> SourceConfig | None:
+    """The git source that *is* this host, e.g. github.com: the marketplace's
+    own when it does, else the first declared one that does."""
+    for source in _candidates(config, own):
         if source.backend == "git" and _base(source) == url:
             return source
     return None
 
 
-def _under(config: Config, url: str) -> tuple[SourceConfig, str] | None:
+def _under(
+    config: Config, url: str, own: SourceConfig | None
+) -> tuple[SourceConfig, str] | None:
     """The declared git source this URL sits under, and the path below it.
 
     A trailing ``.git`` goes: it is a spelling of the same repository, and the
     path is what the fetch key is built from -- so a catalogue writing
     ``https://github.com/o/r.git`` shares its clone with a plugin somebody
     declared as ``github://o/r``, instead of cloning it a second time and
-    reporting a second fetch in ``/health``.
+    reporting a second fetch in ``/health``. The marketplace's own source is
+    tried before the rest.
     """
-    for source in config.sources:
+    for source in _candidates(config, own):
         base = _base(source)
         if source.backend == "git" and url.startswith(f"{base}/"):
             return source, url[len(base) + 1 :].removesuffix(".git")
     return None
+
+
+def _candidates(config: Config, own: SourceConfig | None) -> list[SourceConfig]:
+    """The sources an entry may go through: the marketplace's own, then config order."""
+    return [own, *config.sources] if own is not None else list(config.sources)
 
 
 def _base(source: SourceConfig) -> str:

@@ -12,7 +12,6 @@ import os
 from pathlib import Path
 
 import httpx
-import pygit2
 import pytest
 from fastmcp import Client
 
@@ -29,11 +28,9 @@ from kubed.mcp_kb.catalogue.uris import uri_for
 from kubed.mcp_kb.config import Config
 from kubed.mcp_kb.mcp.pins import what_is_wrong
 from kubed.mcp_kb.mcp.scope import Scope
-from tests.conftest import fake_plugin, server_of
+from tests.conftest import commit_all, fake_plugin, server_of
 
 pytestmark = pytest.mark.unit
-
-SIGNATURE = pygit2.Signature("Test", "test@example.com", 1700000000, 0)
 
 
 def _write(root, rel, text):
@@ -44,21 +41,6 @@ def _write(root, rel, text):
 
 def _skill(root, rel, name):
     _write(root, f"{rel}/SKILL.md", f"---\nname: {name}\ndescription: {name}.\n---\n")
-
-
-def _commit(root, message="seed"):
-    """Commit everything under ``root``, initialising the repository if need be."""
-    try:
-        repo = pygit2.Repository(str(root))
-        parents = [repo.head.target]
-    except pygit2.GitError:
-        repo = pygit2.init_repository(str(root), bare=False, initial_head="main")
-        parents = []
-    repo.index.add_all()
-    repo.index.write()
-    repo.create_commit(
-        "refs/heads/main", SIGNATURE, SIGNATURE, message, repo.index.write_tree(), parents
-    )
 
 
 def _catalog(root, *entries):
@@ -87,7 +69,7 @@ def market(tmp_path):
         {"name": "k6", "source": "./k6", "category": "testing", "keywords": ["load"]},
         {"name": "cli", "source": {"source": "npm", "package": "x"}},
     )
-    _commit(root)
+    commit_all(root)
     return root
 
 
@@ -255,7 +237,7 @@ async def test_a_credential_in_an_entry_never_reaches_health(market, tmp_path):
             "source": {"source": "https://user:s3cret@git.example.org/o/r"},
         },
     )
-    _commit(market, "credentials")
+    commit_all(market, "credentials")
     config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
@@ -303,7 +285,7 @@ async def test_an_unreadable_manifest_is_reported_without_the_cache_path(
     plugin's error is published in ``/health`` exactly as a library's is. Built
     once, made unreadable, then met on the restart that reuses the fetch."""
     _write(market, "lgtm/.claude-plugin/plugin.json", '{"version": "1.0"}')
-    _commit(market, "manifest")
+    commit_all(market, "manifest")
     config = _config(
         tmp_path,
         plugins=[{"name": "lgtm", "source": "lab://market//lgtm"}],
@@ -356,7 +338,7 @@ async def test_a_refresh_of_a_marketplace_fetch_serves_an_entry_it_gained(
         {"name": "k6", "source": "./k6", "category": "testing"},
         {"name": "tempo", "source": "./tempo", "category": "observability"},
     )
-    _commit(market, "add tempo")
+    commit_all(market, "add tempo")
 
     assert kb.refresh() == ["lab://market"]
     health = await _health(kb)
@@ -386,19 +368,19 @@ async def test_a_refresh_reports_the_fetch_a_gained_entry_brought(market, tmp_pa
     and one log line are the only places an operator sees that it was."""
     for name in ("other", "third"):
         _skill(tmp_path / name, f"skills/{name}", name)
-        _commit(tmp_path / name)
+        commit_all(tmp_path / name)
     config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
     kb = KnowledgeBase(config, tmp_path / "cache")
     assert kb.refresh() == []
 
     lgtm = {"name": "lgtm", "source": "./lgtm"}
     _catalog(market, lgtm, _elsewhere("other", tmp_path))
-    _commit(market, "add other")
+    commit_all(market, "add other")
     assert kb.refresh() == ["lab://market", "lab://other"]
     assert "other." in await _read(kb, "skill://obs/other/other/SKILL.md")
 
     _catalog(market, lgtm, _elsewhere("other", tmp_path), _elsewhere("third", tmp_path))
-    _commit(market, "add third")
+    commit_all(market, "add third")
     body = await _reindex(kb)
     assert body["rebuilt"] == ["lab://market", "lab://other", "lab://third"]
     assert "third." in await _read(kb, "skill://obs/third/third/SKILL.md")
@@ -420,7 +402,7 @@ def manifested(tmp_path):
         ),
     )
     _catalog(root, {"name": "sp", "source": "./sp", "version": "1.0"})
-    _commit(root)
+    commit_all(root)
     return root
 
 
@@ -523,7 +505,7 @@ async def test_an_entry_without_a_version_takes_the_manifests(tmp_path):
     _skill(root, "sp/skills/tdd", "tdd")
     _write(root, "sp/.claude-plugin/plugin.json", json.dumps({"version": "9.9"}))
     _catalog(root, {"name": "sp", "source": "./sp"})
-    _commit(root)
+    commit_all(root)
     config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
     health = await _health(KnowledgeBase(config, tmp_path / "cache"))
     assert health["plugins"]["sp@obs"]["version"] == "9.9"
@@ -535,7 +517,7 @@ async def test_an_entrys_version_stands_beside_a_manifest_without_one(tmp_path):
     _skill(root, "sp/skills/tdd", "tdd")
     _write(root, "sp/.claude-plugin/plugin.json", json.dumps({"keywords": ["tdd"]}))
     _catalog(root, {"name": "sp", "source": "./sp", "version": "1.0"})
-    _commit(root)
+    commit_all(root)
     config = _config(tmp_path, libraries=[{"name": "obs", "source": "lab://market"}])
     health = await _health(KnowledgeBase(config, tmp_path / "cache"))
     assert health["plugins"]["sp@obs"]["version"] == "1.0"
@@ -981,3 +963,67 @@ async def test_selector_ignores_library_categories(market, tmp_path):
 
     assert health["libraries"]["obs"]["categories"] == ["dev"]
     assert health["libraries"]["devs"]["plugins"] == []
+
+
+async def test_a_private_and_a_public_marketplace_serve_side_by_side(tmp_path):
+    """Two sources on one host: a private marketplace's entry is fetched through
+    the private source, though the public one is declared first (LIB-44)."""
+    repos = tmp_path / "repos"
+    for kind, entry in (("public", "a"), ("private", "b")):
+        skills = repos / f"{kind}-skills"
+        _skill(skills, f"skills/{entry}", entry)
+        sha = commit_all(skills)
+        market = repos / f"{kind}-market"
+        _catalog(
+            market,
+            {
+                "name": entry,
+                "source": {
+                    "source": "url",
+                    "url": f"file://{skills}",
+                    "sha": sha,
+                },
+            },
+        )
+        commit_all(market)
+    config = Config.model_validate(
+        {
+            "sources": [
+                {"name": "pub", "url": f"git+file://{repos}"},
+                {"name": "priv", "url": f"git+file://{repos}"},
+            ],
+            "marketplaces": [
+                {"name": "public", "source": "pub://public-market"},
+                {"name": "private", "source": "priv://private-market"},
+            ],
+            "libraries": [{"name": "both", "plugins": ["a@public", "b@private"]}],
+        }
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+    health = await _health(kb)
+
+    assert health["plugins"]["a@public"]["fetch"].startswith("pub://")
+    assert health["plugins"]["b@private"]["fetch"].startswith("priv://")
+    assert await _skills(kb) == ["skill://both/a/a/SKILL.md", "skill://both/b/b/SKILL.md"]
+
+
+async def test_the_selector_reads_marketplaces_in_their_declared_order(tmp_path):
+    """LIB-5: the marketplaces' entries join in `marketplaces:` order."""
+    for name, entry in (("z", "x"), ("a", "y")):
+        root = tmp_path / name
+        _catalog(root, {"name": entry, "source": "./", "tags": ["t"]})
+        commit_all(root)
+    config = _config(
+        tmp_path,
+        marketplaces=[
+            {"name": "z", "source": "lab://z"},
+            {"name": "a", "source": "lab://a"},
+        ],
+        libraries=[
+            {"name": "gathered", "pluginSelector": {"tags": ["t"]}},
+        ],
+    )
+    kb = KnowledgeBase(config, tmp_path / "cache")
+    health = await _health(kb)
+
+    assert health["libraries"]["gathered"]["plugins"] == ["x@z", "y@a"]
