@@ -222,10 +222,10 @@ PLUGIN_STATUS = {
     "description": (
         "One plugin, keyed under `plugins` by its id: its config name, or "
         "`<entry>@<marketplace>` for a marketplace entry. `skills`, `prompts`, "
-        "`agents`, `files` and `built` are the plugin's own, independent of "
-        "which libraries serve it, and are absent when `status` is `failed` or "
-        "`listed`; `root` is absent when it is `listed`: no library holds the "
-        "plugin, so nothing of it was fetched."
+        "`agents`, `rules`, `files` and `built` are the plugin's own, "
+        "independent of which libraries serve it, and are absent when "
+        "`status` is `failed` or `listed`; `root` is absent when it is "
+        "`listed`: no library holds the plugin, so nothing of it was fetched."
     ),
     "required": [
         "status", "fetch", "category", "tags", "keywords", "libraries",
@@ -269,6 +269,11 @@ PLUGIN_STATUS = {
             "Agents the plugin layer serves for this plugin, from the first "
             "library that adds it; 0 when no library adds it.",
         ),
+        "rules": _field(
+            "integer",
+            "Rules the plugin layer serves for this plugin, from the first "
+            "library that adds it; 0 when no library adds it.",
+        ),
         "built": _field("string", "When this generation harvested the plugin."),
         "error": _field(
             "string",
@@ -306,6 +311,7 @@ LIBRARY_STATUS = {
         "skills",
         "prompts",
         "agents",
+        "rules",
         "files",
     ],
     "properties": {
@@ -331,6 +337,7 @@ LIBRARY_STATUS = {
         "prompts": _field("integer", "Prompts served in this library."),
         "files": _field("integer", "Library-level files served in this library."),
         "agents": _field("integer", "Agents served in this library."),
+        "rules": _field("integer", "Rules served in this library."),
         "error": _field(
             "string",
             "Present when part of the library could not be resolved: "
@@ -462,7 +469,7 @@ HEALTH = {
         "failed request."
     ),
     "required": [
-        "status", "generation", "built", "skills", "prompts", "agents",
+        "status", "generation", "built", "skills", "prompts", "agents", "rules",
         "marketplaces", "libraries", "plugins", "fetches",
     ],
     "properties": {
@@ -474,6 +481,7 @@ HEALTH = {
         "skills": _field("integer", "Skills in the current index."),
         "prompts": _field("integer", "Prompts currently served."),
         "agents": _field("integer", "Agents currently served, across libraries."),
+        "rules": _field("integer", "Rules currently served, across libraries."),
         "marketplaces": {
             "type": "object",
             "additionalProperties": {

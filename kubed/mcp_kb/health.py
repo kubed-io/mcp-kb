@@ -39,6 +39,7 @@ def report(knowledge_base: KnowledgeBase) -> dict:
         "skills": len(snapshot.index),
         "prompts": len(snapshot.prompts),
         "agents": len(snapshot.agents),
+        "rules": len(snapshot.rules),
         "marketplaces": snapshot.status.get("marketplaces", {}),
         "libraries": snapshot.status.get("libraries", {}),
         "plugins": snapshot.status.get("plugins", {}),
