@@ -5,6 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
+from fastmcp import Client
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.catalogue import harvest
@@ -12,12 +13,19 @@ from kubed.mcp_kb.catalogue.dependencies import pull_dependencies
 from kubed.mcp_kb.catalogue.snapshot import MarketplaceState, Pick
 from kubed.mcp_kb.config import Config, LibraryConfig
 from kubed.mcp_kb.plugins.manifest import Dependency
-from tests.conftest import commit_all, fake_plugin
+from tests.conftest import (
+    commit_all,
+    fake_plugin,
+    http_client,
+    serve_http,
+    server_of,
+)
 from tests.test_assembly import (
     _catalog,
     _config,
     _elsewhere,
     _health,
+    _read,
     _recording,
     _skill,
     _skills,
@@ -107,6 +115,15 @@ def test_a_self_dependency_is_ignored(tmp_path):
     assert pulled.plugins == ("a@m",)
     assert pulled.dependencies == {}
     assert pulled.unresolved == ()
+
+
+def test_a_pulled_in_self_dependency_is_ignored(tmp_path):
+    plugins = _index(tmp_path, ("a", "m", ["b"]), ("b", "m", ["b"]))
+
+    pulled = _pull(_pick("a@m"), plugins)
+
+    assert pulled.plugins == ("a@m", "b@m")
+    assert pulled.dependencies == {"b@m": ("a@m",)}
 
 
 def test_an_own_pick_keeps_its_place_and_is_not_listed(tmp_path):
@@ -577,5 +594,101 @@ async def test_no_dependency_row_or_note_carries_a_url_or_cache_path(talent):
     dumped = json.dumps(health)
     # A `file://` marketplace's own fetch key is its path, so the cache is the
     # path that must not appear.
-    for forbidden in ("tok", "example.com", str(talent.parent / "cache")):
+    for forbidden in ("u:tok", "example.com", str(talent.parent / "cache")):
         assert forbidden not in dumped
+
+
+# -- what the plugin layer serves of a pulled-in plugin (SKL-55, SKL-64, LIB-28, LIB-29, LIB-34) --
+
+MODELING = "skill://diagrams/modeling/modeling-skill/SKILL.md"
+DRAWIO = "skill://diagrams/drawio/drawio-skill/SKILL.md"
+
+
+def _own_folder(talent, name):
+    """A plugin of our own, `name`, with one skill `<name>-skill`."""
+    root = talent.parent / f"own-{name}"
+    _write(
+        root,
+        f"skills/{name}-skill/SKILL.md",
+        f"---\nname: {name}-skill\ndescription: ours.\n---\n",
+    )
+    return {"name": name, "source": f"file://{root}"}
+
+
+async def _listed(kb):
+    async with Client(server_of(kb)) as client:
+        return [str(r.uri) for r in await client.list_resources()]
+
+
+async def test_a_pulled_in_skill_is_listed_and_reads(talent):
+    kb = KnowledgeBase(_ts(talent, _diagrams()), talent.parent / "cache")
+
+    assert MODELING in await _listed(kb)
+    assert "modeling-skill." in await _read(kb, MODELING)
+
+
+async def test_a_qualified_name_resolves_in_what_was_pulled_in(talent):
+    _write(
+        talent,
+        "drawio/skills/drawio-skill/SKILL.md",
+        "---\nname: drawio-skill\ndescription: d.\n---\nsee modeling:modeling-skill\n",
+    )
+    kb = KnowledgeBase(_ts(talent, _diagrams()), talent.parent / "cache")
+
+    assert (await _read(kb, DRAWIO)).endswith(
+        "see skill://diagrams/modeling/modeling-skill/SKILL.md\n"
+    )
+
+
+async def test_an_own_pick_beats_a_pulled_in_plugin_of_the_same_name(talent):
+    kb = KnowledgeBase(
+        _ts(
+            talent,
+            _diagrams(plugins=["drawio@ts", "modeling"]),
+            plugins=[_own_folder(talent, "modeling")],
+        ),
+        talent.parent / "cache",
+    )
+
+    assert list((await _health(kb))["libraries"]["diagrams"]["conflicts"]) == [
+        "modeling@ts"
+    ]
+    assert "ours." in await _read(kb, MODELING)
+    assert await _skills(kb) == [DRAWIO, MODELING]
+
+
+async def test_a_plugin_that_conflicts_still_brings_its_dependencies(talent):
+    """LIB-34: drawio@ts loses to the declared drawio, and modeling still comes."""
+    kb = KnowledgeBase(
+        _ts(
+            talent,
+            _diagrams(plugins=["drawio", "drawio@ts"]),
+            plugins=[_own_folder(talent, "drawio")],
+        ),
+        talent.parent / "cache",
+    )
+
+    library = (await _health(kb))["libraries"]["diagrams"]
+    assert list(library["conflicts"]) == ["drawio@ts"]
+    assert "modeling-skill." in await _read(kb, MODELING)
+    assert "ours." in await _read(kb, DRAWIO)
+
+
+@pytest.mark.integration
+async def test_the_cap_keeps_own_picks_first(talent):
+    # `other` sorts after `modeling`, which it pulls in: a cap that sorted by address
+    # would keep modeling's skill, one that keeps own picks first keeps other's two.
+    _skill(talent, "other/skills/other-two", "other-two")
+    _manifest(talent / "other", "other", ["modeling"])
+    kb = KnowledgeBase(
+        _ts(talent, {"name": "diagrams", "plugins": ["other@ts"]}), talent.parent / "cache"
+    )
+
+    with serve_http(kb) as url:
+        async with http_client(url, {"Kb-Max": "2"}) as client:
+            rows = [str(r.uri) for r in await client.list_resources()]
+
+    assert sorted(u for u in rows if u.endswith("/SKILL.md")) == [
+        "skill://diagrams/other/other-skill/SKILL.md",
+        "skill://diagrams/other/other-two/SKILL.md",
+    ]

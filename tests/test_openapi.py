@@ -293,7 +293,9 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
     assert body["libraries"]["flatsource"]["conflicts"]
     assert body["libraries"]["ghost"]["error"]
     assert body["libraries"]["needy"]["dependencies"] == {"deepsource": ["needy"]}
-    assert body["libraries"]["needy"]["unresolved"]
+    assert body["libraries"]["needy"]["unresolved"] == [
+        {"plugin": "needy", "dependency": "nope", "reason": "no plugin named nope is declared"}
+    ]
     assert body["marketplaces"]["shop"]["name"] == "upstream"
     assert body["marketplaces"]["shop"]["skipped"]
     validate("Health", body)

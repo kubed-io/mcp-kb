@@ -41,6 +41,7 @@ def _pull(
     if not pick.library.resolve_dependencies:
         return pick
     walked = list(pick.plugins)
+    seen = set(walked)
     pulled: dict[str, list[str]] = {}
     unresolved: list[dict[str, str]] = []
     for asker in walked:  # grows while walked: breadth first
@@ -57,13 +58,14 @@ def _pull(
                         "reason": scrub(reason),
                     }
                 )
-            elif target == asker:
+            elif target == asker:  # a plugin pulled in may depend on itself
                 continue
             elif target in pulled:
                 if asker not in pulled[target]:
                     pulled[target].append(asker)
-            elif target not in walked:
+            elif target not in seen:
                 walked.append(target)
+                seen.add(target)
                 pulled[target] = [asker]
     return replace(
         pick,
@@ -79,7 +81,7 @@ def _resolve(
     plugins: Mapping[str, Plugin],
     marketplaces: Sequence[MarketplaceState],
 ) -> tuple[str | None, str]:
-    """The id ``dependency`` names, or None and why not (P4)."""
+    """The id ``dependency`` names, or None and why not (LIB-35, LIB-36)."""
     name = dependency.name
     if dependency.marketplace is None:
         if asker.marketplace is None:

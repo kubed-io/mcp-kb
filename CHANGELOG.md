@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Declare marketplaces under `marketplaces:`**, and let each library pick a whole one, single entries by id, or a selector.
-- A library also serves the plugins its plugins list under `dependencies`.
+- **A library also serves the plugins its plugins depend on**, the ones they list under `dependencies`.
 
 ### Changed
 

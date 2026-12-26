@@ -369,8 +369,9 @@ LIBRARY_STATUS = {
                 },
             },
             "description": (
-                "Present when not empty: each dependency no configured "
-                "marketplace lists. The plugin that asked for it still serves."
+                "Present when not empty: each dependency that names no plugin a "
+                "declared marketplace or plugin answers to. The plugin that asked "
+                "for it still serves."
             ),
         },
         "renamed": {

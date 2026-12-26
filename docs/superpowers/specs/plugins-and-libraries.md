@@ -96,14 +96,14 @@ dropped with a note (PLG-26) and the rest are kept. A `commands` path ending `.m
 any other names a directory, read recursively for `*.md` (PLG-25). Either is a path, not a glob
 (PLG-21).
 
-**PLG-28.** A `dependencies` list, in a manifest or a marketplace entry, holds items
-that are each a string, `<name>` or `<name>@<marketplace>`, or an object with a string `name` and
-an optional string `marketplace` and `version`. Each `<name>` and `<marketplace>` is a plugin name (PLG-1); any other item is dropped with
-the note `dependencies item <n> is not a plugin name`, `<n>` its position from 1, which quotes
-nothing (PLG-26). A
-value that is not a list fails the plugin when a manifest holds it (PLG-15), and skips the entry
-when an entry holds it (LIB-19). `version` is ignored, and no note says so. A plugin's
-dependencies are its manifest's items, then its entry's, each once.
+**PLG-28.** A `dependencies` list, in a manifest or a marketplace entry, holds items that are
+each a string, `<name>` or `<name>@<marketplace>`, or an object with a string `name` and an
+optional string `marketplace` and `version`. Each `<name>` and `<marketplace>` is a plugin name
+(PLG-1); any other item is dropped with the note `dependencies item <n> is not a plugin name`,
+`<n>` its position from 1, which quotes nothing (PLG-26). A value that is not a list fails the
+plugin when a manifest holds it (PLG-15), and skips the entry when an entry holds it (LIB-19).
+`version` is ignored, and no note says so. A plugin's dependencies are its manifest's items, then
+its entry's, each once.
 
 **PLG-17.** The manifest and the marketplace entry complete the plugin, for declared plugins and
 marketplace entries alike. The manifest's `description` is used only when the plugin's own is
@@ -391,17 +391,18 @@ marketplace whose configured `name` is `<m>`, else of the one whose catalogue `n
 (LIB-41).
 
 **LIB-36.** kb never declares, fetches or reads a marketplace for a dependency. A
-dependency naming a marketplace the config does not declare, or an entry its marketplace does not
-list, is **unresolved**: a row `{plugin, dependency, reason}` under the library's `unresolved` in
-`/health`. The plugin that needs it serves. A dependency that fails (PLG-19) is still placed, and
+dependency naming a marketplace the config does not declare, an entry its marketplace does not
+list (one whose catalogue could not be read lists none, LIB-12), or a name no declared plugin
+answers to, is **unresolved**: a row `{plugin, dependency, reason}` under the library's
+`unresolved` in `/health`. The plugin that needs it serves. A dependency that fails (PLG-19) is still placed, and
 claims nothing.
 
 **LIB-37.** A plugin pulled in is never the library's main plugin (SKL-59). The
 library's `dependencies` in `/health` maps each plugin pulled in to the ids of the plugins that
 asked for it, in the order found. A plugin the library picked itself is not listed there.
 
-**LIB-38.** With `resolveDependencies: false`, dependencies change nothing but the
-notes PLG-28 writes.
+**LIB-38.** With `resolveDependencies: false`, dependencies change nothing but what PLG-28
+writes: its notes, and the failure or skip of a value that is not a list.
 
 ## Reading a plugin the way Claude Code does
 
