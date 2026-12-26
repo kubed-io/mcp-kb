@@ -217,7 +217,7 @@ declared the Skills extension gets them too. It then reads
 `Skills (skill://<library>/_index.md): <names>`.
 
 **INS-12.** The names are the paths below the library of the skills in scope, sorted, joined by
-`, `. A scope narrowed by tag lists only the skills it admits. *(proposed)* Under a prefix they
+`, `. A scope narrowed by tag lists only the skills it admits. Under a prefix they
 leave out a skill that prefix takes past its description's limit (SKL-69).
 
 **INS-13.** With one library selected, its section has no heading. With several, each section

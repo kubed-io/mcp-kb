@@ -4,7 +4,9 @@ What a client is told on connecting depends on its scope, whether it reads
 resources, so there is no one text to hand FastMCP at construction. kubed-mcp
 calls ``ScopedInstructions`` with each ``initialize`` and ``server/discover``
 request's resolution, so the footer follows its resolved ``resources`` setting.
-The prefix is kubed-mcp's to write over the text returned.
+The hook reads the request's prefix (``Resolved.prefix``) only to choose which
+skills it names: none the prefix takes past the description limit (SKL-69). The
+text it returns is unprefixed, for kubed-mcp to write the prefix over.
 
 The text is built from one snapshot, read once per answer: its catalogue for
 the skills, and its ``folders`` for where the prompts, agents and rules are served
@@ -37,6 +39,7 @@ from ..catalogue.instructions import build_instructions, footer
 from ..catalogue.snapshot import Snapshot
 from ..config import redact
 from .request import requested_scope
+from .resources import as_prefixed
 
 if TYPE_CHECKING:
     from kubed.mcp.delivery import Resolved
@@ -47,6 +50,9 @@ log = logging.getLogger(__name__)
 
 class ScopedInstructions:
     """The ``instructions`` hook: the text for one resolved request, unprefixed.
+
+    The request's prefix chooses which skills the text names (SKL-69), and is
+    written over the text by kubed-mcp, never here.
 
     It never raises (INS-23): a failed build is logged and answered with the
     footer of the request's mode.
@@ -63,7 +69,7 @@ class ScopedInstructions:
             snapshot = self._snapshot()
             scope = requested_scope()
             return build_instructions(
-                snapshot.catalogue,
+                as_prefixed(snapshot.catalogue, delivery.prefix),
                 scope,
                 resources=delivery.resources == "on",
                 folders=snapshot.folders(scope),
