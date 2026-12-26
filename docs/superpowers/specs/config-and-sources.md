@@ -171,6 +171,24 @@ delivery:
   via: extension
 ```
 
+## Sign-in
+
+**CFG-22.** *(proposed)* Beside CFG-4's mappings, the config takes an optional `auth` mapping:
+kubed-mcp's `auth` section (its AUTH-3), with the one item `token`, set by `AUTH_TOKEN` and
+`--auth-token` (CFG-1). It is unset by default. The token is a credential: it never reaches a log,
+an error, the index, `/health` or a served body, and a config error that names it does not quote
+it (CFG-8). A blank value leaves it unset; an empty one given in code is a config error.
+
+**CFG-23.** *(proposed)* The config takes an optional `oidc` mapping: kubed-mcp's `oidc` section
+(its AUTH-4), with `issuer`, `audience`, `jwks_uri`, `roles` and `roles_claim`, each set by its
+`OIDC_*` variable and `--oidc-*` flag (CFG-1). `issuer`, `audience` and `jwks_uri` are set
+together or not at all; one or two of them set is a config error that names the missing ones, and
+the server does not start (CFG-7). With none of the three set, OIDC is off.
+
+**CFG-24.** *(proposed)* `auth` and `oidc` are read once, when the server is built, so a new
+token or issuer takes a restart. Neither changes what is fetched or harvested, so a restart that
+changes only them rebuilds no fetch. Who gets in is HTTP-23's and HTTP-54's.
+
 ## Sources
 
 **SRC-1.** A source is `name`, `url`, and optionally `auth`, `cache` (`snapshot`, the default, or

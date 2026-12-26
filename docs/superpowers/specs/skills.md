@@ -525,8 +525,17 @@ these: the plugin layer leaves them out, and one reads as nothing (SKL-3). A ski
 hint or rewritten name points at it. The server logs why, once. kb's catalogue is narrowed to what
 the plugin layer serves once per generation, and again after a live re-read (SKL-37). A skill that
 fails only in one view's build, such as under a prefix that takes its description past 1024
-characters, does not read under that view and prefix, and kb's indexes, hints and rewritten names
-under it still name it.
+characters, does not read under that view and prefix. kb's indexes and hints under it do not name
+it (SKL-69), and kb's rewritten names under it may.
+
+Mismatch: the code names it in kb's indexes and hints under that prefix too.
+
+**SKL-69.** *(proposed)* Under every prefix, what kb's indexes (`_index.md`, `_index.json`) and
+read hints name reads under that prefix. A skill that a prefix alone stops from building is in no
+index and no hint under that prefix; under every other prefix, and with none, it is named as
+before.
+
+Unsettled: how kb learns which skills a prefix stops from building.
 
 **SKL-46.** An entry describes one conforming skill:
 

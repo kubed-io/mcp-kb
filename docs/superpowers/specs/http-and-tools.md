@@ -54,12 +54,26 @@ top-level fields:
 | `skills` | skills in the current index |
 | `prompts` | prompts currently served |
 | `agents` | agents currently served, across libraries |
+| `rules` | rules currently served, across libraries (HTTP-57) |
 | `libraries` | one entry per configured library, keyed by name |
 | `plugins` | one entry per plugin, declared or from a marketplace, keyed by plugin id |
 | `fetches` | one entry per materialised tree, keyed by fetch key |
 
 Beside it kubed-mcp reports `components.store` (the store's `engine` and `prefix`) and
 `components.telemetry` (the signals on), which kb's document does not describe.
+
+Mismatch: the code reports no `rules` (HTTP-57).
+
+**HTTP-57.** *(proposed)* `rules` at the top level counts the rules the plugin layer serves
+(SKL-65), one for each `rule://` address, across libraries, as `agents` counts agents: a plugin
+two libraries serve counts its rules in each. Each `libraries` entry has `rules`, the rules it
+serves. A rule file the plugin layer skips is
+counted in neither, as a skipped skill is not. `LibraryStatus` and kb's `Health` schema carry the
+field, so the OpenAPI document describes it. Every field HTTP-8 and HTTP-9 already name keeps its
+name, type and meaning.
+
+Unsettled: whether each `plugins` entry has `rules` too, as it has `skills`, `prompts` and
+`agents` (HTTP-9).
 
 **HTTP-9.** The shape of each `libraries`, `plugins` and `fetches` entry is the one the OpenAPI
 document publishes (`LibraryStatus`, `PluginStatus`, `FetchStatus`). A real response MUST validate
@@ -146,13 +160,29 @@ names no deployment's address.
 
 **HTTP-22.** `openapi.yaml` in the repository is a generated copy for linting and is not committed.
 
-## No authentication
+## Sign-in
 
-**HTTP-23.** No route and no MCP request is authenticated. The server has no write path; its only
-credentials are the outbound `{env: NAME}` references in the config.
+**HTTP-23.** With neither `auth.token` (CFG-22) nor `oidc` (CFG-23) set, no route and no MCP
+request is authenticated, and the server's only credentials are the outbound `{env: NAME}`
+references in the config. On stdio nothing is authenticated, whatever is set. The server has no
+write path.
+
+**HTTP-54.** *(proposed)* Over HTTP with `auth.token` or `oidc` set, a request to `/mcp` whose
+bearer does not get in is refused with `401`, as kubed-mcp's AUTH-5 to AUTH-7 say, before kb reads
+anything for it. With both set, a bearer that either lets in gets in.
+
+**HTTP-55.** *(proposed)* Whoever gets in is served the same. Who the caller is narrows no scope,
+selects no library and changes no body, index, listing or instructions: a request's scope comes
+from its own headers and query alone (SCP-1).
+
+**HTTP-56.** *(proposed)* `/health`, `/started`, `/ready` and `/openapi.yaml` answer without a
+bearer, whatever is set.
 
 **HTTP-24.** Because `/reindex` takes no input, an unauthenticated caller can only make the server
 re-read what the config already names.
+
+Unsettled: what `/reindex` asks of a caller once `auth.token` or `oidc` is set. HTTP-24 holds
+today, and with it HTTP-21's `security: []`.
 
 ## Protocol eras
 
