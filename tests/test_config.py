@@ -6,8 +6,11 @@ from pathlib import Path
 
 import pytest
 from kubed.mcp import TelemetrySettings, config_schema
-from pydantic import ValidationError
+from kubed.mcp.auth import AuthSettings, OidcSettings
+from pydantic import SecretStr, ValidationError
+from starlette.testclient import TestClient
 
+from kubed.mcp_kb.app import create_app
 from kubed.mcp_kb.config import (
     CREDENTIAL_REFUSAL,
     SECTIONS,
@@ -23,6 +26,7 @@ from kubed.mcp_kb.config import (
     load,
     schema,
 )
+from kubed.mcp_kb.server import KnowledgeBase
 
 SKETCH = """
 sources:
@@ -1010,11 +1014,11 @@ def test_graceful_timeout_is_a_server_item():
 
 def test_the_schema_is_the_composed_one():
     published = schema()
-    assert published == config_schema(*SECTIONS)
+    assert published == config_schema(*SECTIONS, AuthSettings, OidcSettings)
     props = published["properties"]
     assert {
         "sources", "plugins", "libraries", "cache_dir",
-        "transport", "server", "telemetry", "delivery",
+        "transport", "server", "telemetry", "delivery", "auth", "oidc",
     } <= set(props)
     assert "serving" not in props
     assert (
@@ -1034,3 +1038,77 @@ def test_the_schema_is_the_composed_one():
     assert "transport" not in server
     profiles = published["$defs"]["Telemetry"]["properties"]["profiles"]
     assert profiles["sensitive"] is True and "default" not in profiles
+
+
+# -- sign-in (CFG-22, CFG-23, CFG-24) ------------------------------------------
+
+
+def _post_mcp(tmp_path, environ, bearer=None, *, before=None):
+    loaded = load([], environ=environ)
+    app = create_app(KnowledgeBase(loaded.config, tmp_path / "cache"), loaded=loaded)
+    if before:
+        before()
+    headers = {"Authorization": f"Bearer {bearer}"} if bearer else {}
+    with TestClient(app.server.http_app()) as http:
+        return http.post("/mcp", headers=headers, json={}).status_code
+
+
+def test_a_token_from_the_environment_closes_mcp(tmp_path):
+    env = {"AUTH_TOKEN": "s3cret"}
+    assert _post_mcp(tmp_path, env) == 401
+    assert _post_mcp(tmp_path, env, "s3cret") != 401
+
+
+def test_nothing_set_leaves_mcp_open(tmp_path):
+    assert _post_mcp(tmp_path, {}) != 401
+
+
+def test_a_token_is_read_once(tmp_path, monkeypatch):
+    def change():
+        monkeypatch.setenv("AUTH_TOKEN", "other")
+
+    env = {"AUTH_TOKEN": "s3cret"}
+    assert _post_mcp(tmp_path, env, "s3cret", before=change) != 401
+    assert _post_mcp(tmp_path, env, "other", before=change) == 401
+
+
+def test_each_way_sets_the_token_and_the_issuer(tmp_path):
+    def token(loaded):
+        return loaded.config.auth.token.get_secret_value()
+
+    assert token(load([], environ={"AUTH_TOKEN": "t1"})) == "t1"
+    assert token(load(["--auth-token", "t2"], environ={})) == "t2"
+    path = write(tmp_path, "auth:\n  token: t3\n")
+    assert token(load(["--config-file", str(path)], environ={})) == "t3"
+    assert load([], environ={"AUTH_TOKEN": ""}).config.auth.token is None
+    with pytest.raises(ValidationError, match="token"):
+        AuthSettings(token=SecretStr(""))
+
+    items = {
+        "issuer": "https://id.example.com",
+        "audience": "kb",
+        "jwks_uri": "https://id.example.com/jwks",
+        "roles_claim": "groups",
+    }
+    by_env = load(
+        [],
+        environ={f"OIDC_{k.upper()}": v for k, v in items.items()}
+        | {"OIDC_ROLES": "a, b,"},
+    )
+    argv = ["--oidc-roles", "a, b,"]
+    for k, v in items.items():
+        argv += ["--oidc-" + k.replace("_", "-"), v]
+    by_flag = load(argv, environ={})
+    for loaded in (by_env, by_flag):
+        oidc = loaded.config.oidc
+        assert oidc.issuer == "https://id.example.com"
+        assert oidc.audience == "kb"
+        assert oidc.jwks_uri == "https://id.example.com/jwks"
+        assert oidc.roles == ["a", "b"]
+        assert oidc.roles_claim == "groups"
+
+
+def test_roles_alone_leave_oidc_off(tmp_path):
+    env = {"OIDC_ROLES": "mcp"}
+    assert load([], environ=env).config.oidc.roles == ["mcp"]
+    assert _post_mcp(tmp_path, env) != 401

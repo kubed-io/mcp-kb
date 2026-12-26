@@ -303,6 +303,22 @@ def test_config_hash_leaves_the_telemetry_section_out(tmp_path):
 
 
 @pytest.mark.unit
+def test_sign_in_leaves_the_config_hash_alone():
+    """CFG-24: a token or an issuer is not what is fetched."""
+    plain = load([], environ={}).config
+    signed = load(
+        [],
+        environ={
+            "AUTH_TOKEN": "s3cret",
+            "OIDC_ISSUER": "https://id.example.com",
+            "OIDC_AUDIENCE": "kb",
+            "OIDC_JWKS_URI": "https://id.example.com/jwks",
+        },
+    ).config
+    assert config_hash(signed) == config_hash(plain)
+
+
+@pytest.mark.unit
 def test_config_hash_changes_with_the_marketplaces():
     """SRC-36: a marketplace is what is served, so moving one refetches."""
     plain = load([], environ={}).config

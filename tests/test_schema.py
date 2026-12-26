@@ -108,6 +108,46 @@ def test_a_typod_telemetry_key_exits_2(tmp_path, monkeypatch, capsys):
     assert "mcp-kb:" in err and "profile" in err
 
 
+@pytest.mark.parametrize(
+    ("given", "missing"),
+    [
+        (
+            ["--oidc-issuer", "https://id.example.com"],
+            ["oidc.audience", "oidc.jwks_uri"],
+        ),
+        (
+            ["--oidc-issuer", "https://id.example.com", "--oidc-audience", "kb"],
+            ["oidc.jwks_uri"],
+        ),
+    ],
+)
+def test_a_half_set_oidc_exits_2_naming_what_is_missing(
+    tmp_path, monkeypatch, capsys, given, missing
+):
+    monkeypatch.delenv("CONFIG", raising=False)
+    path = tmp_path / "config.yaml"
+    path.write_text("")
+    with pytest.raises(SystemExit) as raised:
+        main(["serve", "--config-file", str(path), *given])
+    assert raised.value.code == 2
+    err = capsys.readouterr().err
+    assert "mcp-kb:" in err
+    for name in missing:
+        assert name in err
+
+
+def test_a_config_error_never_quotes_the_token(tmp_path, monkeypatch, capsys, caplog):
+    monkeypatch.delenv("CONFIG", raising=False)
+    monkeypatch.setenv("AUTH_TOKEN", "s3cret")
+    path = tmp_path / "config.yaml"
+    path.write_text("telemetry:\n  profile: http://pyroscope.example.com:4040\n")
+    with pytest.raises(SystemExit) as raised:
+        main(["serve", "--config-file", str(path)])
+    assert raised.value.code == 2
+    assert "s3cret" not in capsys.readouterr().err
+    assert "s3cret" not in caplog.text
+
+
 def test_split_command():
     assert split_command([]) == ("serve", [])
     assert split_command(["schema"]) == ("schema", [])
@@ -133,6 +173,12 @@ def test_help_names_every_item_and_exits_0(capsys):
         ("--port", "PORT"),
         ("--telemetry-profiles", "TELEMETRY_PROFILES"),
         ("--delivery-via", "DELIVERY_VIA"),
+        ("--auth-token", "AUTH_TOKEN"),
+        ("--oidc-issuer", "OIDC_ISSUER"),
+        ("--oidc-audience", "OIDC_AUDIENCE"),
+        ("--oidc-jwks-uri", "OIDC_JWKS_URI"),
+        ("--oidc-roles", "OIDC_ROLES"),
+        ("--oidc-roles-claim", "OIDC_ROLES_CLAIM"),
     ]:
         assert flag in out and env in out
 

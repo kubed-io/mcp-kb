@@ -80,6 +80,9 @@ MODELS = [
     "Server",
     "Telemetry",
     "DeliverySettings",
+    # kubed-mcp 0.17's sign-in sections.
+    "AuthSettings",
+    "OidcSettings",
     # kubed-mcp 0.10's built-in sections.
     "LoggingSettings",
     "StoreSettings",
