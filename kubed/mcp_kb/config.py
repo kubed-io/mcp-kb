@@ -420,6 +420,11 @@ class LibraryConfig(Strict):
     description: str = ""
     notes: str = ""
     list_skills: bool = Field(True, alias="listSkills")
+    resolve_dependencies: bool = Field(
+        True,
+        alias="resolveDependencies",
+        description="Serve the plugins this library's plugins depend on, as well.",
+    )
     marketplace: str | None = None
     plugins: list[str] = Field(default_factory=list)
     plugin_selector: Selector | None = Field(default=None, alias="pluginSelector")

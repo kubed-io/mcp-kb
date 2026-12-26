@@ -315,7 +315,8 @@ LIBRARY_STATUS = {
             "items": {"type": "string"},
             "description": (
                 "The plugin ids this library resolved to: its marketplace's "
-                "entries, then its `plugins:`, then its selector's matches."
+                "entries, then its `plugins:`, then its selector's matches, then "
+                "the plugins those depend on."
             ),
         },
         "categories": {
@@ -346,6 +347,30 @@ LIBRARY_STATUS = {
                 "or a prompt name an earlier plugin of it already serves. Keyed "
                 "by plugin id; that plugin is not served in this library, and "
                 "serves normally in any other."
+            ),
+        },
+        "dependencies": {
+            "type": "object",
+            "additionalProperties": {"type": "array", "items": {"type": "string"}},
+            "description": (
+                "Present when not empty: each plugin this library pulled in as "
+                "a dependency, mapped to the plugins that asked for it."
+            ),
+        },
+        "unresolved": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["plugin", "dependency", "reason"],
+                "properties": {
+                    "plugin": {"type": "string"},
+                    "dependency": {"type": "string"},
+                    "reason": {"type": "string"},
+                },
+            },
+            "description": (
+                "Present when not empty: each dependency no configured "
+                "marketplace lists. The plugin that asked for it still serves."
             ),
         },
         "renamed": {

@@ -51,6 +51,9 @@ def every_status(skills_dir, cache, monkeypatch, tmp_path_factory):
     is in no library, so it is `listed`; `ghost` names a marketplace plugin that does not exist,
     so its library carries an `error`; `shop`'s catalogue is named `upstream`
     and skips its one entry, so its marketplace carries `name` and `skipped`.
+    `needy`'s manifest depends on `deepsource`, which resolves, and on `nope`,
+    which no declared plugin answers to, so its library carries both
+    `dependencies` and `unresolved`.
     A document checked against nothing but
     a healthy body says nothing about the shapes an operator actually goes to
     `/health` for.
@@ -77,6 +80,17 @@ def every_status(skills_dir, cache, monkeypatch, tmp_path_factory):
         {"name": "ghost", "source": f"file://{skills_dir / 'nope'}"}
     )
     raw["libraries"].append({"name": "ghost", "plugins": ["nope@ghost"]})
+    needy = tmp_path_factory.mktemp("needy")
+    (needy / "skills" / "needy-skill").mkdir(parents=True)
+    (needy / "skills" / "needy-skill" / "SKILL.md").write_text(
+        "---\nname: needy-skill\ndescription: Needs others.\n---\n\nBody.\n"
+    )
+    (needy / ".claude-plugin").mkdir()
+    (needy / ".claude-plugin" / "plugin.json").write_text(
+        '{"name": "needy", "dependencies": ["deepsource", "nope"]}'
+    )
+    raw["plugins"].append({"name": "needy", "source": f"file://{needy}"})
+    raw["libraries"].append({"name": "needy", "plugins": ["needy"]})
     # A catalogue named apart from its marketplace, skipping its one entry.
     market = tmp_path_factory.mktemp("market")
     (market / ".claude-plugin").mkdir()
@@ -194,7 +208,8 @@ def test_each_status_documents_every_field_report_can_produce():
     }
     assert set(schemas["LibraryStatus"]["properties"]) == {
         "description", "categories", "plugins", "skills", "prompts", "files",
-        "agents", "error", "conflicts", "renamed", "unserved",
+        "agents", "error", "conflicts", "renamed", "unserved", "dependencies",
+        "unresolved",
     }
 
 
@@ -277,6 +292,8 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
     assert body["plugins"]["clash"]["prompts"] == 0
     assert body["libraries"]["flatsource"]["conflicts"]
     assert body["libraries"]["ghost"]["error"]
+    assert body["libraries"]["needy"]["dependencies"] == {"deepsource": ["needy"]}
+    assert body["libraries"]["needy"]["unresolved"]
     assert body["marketplaces"]["shop"]["name"] == "upstream"
     assert body["marketplaces"]["shop"]["skipped"]
     validate("Health", body)

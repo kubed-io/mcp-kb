@@ -14,6 +14,7 @@ from kubed.mcp_kb.catalogue.snapshot import MarketplaceState, marketplace_named
 from kubed.mcp_kb.config import Config, MarketplaceConfig
 from kubed.mcp_kb.plugins import Globs, fetch_for
 from kubed.mcp_kb.plugins.address import parse_address
+from kubed.mcp_kb.plugins.manifest import Dependency
 from kubed.mcp_kb.plugins.marketplace import (
     MARKETPLACE_FILES,
     find_marketplace,
@@ -430,6 +431,20 @@ def test_an_entry_with_no_source_is_skipped(tmp_path):
     catalog = read(tmp_path, {"plugins": [{"name": "p"}]})
 
     assert "source" in skip_reason(catalog)
+
+
+def test_an_entrys_dependencies_reach_its_plugin(tmp_path):
+    plugin = only(read(tmp_path, entry(dependencies=["modeling"])))
+
+    assert plugin.dependencies == (Dependency("modeling"),)
+
+
+def test_an_entry_whose_dependencies_are_not_a_list_is_skipped(tmp_path):
+    catalog = read(tmp_path, entry(dependencies={}))
+
+    assert catalog.skipped == (
+        {"plugin": "p", "reason": "dependencies must be a list"},
+    )
 
 
 # -- the other skips -----------------------------------------------------------

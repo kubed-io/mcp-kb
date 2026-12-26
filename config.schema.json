@@ -151,6 +151,12 @@
           "title": "Listskills",
           "type": "boolean"
         },
+        "resolveDependencies": {
+          "default": true,
+          "description": "Serve the plugins this library's plugins depend on, as well.",
+          "title": "Resolvedependencies",
+          "type": "boolean"
+        },
         "marketplace": {
           "anyOf": [
             {
