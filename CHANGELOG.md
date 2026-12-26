@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Added
 
 - **Declare marketplaces under `marketplaces:`**, and let each library pick a whole one, single entries by id, or a selector.
