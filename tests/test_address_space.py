@@ -321,13 +321,13 @@ async def test_a_skills_instructions_name_the_plugin_root_and_its_own_directory(
     assert await _read(url, f"{TEMPO}/references/LINKS.md")
 
 
-async def test_every_other_file_of_the_skill_is_served_verbatim(url):
-    """``_manifest`` publishes a size and a hash of the bytes on disk, so only
-    the instructions are rewritten."""
-    assert await _read(url, f"{TEMPO}/references/LINKS.md") == PLACEHOLDERS
+async def test_every_markdown_file_of_the_skill_is_rendered(url):
+    """A reference file reads its placeholders as the instructions do (SKL-25),
+    and ``_manifest`` publishes the size of the bytes served."""
+    assert await _read(url, f"{TEMPO}/references/LINKS.md") == RESOLVED
     manifest = json.loads(await _read(url, f"{TEMPO}/_manifest"))
     sizes = {f["path"]: f["size"] for f in manifest["files"]}
-    assert sizes["references/LINKS.md"] == len(PLACEHOLDERS)
+    assert sizes["references/LINKS.md"] == len(RESOLVED)
 
 
 async def test_a_prompt_body_names_the_plugin_root_in_every_dialect(tmp_path):

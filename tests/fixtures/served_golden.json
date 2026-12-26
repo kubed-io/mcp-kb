@@ -90,7 +90,7 @@
   "prompt kit_helper": "MCPError",
   "skill://kit/_index.md": "# kit \u2014 5 skills\n\nskill://kit/kit-extra/_index.md: 2 skills\nskill://kit/cite/SKILL.md: Skill cite.\nskill://kit/crlf/SKILL.md: Skill crlf.\nskill://kit/writing/SKILL.md: Skill writing.\n\nRead a folder's _index.md for what is in it. Read a skill's SKILL.md for its instructions, or _manifest in its place to see what else it ships, then read one of those paths under the same skill.\n",
   "skill://kit/cite/SKILL.md": "---\nname: cite\ndescription: Skill cite.\n---\n\nA skill://kit/writing/SKILL.md\nB skill://kit/writing/SKILL.md\nC skill://kit/kit-extra/ops/SKILL.md\nD kit:nope\nE https://kit:writing\nF /kit:db:migrate\nG time 10:30 and a:b:c\nH skill://kit/writing/SKILL.md and skill://kit/cite\nI skill://kit/skills/nested and skill://kit/nothing\n",
-  "skill://kit/cite/references/more.md": "kit:writing stays.\nSecond.\n",
+  "skill://kit/cite/references/more.md": "skill://kit/writing/SKILL.md stays.\nSecond.\n",
   "skill://kit/crlf/SKILL.md": "---\nname: crlf\ndescription: Skill crlf.\n---\n\nskill://kit/kit-extra/ops/SKILL.md\nmore\n",
   "skill://kit/crlf/references/more.md": "MCPError",
   "skill://kit/kit-extra/nested/SKILL.md": "---\nname: nested\ndescription: Skill nested.\n---\n\nskill://kit/writing/SKILL.md\n",
@@ -125,8 +125,8 @@
       "uri": "skill://kit/cite/SKILL.md"
      },
      {
-      "digest": "sha256:85e6b3475790f562cfb47ad3d6850ba397a6c92b8ab32d7f44f45b3645e8fcdf",
-      "size": 27,
+      "digest": "sha256:6db9aa1658cfe173957cc01928e3ff92cef2e44017af43e5093f9b7f36457b29",
+      "size": 44,
       "uri": "skill://kit/cite/references/more.md"
      }
     ],
@@ -152,8 +152,8 @@
       "uri": "skill://kit/cite/SKILL.md"
      },
      {
-      "digest": "sha256:85e6b3475790f562cfb47ad3d6850ba397a6c92b8ab32d7f44f45b3645e8fcdf",
-      "size": 27,
+      "digest": "sha256:6db9aa1658cfe173957cc01928e3ff92cef2e44017af43e5093f9b7f36457b29",
+      "size": 44,
       "uri": "skill://kit/cite/references/more.md"
      }
     ],
@@ -274,7 +274,7 @@
   },
   "kb+skill://kit/_index.md": "# kit \u2014 5 skills\n\nskill://kb/kit/kit-extra/_index.md: 2 skills\nskill://kb/kit/cite/SKILL.md: Skill cite.\nskill://kb/kit/crlf/SKILL.md: Skill crlf.\nskill://kb/kit/writing/SKILL.md: Skill writing.\n\nRead a folder's _index.md for what is in it. Read a skill's SKILL.md for its instructions, or _manifest in its place to see what else it ships, then read one of those paths under the same skill.\n",
   "kb+skill://kit/cite/SKILL.md": "---\nname: cite\ndescription: Skill cite.\n---\n\nA skill://kb/kit/writing/SKILL.md\nB skill://kb/kit/writing/SKILL.md\nC skill://kb/kit/kit-extra/ops/SKILL.md\nD kit:nope\nE https://kit:writing\nF /kit:db:migrate\nG time 10:30 and a:b:c\nH skill://kb/kit/writing/SKILL.md and skill://kb/kit/cite\nI skill://kb/kit/skills/nested and skill://kb/kit/nothing\n",
-  "kb+skill://kit/cite/references/more.md": "kit:writing stays.\nSecond.\n",
+  "kb+skill://kit/cite/references/more.md": "skill://kb/kit/writing/SKILL.md stays.\nSecond.\n",
   "kb+skill://kit/crlf/SKILL.md": "---\nname: crlf\ndescription: Skill crlf.\n---\n\nskill://kb/kit/kit-extra/ops/SKILL.md\nmore\n",
   "kb+skill://kit/crlf/references/more.md": "MCPError",
   "kb+skill://kit/kit-extra/nested/SKILL.md": "---\nname: nested\ndescription: Skill nested.\n---\n\nskill://kb/kit/writing/SKILL.md\n",
@@ -311,8 +311,8 @@
       "uri": "skill://kit/cite/SKILL.md"
      },
      {
-      "digest": "sha256:85e6b3475790f562cfb47ad3d6850ba397a6c92b8ab32d7f44f45b3645e8fcdf",
-      "size": 27,
+      "digest": "sha256:5dd78d4ae67b85d4ce9e0e57bbd31c7987bec2ab2cb72637a22c0f8dba2bc173",
+      "size": 47,
       "uri": "skill://kit/cite/references/more.md"
      }
     ],
@@ -338,8 +338,8 @@
       "uri": "skill://kit/cite/SKILL.md"
      },
      {
-      "digest": "sha256:85e6b3475790f562cfb47ad3d6850ba397a6c92b8ab32d7f44f45b3645e8fcdf",
-      "size": 27,
+      "digest": "sha256:5dd78d4ae67b85d4ce9e0e57bbd31c7987bec2ab2cb72637a22c0f8dba2bc173",
+      "size": 47,
       "uri": "skill://kit/cite/references/more.md"
      }
     ],
@@ -462,7 +462,7 @@
   "prompt kit_helper": "MCPError",
   "skill://kit/_index.md": "# kit \u2014 3 skills\n\nskill://kit/cite/SKILL.md: Skill cite.\nskill://kit/crlf/SKILL.md: Skill crlf.\nskill://kit/writing/SKILL.md: Skill writing.\n\nRead a skill's SKILL.md for its instructions, or _manifest in its place to see what else it ships, then read one of those paths under the same skill.\n",
   "skill://kit/cite/SKILL.md": "---\nname: cite\ndescription: Skill cite.\n---\n\nA skill://kit/writing/SKILL.md\nB skill://kit/writing/SKILL.md\nC kit-extra:ops\nD kit:nope\nE https://kit:writing\nF /kit:db:migrate\nG time 10:30 and a:b:c\nH skill://kit/writing/SKILL.md and skill://kit/cite\nI skill://kit/skills/nested and skill://kit/nothing\n",
-  "skill://kit/cite/references/more.md": "kit:writing stays.\nSecond.\n",
+  "skill://kit/cite/references/more.md": "skill://kit/writing/SKILL.md stays.\nSecond.\n",
   "skill://kit/crlf/SKILL.md": "---\nname: crlf\ndescription: Skill crlf.\n---\n\nkit-extra:ops\nmore\n",
   "skill://kit/crlf/references/more.md": "MCPError",
   "skill://kit/writing/SKILL.md": "---\nname: writing\ndescription: Skill writing.\n---\n\nWrite.\n",
@@ -493,8 +493,8 @@
       "uri": "skill://kit/cite/SKILL.md"
      },
      {
-      "digest": "sha256:85e6b3475790f562cfb47ad3d6850ba397a6c92b8ab32d7f44f45b3645e8fcdf",
-      "size": 27,
+      "digest": "sha256:6db9aa1658cfe173957cc01928e3ff92cef2e44017af43e5093f9b7f36457b29",
+      "size": 44,
       "uri": "skill://kit/cite/references/more.md"
      }
     ],
@@ -520,8 +520,8 @@
       "uri": "skill://kit/cite/SKILL.md"
      },
      {
-      "digest": "sha256:85e6b3475790f562cfb47ad3d6850ba397a6c92b8ab32d7f44f45b3645e8fcdf",
-      "size": 27,
+      "digest": "sha256:6db9aa1658cfe173957cc01928e3ff92cef2e44017af43e5093f9b7f36457b29",
+      "size": 44,
       "uri": "skill://kit/cite/references/more.md"
      }
     ],
