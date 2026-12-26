@@ -8,7 +8,8 @@
 > catalogue `name` and LIB-41's tie-breaks in the `/health` and config tasks, and for nothing to be
 > published about the `source` alias. The epic's wave 1 says the example config moves its libraries
 > to `library: true`; its four libraries set a `description`, so by D2 and LIB-40 they are written
-> out with `marketplace:` instead (Task 5). Nothing of this plan has shipped yet.
+> out with `marketplace:` instead (Task 5). **Shipped** in PR #193 (9e0ccea), merged into
+> `issue-190`; the rows it lists are true of the code.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or
