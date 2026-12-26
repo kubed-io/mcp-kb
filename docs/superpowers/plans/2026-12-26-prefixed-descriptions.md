@@ -8,7 +8,9 @@
 > `resources/directory/read` too; a test measures the description as written; and the
 > instructions' skill names (INS-12) leave the skill out as well, which the epic's agent wrote into
 > SKL-45, SKL-69 and INS-12 on `issue-186` (merged here at d662691). This plan finishes nothing of a
-> draft: it is the issue's brief, checked against the code and cut into two tasks.
+> draft: it is the issue's brief, checked against the code and cut into two tasks. **Shipped** in
+> PR #199, merged into `issue-186`; at its review the test Task 1 step 4 names,
+> `test_a_prefix_that_reaches_the_limit_exactly_keeps_the_skill`, was dropped as a duplicate.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or

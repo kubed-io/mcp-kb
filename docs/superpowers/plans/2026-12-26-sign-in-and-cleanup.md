@@ -7,7 +7,12 @@
 > an earlier decision: mcp-kb had no sign-in by design, and Dr K asked on 2026-12-26 for
 > selenium-flow, Hotline and mcp-kb to sign in the same way. Each sub-issue writes its own step
 > plan; this one holds the decisions and the order. `main` was merged in after #191 (the epic
-> #190) landed there on 2026-12-26; its rows sit beside these. Nothing here is built yet.
+> #190) landed there on 2026-12-26; its rows sit beside these. **Shipped** on `issue-186`: #185 in
+> PR #200 ([plan](2026-12-26-count-rules-on-health.md)), #184 in PR #199
+> ([plan](2026-12-26-prefixed-descriptions.md)), #183 in PR #198 ([plan](2026-12-26-sign-in.md))
+> and #182 in PR #201 ([plan](2026-12-26-ruff-format.md)), with Dr K's `Format` step in
+> `test.yml` (b2c9d14). Every row this plan proposed is true of the code, and the spec carries no
+> *(proposed)* mark.
 
 **Goal:** mcp-kb can ask callers to sign in, with the same settings as selenium-flow and Hotline,
 and stays open unless somebody sets them. A known bug, a missing count and the formatting go

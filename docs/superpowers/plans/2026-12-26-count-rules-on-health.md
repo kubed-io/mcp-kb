@@ -5,7 +5,9 @@
 > and its rows HTTP-8 and HTTP-57, already on this branch and settled with the epic's agent,
 > whose answer to `rules-in-log` added HTTP-57's last sentence: the `library <name> is serving …`
 > line names rules as it names agents. This plan adds no spec row and no ID. Rules were left out of
-> `/health` on purpose in [the first rules design](2026-12-05-first-rules-design.md).
+> `/health` on purpose in [the first rules design](2026-12-05-first-rules-design.md). **Shipped**
+> in PR #200, merged into `issue-186`; at its review three rule-count tests that another test
+> already proves were dropped.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or

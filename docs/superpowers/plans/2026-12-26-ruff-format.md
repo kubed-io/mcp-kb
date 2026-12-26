@@ -4,7 +4,9 @@
 > made from `issue-186` (fb8ed2b, after wave 1 merged; `main` had nothing `issue-186` lacked). The
 > design is the epic's [plan](2026-12-26-sign-in-and-cleanup.md), "Wave 2", settled with the
 > epic's agent. No draft spec was on the branch, and none is written: the spec owns what the
-> server does, and this changes only how its source is laid out and what CI checks.
+> server does, and this changes only how its source is laid out and what CI checks. **Shipped** in
+> PR #201, merged into `issue-186`: the formatting is e057f61 alone, and Dr K added the `Format`
+> step to `test.yml` (b2c9d14).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or
