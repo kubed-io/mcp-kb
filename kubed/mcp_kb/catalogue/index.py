@@ -142,10 +142,10 @@ def config_hash(config: Config) -> str:
     """A stable fingerprint of the config, independent of key order.
 
     It reads the four lists alone (SRC-36): ``transport``, ``server``, ``cache_dir``,
-    ``telemetry`` and ``delivery`` say how the process runs and reports, not
-    what it serves, so changing one must not discard a warm index. The bytes
-    are the ones the root alone dumped before it was composed, so an index
-    written then is still this config's.
+    ``telemetry``, ``delivery``, ``auth`` and ``oidc`` (CFG-24) say how the process
+    runs and reports, not what it serves, so changing one must not discard a warm
+    index. The bytes are the ones the root alone dumped before it was composed,
+    so an index written then is still this config's.
     """
     payload = json.dumps(
         config.model_dump(

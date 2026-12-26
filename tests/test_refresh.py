@@ -905,8 +905,9 @@ async def test_reindex_answers_with_an_error_payload_instead_of_a_500(
 async def test_reindex_failure_body_never_carries_the_exception_text(
     skills_dir, cache, monkeypatch, caplog
 ):
-    """`/reindex` is unauthenticated, so `str(exc)` in its body can hand any
-    caller an internal path or a remote URL. The response is a fixed message.
+    """Any caller `/reindex` lets in reads its body, and with no sign-in set that
+    is anybody, so `str(exc)` there could hand them an internal path or a remote
+    URL. The response is a fixed message.
 
     The log keeps the traceback, because that is how a failure gets fixed, but
     never a credential: every configured `{env:}` secret and any URL userinfo are

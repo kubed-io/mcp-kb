@@ -26,7 +26,7 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "openapi.yaml"
 
 
 def main() -> None:
-    spec = build_spec()
+    spec = build_spec(sign_in=True)
     # info.version is required, so it cannot simply be dropped -- but
     # stamping the real one would churn this file on every commit, since
     # setuptools_scm derives it from git. The artifact is version-agnostic;

@@ -178,7 +178,7 @@ describes them.
 
 **HTTP-21.** With neither `auth.token` nor `oidc` set, the document declares `security: []`.
 
-**HTTP-59.** *(proposed)* With `auth.token` or `oidc` set, the document declares one security
+**HTTP-59.** With `auth.token` or `oidc` set, the document declares one security
 scheme, `type: http` with `scheme: bearer`, whichever of the two is set, since a caller sends either
 as a bearer. `/reindex` asks for it and lists a `401` response (HTTP-58). The document
 itself keeps a top-level `security: []`, as it answers without a bearer (HTTP-56).
@@ -187,7 +187,7 @@ itself keeps a top-level `security: []`, as it answers without a bearer (HTTP-56
 names no deployment's address.
 
 **HTTP-22.** `openapi.yaml` in the repository is a generated copy for linting and is not committed.
-*(proposed)* It, and the wiki's Endpoints page, show the document as it is with sign-in set
+It, and the wiki's Endpoints page, show the document as it is with sign-in set
 (HTTP-59), so the bearer scheme and `/reindex`'s `401` are linted and shown; the page says they
 apply only then.
 
@@ -198,15 +198,15 @@ request is authenticated, and the server's only credentials are the outbound `{e
 references in the config. On stdio nothing is authenticated, whatever is set. The server has no
 write path.
 
-**HTTP-54.** *(proposed)* Over HTTP with `auth.token` or `oidc` set, a request to `/mcp` whose
+**HTTP-54.** Over HTTP with `auth.token` or `oidc` set, a request to `/mcp` whose
 bearer does not get in is refused with `401`, as kubed-mcp's AUTH-5 to AUTH-7 say, before kb reads
 anything for it. With both set, a bearer that either lets in gets in.
 
-**HTTP-55.** *(proposed)* Whoever gets in is served the same. Who the caller is narrows no scope,
+**HTTP-55.** Whoever gets in is served the same. Who the caller is narrows no scope,
 selects no library and changes no body, index, listing or instructions: a request's scope comes
 from its own headers and query alone (SCP-1).
 
-**HTTP-56.** *(proposed)* `/health`, `/started`, `/ready` and `/openapi.yaml` answer without a
+**HTTP-56.** `/health`, `/started`, `/ready` and `/openapi.yaml` answer without a
 bearer, whatever is set, and so do the routes kubed-mcp serves its own document at while
 `server.openapi` is on (HTTP-18). `/health` answers a caller with no bearer with its whole body,
 `components.catalogue` included (HTTP-8).
@@ -214,7 +214,7 @@ bearer, whatever is set, and so do the routes kubed-mcp serves its own document 
 **HTTP-24.** With neither `auth.token` nor `oidc` set, `/reindex` is open. Because it takes no
 input, an unauthenticated caller can only make the server re-read what the config already names.
 
-**HTTP-58.** *(proposed)* Over HTTP with `auth.token` or `oidc` set, `/reindex` lets in the bearers
+**HTTP-58.** Over HTTP with `auth.token` or `oidc` set, `/reindex` lets in the bearers
 `/mcp` lets in (HTTP-54) and no other. A request whose bearer does not get in is refused before
 anything is rebuilt, as kubed-mcp refuses a route it checks (its AUTH-13): `401`, the header
 `WWW-Authenticate: Bearer` and the body `{"error": "unauthorized", "detail": null}`.

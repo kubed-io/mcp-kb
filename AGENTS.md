@@ -52,9 +52,9 @@ installer's, against whatever image tag it chooses.
 | `kubed/mcp_kb/server.py` | `KnowledgeBase`: cold start, the refresh loop, which snapshot is current. No FastMCP, no tool bodies |
 | `kubed/mcp_kb/app.py` | `create_app` — the composition root: the `QuickMCP` (kubed-mcp) over a `KnowledgeBase`, its `ServedTrees` loader, its container's `KnowledgeBase` singleton and `Catalogue` transient, `SkillServing`, and every `register(...)` |
 | `kubed/mcp_kb/main.py` | the `mcp-kb` console script: the `serve`/`schema` word, `--help` read off the schema, the `CONFIG` guard, and the run. It parses no item itself |
-| `kubed/mcp_kb/routes.py` | the plain-HTTP surface kb owns: `/reindex` and its own `/openapi.yaml` (kubed-mcp serves `/health`, `/started` and `/ready`, and answers `/openapi.yaml` with its own document only with `server.openapi` on, when kb registers none) |
+| `kubed/mcp_kb/routes.py` | the plain-HTTP surface kb owns: `/reindex`, a `mcp.route` kubed-mcp checks whenever sign-in is set, and its own `/openapi.yaml`, a `custom_route` it never checks (kubed-mcp serves `/health`, `/started` and `/ready`, and answers `/openapi.yaml` with its own document only with `server.openapi` on, when kb registers none) |
 | `kubed/mcp_kb/health.py` | `report()`, the catalogue report, and `CatalogueHealth`, the component that serves it under `components.catalogue` on `/health`. It has no `ready()`: the first snapshot is built before the server exists |
-| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `MarketplaceConfig`, `PluginConfig`, `LibraryConfig`, `Selector`, `BasicAuth` and `EnvRef`, and `Config.served_libraries`, the libraries written out then one per `library: true` marketplace, which every reader of the resolved libraries reads; `Server` and `Telemetry`, kubed-mcp's `server` and `telemetry` sections with kb's defaults and guard; `SECTIONS`, `load()`, which hands them to kubed-mcp's `load_config` and refuses a `transport` other than `stdio` or `http`, and `schema()` |
+| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `MarketplaceConfig`, `PluginConfig`, `LibraryConfig`, `Selector`, `BasicAuth` and `EnvRef`, and `Config.served_libraries`, the libraries written out then one per `library: true` marketplace, which every reader of the resolved libraries reads; `Server` and `Telemetry`, kubed-mcp's `server` and `telemetry` sections with kb's defaults and guard; `SECTIONS`; `components()`, a fresh `TokenAuth`, `OidcAuth` and `CatalogueHealth` for each load, the first two bringing kubed-mcp's `auth` and `oidc` sections; `load()`, which hands `SECTIONS` and `components()` to kubed-mcp's `load_config` and refuses a `transport` other than `stdio` or `http`, and `schema()`, which composes `SECTIONS` with the sections `components()` brings |
 | `kubed/mcp_kb/plugins/` | what the config declares and a marketplace publishes, resolved |
 | ⤷ `address.py` | `<source>://<path>[//<subdir>][?ref=]` — `Address`, and the fetch key that makes two plugins one clone |
 | ⤷ `__init__.py` | `Fetch`, `Globs`, `Plugin`, and the resolution of a declared plugin. Imports no FastMCP |
@@ -214,8 +214,8 @@ Where FastMCP is used, it arrives through `kubed-mcp`'s facade: kb imports
 `kubed.mcp`, `kubed.mcp.protocol`, `kubed.mcp.request`, `kubed.mcp.plugins` (the
 plugin set, its view and its rewriter's `Site`), `kubed.mcp.skills`,
 `kubed.mcp.agents` (its `parse_agent`, imported by `mcp/skills.py` alone),
-`kubed.mcp.gateway`, and `kubed.mcp.delivery` (its `Resolved`, for the `mcp.instructions` hook), never `fastmcp`, `mcp` or `mcp_types` directly.
-`config.py` takes `Field` (as `Item`), `config`, `config_schema`, `load_config`,
+`kubed.mcp.gateway`, `kubed.mcp.delivery` (its `Resolved`, for the `mcp.instructions` hook), and `kubed.mcp.auth` (its `TokenAuth` and `OidcAuth`, imported by `config.py` alone), never `fastmcp`, `mcp` or `mcp_types` directly.
+`config.py` takes `Component`, `Field` (as `Item`), `config`, `config_schema`, `load_config`,
 `LoadedConfig`, `ServerSettings` and `TelemetrySettings` from `kubed.mcp`, never
 `kubed.mcp._config` or `kubed.mcp._builtins`. `kubed-mcp` owns the FastMCP pin, so
 `pyproject.toml` declares none. A name the facade lacks is added there, in
@@ -566,17 +566,23 @@ which generation is being served, and has a refresh picked up an edit yet.
   be a supply-chain hole, and "just this one trusted catalogue" is how that
   starts.
 - **A credential never reaches a log, an error, a path on disk, the index,
-  `/health` or a served body.** A backend is config-only: no cache path, clone
-  path, WebDAV URL or backend name in a served URI, a listing row, a prompt name
-  or a body. A source URL carrying its own `user:token@` is refused, and the
-  refusal does not quote it back.
+  `/health` or a served body.** That holds for the `{env:}` references a
+  source resolves and the sign-in token (CFG-22) alike. A backend is
+  config-only: no cache path, clone path, WebDAV URL or backend name in a
+  served URI, a listing row, a prompt name or a body. A source URL carrying
+  its own `user:token@` is refused, and the refusal does not quote it back.
 - **Absent and out-of-scope must stay indistinguishable.** Every URI here is
   guessable by design, so knowing a skill's name must not be enough to confirm
   it exists.
 - `.github/zizmor.yml` and `.hadolint.yaml` record *why* each relaxed rule is
   relaxed. An ignore without a reason does not belong in either.
 - No `Makefile`. Everything is `pyproject.toml` plus the scripts in `scripts/`.
-- **No auth on this server, by design.** Every skill it serves is public
-  markdown already on GitHub, it has no write path, and it holds no credentials
-  beyond the `{env:}` references it resolves outbound. Do not add a token
-  without a concrete threat.
+- **Sign-in is kubed-mcp's, and off by default.** With nothing set the server
+  is as open as it always was (HTTP-23, HTTP-24); `auth.token`, `oidc` or both
+  make `/mcp` and `/reindex` refuse a bearer that does not get in (HTTP-54,
+  HTTP-58). Whoever gets in is served the same (HTTP-55), and the probes,
+  `/health`'s whole body and `/openapi.yaml` stay open (HTTP-56). kb writes no
+  check of its own and reads no `Authorization` header, claim or token: it
+  adds kubed-mcp's `TokenAuth` and `OidcAuth` through `config.components()`,
+  and a route it wants checked is a `mcp.route`, never a `custom_route` that
+  looks at the caller itself.

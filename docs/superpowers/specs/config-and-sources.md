@@ -69,8 +69,6 @@ the config file with CONFIG_FILE`. `--config` is an unknown flag (CFG-7).
 none, is a valid config with all four lists empty, kb's run defaults, every telemetry signal off
 and no sign-in.
 
-Mismatch: the code takes no `auth` or `oidc` (CFG-22, CFG-23).
-
 ```yaml
 sources:
 - name: github
@@ -176,19 +174,19 @@ delivery:
 
 ## Sign-in
 
-**CFG-22.** *(proposed)* The optional `auth` mapping is kubed-mcp's `auth` section (its AUTH-3),
+**CFG-22.** The optional `auth` mapping is kubed-mcp's `auth` section (its AUTH-3),
 with the one item `token`, set by `AUTH_TOKEN` and `--auth-token` (CFG-1). It is unset by
 default. The token is a credential: it never reaches a log, an error, the index, `/health` or a
 served body, and a config error that names it does not quote it (CFG-8). A blank value leaves it
 unset; an empty one given in code is a config error.
 
-**CFG-23.** *(proposed)* The optional `oidc` mapping is kubed-mcp's `oidc` section
+**CFG-23.** The optional `oidc` mapping is kubed-mcp's `oidc` section
 (its AUTH-4), with `issuer`, `audience`, `jwks_uri`, `roles` and `roles_claim`, each set by its
 `OIDC_*` variable and `--oidc-*` flag (CFG-1). `issuer`, `audience` and `jwks_uri` are set
 together or not at all; one or two of them set is a config error that names the missing ones, and
 the server does not start (CFG-7). With none of the three set, OIDC is off.
 
-**CFG-24.** *(proposed)* `auth` and `oidc` are read once, when the server is built, so a new
+**CFG-24.** `auth` and `oidc` are read once, when the server is built, so a new
 token or issuer takes a restart. Neither changes what is fetched or harvested, so a restart that
 changes only them rebuilds no fetch. Who gets in is HTTP-23's and HTTP-54's.
 

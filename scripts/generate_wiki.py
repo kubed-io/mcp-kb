@@ -80,6 +80,9 @@ MODELS = [
     "Server",
     "Telemetry",
     "DeliverySettings",
+    # kubed-mcp 0.17's sign-in sections.
+    "AuthSettings",
+    "OidcSettings",
     # kubed-mcp 0.10's built-in sections.
     "LoggingSettings",
     "StoreSettings",
@@ -542,7 +545,7 @@ def _schema_fields(spec: dict, model: dict) -> str:
 
 def endpoints_page() -> str:
     """The HTTP surface, from the OpenAPI document `routes.py` serves."""
-    spec = build_spec()
+    spec = build_spec(sign_in=True)
 
     servers = table(
         [[f"`{s['url']}`", clean(s.get("description"))] for s in spec["servers"]],
@@ -602,10 +605,10 @@ Two plain HTTP routes sit beside the MCP transport at `/mcp`, outside the
 protocol on purpose: checking whether a pod is serving what it should needs
 curl, not an MCP client. A third serves this document.
 
-Nothing here is authenticated. There is no auth on this server at all — every
-skill it serves is public markdown — so there is no credential to gate a
-description of it behind. What that means operationally is in
-[Operations](Operations).
+`/health`, `/started`, `/ready` and `/openapi.yaml` answer anybody. `/reindex` is open
+with nothing set, and with `auth.token` or `oidc` set it takes the bearer `/mcp`
+takes. The document below is the signed-in one: its bearer scheme and `/reindex`'s
+`401` apply only then. The settings are in [Deployment](Deployment).
 
 | Route | Does |
 |---|---|
