@@ -539,8 +539,50 @@ REINDEX_ERROR = {
 }
 
 
-def build_spec() -> dict:
+UNAUTHORIZED = {
+    "type": "object",
+    "required": ["error", "detail"],
+    "properties": {
+        "error": {
+            "type": "string",
+            "const": "unauthorized",
+            "description": "Always `unauthorized`.",
+        },
+        "detail": {
+            "type": ["string", "null"],
+            "description": "Always null: the refusal says nothing of why.",
+        },
+    },
+}
+
+BEARER_SCHEME = {
+    "type": "http",
+    "scheme": "bearer",
+    "description": (
+        "The bearer `/mcp` takes: the `auth.token` the server was started with, "
+        "or a JWT its `oidc` issuer signed."
+    ),
+}
+
+UNAUTHORIZED_RESPONSE = {
+    "description": "No bearer, or one the server does not accept.",
+    "headers": {
+        "WWW-Authenticate": {
+            "description": "Always `Bearer`.",
+            "schema": {"type": "string", "const": "Bearer"},
+        }
+    },
+    "content": {
+        "application/json": {"schema": {"$ref": "#/components/schemas/Unauthorized"}}
+    },
+}
+
+
+def build_spec(sign_in: bool = False) -> dict:
     """Assemble the OpenAPI 3.1 document for `/reindex`.
+
+    With ``sign_in`` the document also declares the bearer `/reindex` then asks
+    for (HTTP-59); without it none of that exists (HTTP-21).
 
     3.1 for the same reason the sibling picks it: a strict superset of JSON
     Schema, so a future request schema drawn from a pydantic model never needs
@@ -564,9 +606,10 @@ def build_spec() -> dict:
             },
         ],
         "tags": [{"name": "ops", "description": "Operational endpoints."}],
-        # Explicit, not merely absent: this server has no auth at all, and a
-        # linter that flags an operation with no `security` key cannot tell
-        # "nobody declared one" from "one was declared and it is none".
+        # Explicit, not merely absent, and empty even with sign-in set: this
+        # document and the probes answer without a bearer, and a linter that
+        # flags an operation with no `security` key cannot tell "nobody
+        # declared one" from "one was declared and it is none".
         "security": [],
         "paths": {
             "/reindex": {
@@ -579,10 +622,11 @@ def build_spec() -> dict:
                         "That is what the background refresh loop "
                         "would do on its own; it returns the catalogue report plus "
                         "`rebuilt`. "
-                        "Takes no input and needs no authorisation beyond "
-                        "what the config has already decided."
+                        "Takes no input. With `auth.token` or `oidc` set it "
+                        "takes the bearer `/mcp` takes; with neither it is open."
                     ),
                     "tags": ["ops"],
+                    **({"security": [{"bearer": []}]} if sign_in else {}),
                     "responses": {
                         "200": {
                             "description": "The catalogue after the rebuild.",
@@ -592,6 +636,7 @@ def build_spec() -> dict:
                                 }
                             },
                         },
+                        **({"401": UNAUTHORIZED_RESPONSE} if sign_in else {}),
                         "500": {
                             "description": (
                                 "The rebuild raised something no fetch's own "
@@ -619,6 +664,8 @@ def build_spec() -> dict:
                 "LibraryStatus": LIBRARY_STATUS,
                 "PluginStatus": PLUGIN_STATUS,
                 "FetchStatus": FETCH_STATUS,
-            }
+                **({"Unauthorized": UNAUTHORIZED} if sign_in else {}),
+            },
+            **({"securitySchemes": {"bearer": BEARER_SCHEME}} if sign_in else {}),
         },
     }

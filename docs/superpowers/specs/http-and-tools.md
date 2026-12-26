@@ -180,7 +180,7 @@ describes them.
 
 **HTTP-21.** With neither `auth.token` nor `oidc` set, the document declares `security: []`.
 
-**HTTP-59.** *(proposed)* With `auth.token` or `oidc` set, the document declares one security
+**HTTP-59.** With `auth.token` or `oidc` set, the document declares one security
 scheme, `type: http` with `scheme: bearer`, whichever of the two is set, since a caller sends either
 as a bearer. `/reindex` asks for it and lists a `401` response (HTTP-58). The document
 itself keeps a top-level `security: []`, as it answers without a bearer (HTTP-56).
@@ -189,7 +189,7 @@ itself keeps a top-level `security: []`, as it answers without a bearer (HTTP-56
 names no deployment's address.
 
 **HTTP-22.** `openapi.yaml` in the repository is a generated copy for linting and is not committed.
-*(proposed)* It, and the wiki's Endpoints page, show the document as it is with sign-in set
+It, and the wiki's Endpoints page, show the document as it is with sign-in set
 (HTTP-59), so the bearer scheme and `/reindex`'s `401` are linted and shown; the page says they
 apply only then.
 

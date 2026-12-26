@@ -52,7 +52,8 @@ def register(mcp: QuickMCP, knowledge_base: KnowledgeBase) -> None:
         # Built once, here, rather than per request or lazily on first hit: the
         # document describes the routes this function registers, not the
         # catalogue, so nothing about it can change while the process runs.
-        spec_yaml = yaml.safe_dump(build_spec(), sort_keys=False, width=100)
+        document = build_spec(sign_in=mcp.auth is not None)
+        spec_yaml = yaml.safe_dump(document, sort_keys=False, width=100)
 
         @mcp.custom_route("/openapi.yaml", methods=["GET"])
         async def openapi_yaml(_request: Request) -> Response:

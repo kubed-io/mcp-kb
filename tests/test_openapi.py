@@ -134,10 +134,68 @@ def test_it_is_openapi_31():
     assert build_spec()["openapi"] == "3.1.0"
 
 
-def test_the_document_validates():
+@pytest.mark.parametrize("sign_in", [False, True])
+def test_the_validator_takes_both_variants(sign_in):
     """Validated with a real validator, not just eyeballed."""
     validator = pytest.importorskip("openapi_spec_validator")
-    validator.validate(build_spec())
+    validator.validate(build_spec(sign_in=sign_in))
+
+
+def test_nothing_set_declares_no_scheme():  # HTTP-21
+    spec = build_spec()
+    assert spec["security"] == []
+    assert "securitySchemes" not in spec["components"]
+    assert "Unauthorized" not in spec["components"]["schemas"]
+    reindex = spec["paths"]["/reindex"]["post"]
+    assert "security" not in reindex
+    assert "401" not in reindex["responses"]
+
+
+def test_signed_in_declares_one_bearer_scheme():  # HTTP-59
+    spec = build_spec(sign_in=True)
+    assert spec["security"] == []
+    schemes = spec["components"]["securitySchemes"]
+    assert list(schemes) == ["bearer"]
+    assert set(schemes["bearer"]) == {"type", "scheme", "description"}
+    assert (schemes["bearer"]["type"], schemes["bearer"]["scheme"]) == (
+        "http",
+        "bearer",
+    )
+    reindex = spec["paths"]["/reindex"]["post"]
+    assert reindex["security"] == [{"bearer": []}]
+    refused = reindex["responses"]["401"]
+    assert refused["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/Unauthorized"
+    }
+    assert "WWW-Authenticate" in refused["headers"]
+
+
+@pytest.mark.parametrize("token", [None, "s3cret"])
+def test_the_served_document_is_the_checked_variant(skills_dir, cache, token):  # D3
+    given = () if token is None else (AuthSettings(token=SecretStr(token)),)
+    kb = kb_with_sign_in(make_config(skills_dir), cache, *given)
+    with TestClient(server_of(kb).http_app()) as http:
+        served = yaml.safe_load(http.get("/openapi.yaml").text)
+    assert served == build_spec(sign_in=token is not None)
+    assert ("securitySchemes" in served["components"]) is (token is not None)
+
+
+def test_a_real_refusal_matches_the_documented_401(skills_dir, cache):
+    kb = kb_with_sign_in(
+        make_config(skills_dir), cache, AuthSettings(token=SecretStr("s3cret"))
+    )
+    spec = build_spec(sign_in=True)
+    documented = spec["paths"]["/reindex"]["post"]["responses"]["401"]
+    with TestClient(server_of(kb).http_app()) as http:
+        refused = http.post("/reindex")
+    assert refused.status_code == 401
+    schema = {
+        **spec["components"]["schemas"]["Unauthorized"],
+        "components": spec["components"],
+    }
+    jsonschema.validate(refused.json(), schema)
+    assert {name.lower() for name in documented["headers"]} <= set(refused.headers)
+    assert refused.headers["WWW-Authenticate"] == "Bearer"
 
 
 # kubed-mcp's probes: its own routes, described only in its own document.
