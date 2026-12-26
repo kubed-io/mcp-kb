@@ -4,8 +4,9 @@
 > `issue-173` made from `issue-190` after #192 merged there (30d4b2e). The design is the epic's
 > [plan](2026-12-26-marketplaces-and-dependencies.md) (D7, D9, D10) and its wave-3 rows, already on
 > this branch and approved by the epic's agent. This plan builds them on #192's `pick_libraries`,
-> `held` and `_assemble`. It adds no row and rewords none: two readings of the rows are written
-> down here (P2's name check, P6's description tier). Nothing of this plan has shipped yet.
+> `held` and `_assemble`. Two readings of the rows are written down here (P2's name check, P6's
+> description tier). **Shipped** in PR #195, merged into `issue-190`; at its final review LIB-36's
+> causes and LIB-38's switch were reworded to match the code, and the epic's agent approved them.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or

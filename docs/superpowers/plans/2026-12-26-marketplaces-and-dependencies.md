@@ -9,7 +9,7 @@
 > the order. **Shipped** on `issue-190`: wave 1 in PR #193 (#189,
 > [plan](2026-12-26-marketplaces-top-level.md)), wave 2 in PR #194 (#192,
 > [plan](2026-12-26-fetch-only-held-plugins.md)) and wave 3 in PR #195 (#173,
-> `2026-12-26-library-dependencies.md`). Every row this plan proposed is true of the code, and the
+> [plan](2026-12-26-library-dependencies.md)). Every row this plan proposed is true of the code, and the
 > spec carries no *(proposed)* mark. Still open outside this repository: kubed-io/talent-show#72.
 
 **Goal:** every plugin is listed in a marketplace, and a kb config only says which library serves

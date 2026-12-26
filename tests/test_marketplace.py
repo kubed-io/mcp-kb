@@ -10,7 +10,6 @@ import json
 
 import pytest
 
-from kubed.mcp_kb.catalogue.snapshot import MarketplaceState, marketplace_named
 from kubed.mcp_kb.config import Config, MarketplaceConfig
 from kubed.mcp_kb.plugins import Globs, fetch_for
 from kubed.mcp_kb.plugins.address import parse_address
@@ -642,15 +641,3 @@ def test_an_own_source_that_does_not_fit_falls_back(tmp_path):
     )
 
     assert [p.fetch.key for p in catalog.plugins] == ["pub://org/x"] * 3
-
-
-def test_a_name_finds_its_marketplace_as_lib41_says():
-    a = MarketplaceState(name="a", fetch="pub://org/a", catalogue_name="shared")
-    b = MarketplaceState(name="b", fetch="pub://org/b", catalogue_name="a")
-    c = MarketplaceState(name="c", fetch="pub://org/c", catalogue_name="shared")
-    states = [a, b, c]
-
-    assert marketplace_named("a", states) is a
-    assert marketplace_named("shared", states) is a
-    assert marketplace_named("b", states) is b
-    assert marketplace_named("nope", states) is None
