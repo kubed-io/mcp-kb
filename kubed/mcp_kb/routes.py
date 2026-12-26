@@ -12,6 +12,10 @@ is how the report reaches ``/health``. ``/openapi.yaml`` describes ``/reindex``
 and is the one built once, at registration, and only while ``server.openapi`` is
 off; on, kubed-mcp's own document has the path and refuses to start beside a
 second route there -- see ``spec/builder.py``.
+
+``/reindex`` is a ``mcp.route``, so kubed-mcp checks its caller's bearer whenever
+sign-in is set (HTTP-58); ``/openapi.yaml`` is a ``custom_route``, which it never
+checks (HTTP-56). kb reads no ``Authorization`` header itself.
 """
 
 from __future__ import annotations
@@ -34,9 +38,9 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# `/reindex` is unauthenticated: `str(exc)` can carry an internal path or a
-# remote URL, so the caller gets this fixed message and the real exception,
-# with its traceback, goes to the log instead.
+# `str(exc)` can carry an internal path or a remote URL, and the caller -- anyone,
+# with sign-in off -- should see neither, so the caller gets this fixed message
+# and the real exception, with its traceback, goes to the log instead.
 REINDEX_FAILURE_MESSAGE = "reindex failed; see the server log"
 
 
@@ -54,21 +58,25 @@ def register(mcp: QuickMCP, knowledge_base: KnowledgeBase) -> None:
         async def openapi_yaml(_request: Request) -> Response:
             """This HTTP surface as OpenAPI 3.1.
 
-            Unauthenticated, like the probes: there is no auth on this server
-            at all, so there is no credential to gate a description of it
-            behind.
+            Open whatever is set, like the probes (HTTP-56): a ``custom_route``,
+            which kubed-mcp's sign-in never checks, because a description of
+            the surface is no credential to gate behind one.
             """
             return Response(spec_yaml, media_type="text/yaml")
 
-    @mcp.custom_route("/reindex", methods=["POST"])
+    # A `mcp.route`, so kubed-mcp checks the caller before the handler runs
+    # (its AUTH-13), and out of kubed-mcp's own document, which leaves
+    # `/reindex` to kb's (HTTP-18).
+    @mcp.route("POST", "/reindex", include_in_schema=False)
     async def reindex(_request: Request) -> JSONResponse:
         """Rebuild every fetch now, and report the catalogue that results.
 
-        Unauthenticated on purpose. This server is read-only, and the endpoint
-        takes no input: it re-reads exactly this generation's fetches, the
+        Open with neither ``auth.token`` nor ``oidc`` set (HTTP-24): the endpoint
+        takes no input, and re-reads exactly this generation's fetches, the
         marketplaces' and the held plugins' (HTTP-12), which the background
-        loop would re-read on its own anyway. There
-        is nothing here to authorise that the config has not already decided.
+        loop would re-read on its own anyway. With sign-in set it lets in the
+        bearers ``/mcp`` lets in, and kubed-mcp refuses any other with ``401``
+        before this runs, so a refused call rebuilds nothing (HTTP-58).
         The response is the catalogue report plus ``rebuilt``, the fetch keys actually
         rebuilt this pass -- with ``force=True`` that is every fetch that did
         not fail identically to how it already had, changed or not, not only

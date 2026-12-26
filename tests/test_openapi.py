@@ -12,6 +12,8 @@ import jsonschema
 import pytest
 import yaml
 from kubed.mcp import load_config
+from kubed.mcp.auth import AuthSettings
+from pydantic import SecretStr
 from starlette.testclient import TestClient
 
 from kubed.mcp_kb import KnowledgeBase
@@ -19,7 +21,7 @@ from kubed.mcp_kb.app import create_app
 from kubed.mcp_kb.config import SECTIONS, Config, Server
 from kubed.mcp_kb.sources import SourceError, SourceLoader
 from kubed.mcp_kb.spec import build_spec
-from tests.conftest import key_of, make_config, server_of
+from tests.conftest import kb_with_sign_in, key_of, make_config, server_of
 
 pytestmark = pytest.mark.unit
 
@@ -185,6 +187,24 @@ def test_with_openapi_on_kubed_mcps_document_answers(skills_dir, cache):  # HTTP
     document = yaml.safe_load(served.text)
     assert "/health" in document["paths"]
     assert "/reindex" not in document["paths"]
+
+
+def test_with_openapi_on_and_a_token_kubed_mcps_document_stays_open_and_leaves_out_reindex(
+    skills_dir, cache
+):  # HTTP-18, HTTP-56, HTTP-58
+    kb = kb_with_sign_in(
+        make_config(skills_dir),
+        cache,
+        Server(openapi=True),
+        AuthSettings(token=SecretStr("s3cret")),
+    )
+    with TestClient(server_of(kb).http_app()) as http:
+        served = http.get("/openapi.yaml")
+        assert http.get("/openapi.json").status_code == 200
+        assert http.get("/config.schema.json").status_code == 200
+        assert http.post("/reindex").status_code == 401
+    assert served.status_code == 200
+    assert "/reindex" not in yaml.safe_load(served.text)["paths"]
 
 
 def test_with_openapi_off_kbs_document_answers_after_start(knowledge_base):

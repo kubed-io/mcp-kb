@@ -174,7 +174,7 @@ delivery:
 
 ## Sign-in
 
-**CFG-22.** *(proposed)* The optional `auth` mapping is kubed-mcp's `auth` section (its AUTH-3),
+**CFG-22.** The optional `auth` mapping is kubed-mcp's `auth` section (its AUTH-3),
 with the one item `token`, set by `AUTH_TOKEN` and `--auth-token` (CFG-1). It is unset by
 default. The token is a credential: it never reaches a log, an error, the index, `/health` or a
 served body, and a config error that names it does not quote it (CFG-8). A blank value leaves it
