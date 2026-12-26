@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A plugin or marketplace whose path is in a git submodule now fails with an error that says so.
 - A skill or command line that is only `@${CLAUDE_PLUGIN_ROOT}/…` or, in a skill, `@${CLAUDE_SKILL_DIR}/…` now serves that file's text, as Claude Code reads it.
 - `<plugin>:<skill>` and `<plugin>:<skill>/<path>` names and `${CLAUDE_PLUGIN_ROOT}` now read as `skill://` addresses in every Markdown file of a skill and in rules.
+- A `SKILL.md`'s frontmatter is now served as written: `${CLAUDE_SKILL_DIR}` and `${CLAUDE_PLUGIN_ROOT}` in it are no longer filled in.
 
 ### Fixed
 

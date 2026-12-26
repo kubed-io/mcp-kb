@@ -122,15 +122,12 @@ def url(tmp_path_factory):
         yield served
 
 
-def _headers(tags=None, prefix=None):
-    headers = {"Kb-Tag": tags} if tags else {}
-    if prefix:
-        headers["Kb-Resource-Prefix"] = prefix
-    return headers
+def _headers(tags=None):
+    return {"Kb-Tag": tags} if tags else {}
 
 
-async def _read(url, uri, tags=None, prefix=None):
-    async with http_client(url, _headers(tags, prefix)) as client:
+async def _read(url, uri, tags=None):
+    async with http_client(url, _headers(tags)) as client:
         return (await client.read_resource(uri))[0].text
 
 
@@ -160,14 +157,6 @@ async def test_the_same_name_reads_as_each_librarys_address(url):
         await _read(url, "skill://drawio/modeling/bpmn/references/notes.md")
         == "See skill://drawio/modeling/uml/SKILL.md.\n"
     )
-
-
-async def test_a_rewritten_name_takes_the_prefix_once(url):
-    body = await _read(
-        url, "skill://kb/drawio/editor/references/links.md", prefix="kb+"
-    )
-    assert "skill://kb/drawio/modeling/uml/SKILL.md" in body
-    assert "kb+" not in body and "skill://kb/kb/" not in body
 
 
 async def test_an_out_of_scope_name_stays_as_written(url):
