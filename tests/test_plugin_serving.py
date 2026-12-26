@@ -210,7 +210,10 @@ async def test_skill_md_is_rewritten_by_kb_alone(tmp_path):
     assert "look in skill://lib/kit," in body
     assert "use skill://lib/other/SKILL.md." in body
     assert "${CLAUDE" not in body and "kit:other" not in body
-    assert notes == NOTES
+    # SKL-25: every Markdown file of the skill renders as its SKILL.md does.
+    assert notes == (
+        "skill://lib/kit/ref.md skill://lib skill://lib/kit skill://lib/other/SKILL.md\n"
+    )
 
 
 async def test_an_include_line_in_a_skill_md_reads_as_the_files_text(tmp_path):

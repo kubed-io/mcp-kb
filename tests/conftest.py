@@ -153,7 +153,7 @@ def serving_of(knowledge_base):
 def served(catalogue, uri: str, scope=None) -> str | None:
     """``uri`` as the server serves it from ``catalogue``, under ``scope``.
 
-    A skill's file is its raw text, its ``SKILL.md`` through
+    A skill's file is its raw text, a Markdown file of it (SKL-25) through
     ``Catalogue.instructions`` as kb's rewriter renders it; anything else from
     ``Catalogue.read``. For a test below MCP.
 
@@ -174,7 +174,7 @@ def served(catalogue, uri: str, scope=None) -> str | None:
         if rel.startswith(".") or "/." in rel or not target.is_file():
             break
         text = target.read_text(encoding="utf-8", errors="replace")
-        if rel == "SKILL.md":
+        if rel.lower().endswith(".md"):
             return catalogue.instructions(skill.address, text, scope)
         return text
     return catalogue.read(uri, scope)

@@ -14,10 +14,11 @@ Four hooks make what kubed-mcp serves kb's:
   ``(namespace, address)`` pairs, which is also the build key. Every scope that
   admits nothing shares ``EMPTY``.
 - **The rewriter** is kb's text rewriting, applied when a build is made, never
-  on a read: a root ``SKILL.md`` through ``Catalogue.instructions``, and an
-  agent's or a command's body through ``Catalogue.agent_instructions``. Every
-  other file is served as written. The gateway prefix is kubed-mcp's writer,
-  after it.
+  on a read: every Markdown file of a skill (``.md`` in any case) through
+  ``Catalogue.instructions``, as the skill it is read under, and an agent's,
+  a command's or a rule's body through ``Catalogue.render_body``. Every text
+  file of a skill reads with LF line endings; nothing else is rendered. The
+  gateway prefix is kubed-mcp's writer, after it.
 - **``read_command``** is kb's dialect reader. Each entry kb hands the layer
   names its ``commands`` as exactly kb's selection of prompt files
   (``harvest.command_entries``), and the reader holds the layer to it: a file
@@ -1307,9 +1308,11 @@ class SkillServing:
         return self._reading()[0].snapshot
 
     def rewrite(self, site: Site, text: str) -> str:
-        """kb's rewriting: a root ``SKILL.md`` and an agent's or a command's body
-        rendered, and every text file of a skill with LF line endings (SKL-22);
-        anything else as written. Against the state ``_reading`` gives."""
+        """kb's rewriting (SKL-60): every Markdown file of a skill rendered as
+        the skill it is read under, an agent's, a command's or a rule's body
+        rendered, and every text file of a skill with LF line endings
+        (SKL-22); anything else as written. Against the state ``_reading``
+        gives."""
         published, _ = self._reading()
         row = published.table.get((site.namespace, site.plugin.address))
         if row is None:
@@ -1318,26 +1321,39 @@ class SkillServing:
         if site.kind == "skill":
             # SKL-22: every text file of a skill reads with LF line endings.
             text = text.replace("\r\n", "\n").replace("\r", "\n")
-            if not site.uri.endswith(_ENTRY):
+            # SKL-25: Markdown is a name ending .md in any case, as kubed-mcp
+            # types it; a script or a .json keeps its text.
+            if not site.uri.lower().endswith(".md"):
                 return text
-            root = site.uri[: -len(_ENTRY)]
-            if root not in site.skills.values():
+            # The skill the file is read under: the deepest whose folder holds
+            # it, which is the one ${CLAUDE_SKILL_DIR} names.
+            owner = max(
+                (v for v in site.skills.values() if site.uri.startswith(v + "/")),
+                key=len,
+                default=None,
+            )
+            if owner is None:
                 return text
-            address = unquote(root[len(SCHEME) :])
+            address = unquote(owner[len(SCHEME) :])
             if published.snapshot.index.get(address) is None:
+                if site.uri != owner + _ENTRY:
+                    # Never served: the skill's SKILL.md fails it whole, below.
+                    return text
                 # One kb's harvest did not find, so one kb never vetted: fail
                 # closed, the whole skill (PLUG-59). The parity guard said why,
                 # once.
                 raise ValueError(f"skill {address} is not one kb found")
             return catalogue.instructions(address, text, requested_scope())
-        if site.kind in ("agent", "command"):
+        if site.kind in ("agent", "command", "rule"):
             # The frontmatter as written, so a description is served as it is
-            # (D9); the body's names and plugin root rendered (D4). A command
-            # with no frontmatter block is skipped by the reader anyway.
+            # (D9), and a rule's trigger never moves; the body's names and
+            # plugin root rendered (D4). A command with no frontmatter block is
+            # skipped by the reader anyway, and an agent needs one; a rule
+            # without one is rendered whole (SKL-65).
             head, body = split_frontmatter(text)
-            if not head:
+            if not head and site.kind != "rule":
                 return text
-            return head + catalogue.agent_instructions(
+            return head + catalogue.render_body(
                 row.library, row.plugin.id, body, requested_scope()
             )
         return text

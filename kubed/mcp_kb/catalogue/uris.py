@@ -45,8 +45,9 @@ or a folder's direct children, for ``resources/directory/read`` and
 
 A skill's own files, its ``_manifest`` and the folders inside it are served by
 kubed-mcp's plugin layer, which reads each plugin itself; kb's rewriter
-renders a ``SKILL.md`` through ``instructions`` and an agent's body through
-``agent_instructions``, and ``agent_meta`` is kb's key in an agent's ``_meta``.
+renders any Markdown file of a skill through ``instructions`` and an agent's,
+a command's or a rule's body through ``render_body``, and ``agent_meta`` is
+kb's key in an agent's ``_meta``.
 
 Nothing here imports FastMCP. Absent content is ``None``, never an exception, so
 the resource half raises on it -- and the scoping rule stays in one place.
@@ -507,10 +508,11 @@ class Catalogue:
         mine = next((t for t in self._libraries if t.name == library), None)
         pairs = dict(mine.plugins) if mine is not None else {}
         found: dict[str, dict[str, list[str]]] = {plugin: {}}
+        skills: dict[str, Skill] = {}
         for skill in sorted(self._in_library(library, scope), key=lambda s: s.address):
-            found.setdefault(skill.plugin, {}).setdefault(skill.name, []).append(
-                uri_for(skill)
-            )
+            uri = uri_for(skill)
+            skills[uri] = skill
+            found.setdefault(skill.plugin, {}).setdefault(skill.name, []).append(uri)
         order = [plugin] + [pid for pid in pairs if pid != plugin]
         order += sorted(pid for pid in found if pid not in order)
         return QualifiedNames(
@@ -520,22 +522,27 @@ class Catalogue:
                     {name: tuple(uris) for name, uris in found.get(pid, {}).items()},
                 )
                 for pid in order
-            )
+            ),
+            has_file=lambda uri, path: self._is_file_of(skills[uri], path),
         )
 
     # -- agents -------------------------------------------------------------
 
-    def agent_instructions(
+    def render_body(
         self, library: str, plugin: str, body: str, scope: Scope = EVERYTHING
     ) -> str:
-        """An agent's body as ``scope`` reads it: AGT-17, then PRM-48.
+        """The body of one of ``plugin``'s files in ``library`` as ``scope``
+        reads it: an agent's (AGT-17), a command's (PRM-62) or a rule's
+        (SKL-65), then PRM-48.
 
-        Plugin-qualified skill names become addresses first (SKL-54), from
-        what ``scope`` admits; then ``${CLAUDE_PLUGIN_ROOT}`` renders as a
-        prompt body's does, through the plugin's own skills in this library.
-        Every other placeholder -- ``${CLAUDE_SKILL_DIR}`` included, an agent
-        being no skill -- is left as written. The gateway prefix is the plugin
-        layer's to write, after this.
+        ``body`` is the text after the frontmatter block, or a whole file
+        that has none. Plugin-qualified skill names become addresses first
+        (SKL-55), deep ones included, from what ``scope`` admits; then
+        ``${CLAUDE_PLUGIN_ROOT}`` renders as a prompt body's does, through the
+        plugin's own skills in this library. Every other placeholder --
+        ``${CLAUDE_SKILL_DIR}`` included, none of these being a skill -- is
+        left as written. The gateway prefix is the plugin layer's to write,
+        after this.
         """
         names = self.qualified_names(library, plugin, scope)
         return placeholders.substitute(
@@ -838,25 +845,39 @@ class Catalogue:
         """Whether ``file`` is one of ``skill``'s own, as ``skill_files`` names them."""
         return file in self._files_of(skill)
 
+    def _is_file_of(self, skill: Skill, path: str) -> bool:
+        """Whether a deep name's ``path`` reads as one of ``skill``'s files (SKL-55).
+
+        One of its own files, never a view's address (SKL-63): an ``_index.md``
+        or ``_index.json`` at any depth, and the root ``_manifest``, are the
+        plugin layer's to answer, whatever the skill's folder holds.
+        """
+        if path == MANIFEST or path.rsplit("/", 1)[-1] in (INDEX, INDEX_JSON):
+            return False
+        return self._has(skill, path)
+
     def instructions(self, address: str, text: str, scope: Scope = EVERYTHING) -> str:
-        """The ``SKILL.md`` ``text`` of the skill at ``address`` as ``scope``
-        reads it: SKL-55, then SKL-25 and SKL-52. ``text`` as written for an
-        address that is no skill here."""
+        """The ``text`` of any Markdown file of the skill at ``address`` --
+        its ``SKILL.md`` or another ``.md`` file it ships -- as ``scope`` reads
+        it: SKL-55, then SKL-25 and SKL-52. ``text`` as written for an address
+        that is no skill here."""
         skill = self._index.get(address)
         if skill is None:
             return text
         return self._instructions(skill, text, scope)
 
     def _instructions(self, skill: Skill, text: str, scope: Scope) -> str:
-        """A ``SKILL.md`` as ``scope`` reads it: names and placeholders resolved."""
+        """Any Markdown file of ``skill`` as ``scope`` reads it: the
+        frontmatter block as written (SKL-25), names then placeholders
+        resolved in the body."""
         # A citation through the plugin root into one of its own skills renders
         # as that skill's address: the literal path would be refused, because
         # the library-level read keeps out of a skill's own directory and a
         # skill's files have one address, which is the skill's.
         head, body = split_frontmatter(text)
         names = self.qualified_names(skill.library, skill.plugin, scope)
-        return placeholders.substitute(
-            head + names.rewrite(body),
+        return head + placeholders.substitute(
+            names.rewrite(body),
             plugin_root=f"{SCHEME}{skill.library}",
             skill_dir=f"{SCHEME}{skill.address}",
             skills=self.plugin_skill_dirs(skill.library, skill.plugin, scope),
