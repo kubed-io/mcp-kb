@@ -22,6 +22,7 @@ resolve, what is fetched, and what happens when plugins collide. Sources and fet
 | `version` | string | none |
 | `skills`, `prompts`, `files` | list of glob patterns (PLG-9) | absent |
 | `dialect` | `auto`, `mcp-kb`, `claude` or `copilot` | `auto` |
+| `allowCrossMarketplaceDependenciesOn` *(proposed)* | list of marketplace names (LIB-45) | `[]` |
 
 **PLG-2.** A declared plugin's id is its name. Its **labels** are its `tags` and `keywords`
 together, and selectors (LIB-9) and tag scopes match labels, never the two fields apart.
@@ -214,6 +215,7 @@ these keys. Any other key fails the config.
 | `name` | string, same pattern as a plugin name, unique among marketplaces | required |
 | `source` | an address (PLG-3) | required |
 | `library` | boolean (LIB-40) | `false` |
+| `allowCrossMarketplaceDependenciesOn` *(proposed)* | list of marketplace names (LIB-45) | `[]` |
 
 **LIB-10.** A marketplace's root is its fetch's tree joined with its address's
 subdir.
@@ -393,7 +395,9 @@ marketplace whose configured `name` is `<m>`, else of the one whose catalogue `n
 **LIB-36.** kb never declares, fetches or reads a marketplace for a dependency. A
 dependency naming a marketplace the config does not declare, an entry its marketplace does not
 list (one whose catalogue could not be read lists none, LIB-12), or a name no declared plugin
-answers to, is **unresolved**: a row `{plugin, dependency, reason}` under the library's
+answers to, *(proposed)* or one that crosses marketplaces without being allowed and that LIB-48 does not
+meet (LIB-47), is
+**unresolved**: a row `{plugin, dependency, reason}` under the library's
 `unresolved` in `/health`. The plugin that needs it serves. A dependency that fails (PLG-19) is still placed, and
 claims nothing.
 
@@ -403,6 +407,38 @@ asked for it, in the order found. A plugin the library picked itself is not list
 
 **LIB-38.** With `resolveDependencies: false`, dependencies change nothing but what PLG-28
 writes: its notes, and the failure or skip of a value that is not a list.
+
+**LIB-45.** *(proposed)* A dependency **crosses** when the entry it names (LIB-35) belongs to a
+marketplace other than the asking plugin's own. A marketplace entry's dependency on another
+marketplace's entry crosses, and so does any dependency of a plugin declared under `plugins:` that
+names a marketplace entry. One that crosses is **allowed** only when the asker's marketplace, or
+for a declared plugin its declaration, lists that marketplace's configured `name` (LIB-41) in
+`allowCrossMarketplaceDependenciesOn`, whichever name the dependency used. A dependency that does
+not cross needs no allowance.
+
+**LIB-46.** *(proposed)* A plugin pulled in asks as itself: an entry with its own marketplace's
+allowance, a declared plugin with its own declaration's. So each dependency is held to the
+allowance of the plugin that declares it, never to that of the plugin the library picked at the
+start of the chain.
+
+**LIB-47.** *(proposed)* kb never fetches or reads a plugin for a dependency that crosses and is
+not allowed. That dependency is unresolved (LIB-36), with the reason `marketplace <asker's> does
+not allow dependencies on <m>`, or `plugin <asker> does not allow dependencies on <m>` for a
+declared plugin, both names being configured ones. That reason is given whatever `<m>` lists and
+whether or not its catalogue could be read, so `/health` never tells whether a marketplace the
+asker may not use lists an entry. The plugin that asked serves. LIB-48 says when it is not
+unresolved.
+
+**LIB-48.** *(proposed)* A dependency that crosses and is not allowed is met, and is no
+`unresolved` row in that library, when that library holds the plugin it names anyway: one it picked itself (LIB-4),
+or one an allowed dependency pulled in. The answer is the same in whatever order the two are
+found. Meeting it adds nothing to the library's `dependencies` (LIB-37), and the plugin keeps its
+place.
+
+**LIB-49.** *(proposed)* Loading the config refuses an `allowCrossMarketplaceDependenciesOn` item
+that is no declared marketplace's configured `name`, as LIB-3 refuses a library's `marketplace`.
+A marketplace that lists its own name changes nothing. kb never reads an
+`allowCrossMarketplaceDependenciesOn` from a marketplace's catalogue: only the config allows.
 
 ## Reading a plugin the way Claude Code does
 

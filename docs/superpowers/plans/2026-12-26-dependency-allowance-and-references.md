@@ -1,0 +1,137 @@
+# The operator decides: which marketplaces a dependency may use, and where a credential comes from: epic plan
+
+> **History.** Proposed for the epic #203, on its branch `issue-203`, read against `main` after
+> the epic #186 merged (PR #196), and against kubed-mcp 0.17.0. The design is the epic's and its
+> two sub-issues' (#197, #202), as Dr K wrote them, with quick-mcp's references design
+> (`docs/superpowers/plans/2026-12-26-config-references-design.md` in kubed-io/quick-mcp's wiki)
+> under #202. Each sub-issue writes its own step plan; this one holds the decisions and the order.
+> The decisions marked *open* wait for Dr K's answer on the epic, and the rows they touch say what
+> this plan recommends until then.
+
+**Goal:** two things a config lets an operator control close together. A third party's plugin
+can't bring in another marketplace's entry unless the config allows it, and a source's credentials
+are written as references, `env://NAME` or `file://PATH`, so that the config holds no secret and
+kb deletes its own code for them. Both change what an existing config says, so they ship in one
+release with one list of the changes to make.
+
+**Spec:** the *(proposed)* rows, and the *(to go)* marks on the rows they replace:
+
+- [plugins-and-libraries.md](../specs/plugins-and-libraries.md): LIB-45 to LIB-49, the new key in
+  PLG-1's and LIB-39's tables, and LIB-36's new cause.
+- [config-and-sources.md](../specs/config-and-sources.md): CFG-25 to CFG-30, replacing CFG-9,
+  CFG-10, CFG-11 and CFG-18's last sentence.
+- [http-and-tools.md](../specs/http-and-tools.md): HTTP-23's outbound credentials.
+
+## Decisions
+
+- **D1. The default is closed (Dr K, #197).** A dependency that crosses marketplaces resolves
+  only when the config allows it (LIB-45), and one that isn't allowed is never fetched and is an
+  `unresolved` row with its reason (LIB-47). `resolveDependencies: false` stays as the switch for
+  every dependency (LIB-38).
+- **D2. The asker's side holds the setting, checked at every step** *(open: question
+  `dependency-allowance-side`)*. A marketplace lists, under `allowCrossMarketplaceDependenciesOn`,
+  the marketplaces its plugins may depend on, with Claude Code's name for it (LIB-45). A plugin
+  pulled in is held to its own marketplace's list, never to the list of the marketplace the chain
+  started in (LIB-46), so trust given to one marketplace never passes through it to a third.
+  Claude Code checks the root marketplace's list instead; the per-step reading is the stricter of
+  the two, and needs one more line in a config where a chain crosses twice.
+- **D3. A declared plugin takes the same key** *(open: question `declared-plugin-crossing`)*. A
+  plugin under `plugins:` has no marketplace, and may be a third party's repository, so its
+  dependency on a marketplace entry crosses, and its declaration allows it (PLG-1, LIB-45).
+- **D4. Only the config allows** *(open: question `catalogue-allowance`)*. kb never reads
+  `allowCrossMarketplaceDependenciesOn` from a marketplace's own `marketplace.json`, the third
+  party's file (LIB-49).
+- **D5. A plugin the library holds anyway is met** *(open: question `held-anyway`)*. Claude Code
+  lets a cross-marketplace dependency through when the plugin is installed already. Here that is
+  a plugin the library picked itself or pulled in through an allowed dependency, in whatever
+  order the two are found (LIB-48). It adds nothing to `dependencies`.
+- **D6. An allowance names a declared marketplace (my call).** Its items are configured names,
+  and one that names no declared marketplace fails the load, as a library's `marketplace` does
+  (LIB-3, LIB-49). A dependency named by the catalogue's `name` (LIB-41) is checked by the
+  configured name of the marketplace it resolved to. Also my calls: a dependency that is not
+  allowed gets LIB-47's reason whatever its marketplace lists, so the open `/health` never tells a
+  third party whether a private marketplace lists an entry; a plugin pulled in asks as itself, a
+  declared one with its own declaration (LIB-46); and LIB-48 is decided per library.
+- **D7. Credentials are kubed-mcp's references (Dr K, #202).** `env://NAME` and `file://PATH`, as
+  quick-mcp defines them; kb's `EnvRef`, its `resolve` and `{env: NAME}` go (CFG-25). `{env:
+  NAME}` is refused at load with an error that says what to write and quotes nothing it was given
+  (CFG-28, CFG-8). A source's `url` follows nothing (CFG-29).
+- **D8. The password stays a reference** *(open: question `literal-password`)*. Today it MUST be
+  `{env:}`, so the config holds no secret; CFG-25 keeps that, and refuses a password written in
+  place. kubed-mcp would take one as a secret's text, so kb checks it itself.
+- **D9. A username through a reference is a secret, read at each connect** *(open: question
+  `username-reference`)*. #202 and quick-mcp's design make it a plain item that follows
+  references, which quick-mcp reads once at load: a missing env var would then stop the load
+  (today it fails only its fetch, CFG-11), and a rotated one would need a restart. A
+  plain-or-secret item, kubed-mcp's third kind, keeps text as written and reads a reference at
+  each connect like the password (CFG-25, CFG-26).
+- **D10. A reference that finds nothing fails its source alone (Dr K, #202).** `auth`'s items
+  say their reference may be missing, so the load goes on; the read fails at connect, and the
+  fetch is `failed` or `stale` as today (CFG-27). SRC-41's exit 3 stays for a server that refuses
+  the credentials, never for a reference that found none.
+- **D11. One place in the changelog (Dr K).** Each sub-issue writes its change to an existing
+  config as a `**BREAKING:**` line under `[Unreleased]`'s `### Changed`, the two side by side, as
+  0.2.0 listed its own.
+- **D12. The wiki pointer (my call).** Each sub-issue commits its wiki edits on a wiki branch of
+  its own and points `wiki` at it. #202 starts after #197 has merged, so it branches from the wiki
+  commit `issue-203` points at.
+
+## Waves
+
+Each sub-issue leaves `issue-203` working, with its own tests, spec rows, wiki pages and changelog
+line. They touch the same files (`config.py`, `config.schema.json`, the generated Configuration
+page, the two spec files), so they go one after the other.
+
+### Wave 1: #197, Say which marketplaces a plugin's dependencies may come from
+
+Makes true: LIB-45 to LIB-49, the key in PLG-1's and LIB-39's tables, and LIB-36's new cause.
+Needs nothing.
+
+- `config.py`: the key on `MarketplaceConfig` and `PluginConfig`, and LIB-49's check beside
+  LIB-3's; `config.schema.json` and the generated wiki page regenerated.
+- `catalogue/dependencies.py`: the crossing check in `_resolve` and LIB-48's second look once the
+  allowed closure is known, so the answer does not depend on the order found. The reason strings
+  are LIB-47's. `catalogue/` still imports no FastMCP.
+- Tests: an entry depending on another marketplace with and without the allowance; a chain where
+  the second step crosses and only the first is allowed; a disallowed dependency on a plugin the
+  library picked, and on one an allowed dependency pulled in, found before and after; a declared
+  plugin crossing; an allowance naming no marketplace fails the load.
+- Docs: the wiki's Libraries page (its "Dependencies" section, which says any declared marketplace
+  may be named), Operations' `unresolved` row, and a `**BREAKING:**` line saying what to add to
+  keep a dependency that crosses.
+- Overtakes no other open issue.
+
+### Wave 2: #202, A source's `auth` takes references, and the `{env:}` type goes
+
+Makes true: CFG-25 to CFG-30, and HTTP-23 as reworded; takes out CFG-9, CFG-10, CFG-11 and
+CFG-18's last sentence. Starts once #197 has merged into `issue-203` and a kubed-mcp release or
+release candidate has kubed-io/quick-mcp#272. Nothing here can make that release, so until it
+exists the epic waits with #202 open.
+
+- `pyproject.toml`: the kubed-mcp floor moved to that release.
+- `config.py`: `BasicAuth` on kubed-mcp's references, `EnvRef` and its `resolve` gone, CFG-28's
+  refusal, and `Config.secrets()` reading the secrets for CFG-12's masking; `sources/git.py` and
+  `sources/webdav.py` read the pair at each connect and fail only their fetch. `config.schema.json`
+  and the generated wiki page regenerated.
+- Tests: every test that builds an `EnvRef` or writes `{env:}` moves to `env://`; a `file://`
+  password rotated between two connects; a missing reference failing its fetch alone at boot and
+  at a refresh; `{env: NAME}` refused with CFG-28's words; no credential in a log line, an error or
+  `/health`.
+- Docs: `AGENTS.md` (the `config.py` layout row, "A new config item" and the credential house
+  rule) and `CONTRIBUTING.md` no longer name `EnvRef`; the wiki's Config-File, Sources,
+  Quick-Start and Deployment pages, `notes/Configuration.notes.md`, `README.md`'s example and
+  `examples/config.yaml`; a `**BREAKING:**` line saying to write `env://NAME`.
+- Overtakes no other open issue. A Renovate pull request that moves the kubed-mcp pin first only
+  saves #202 a line.
+
+## When it is done
+
+The epic's pull request is marked ready once both have ended. Then it is checked against D1 to
+D12 and the epic's done-when: a dependency across marketplaces is fetched only when allowed; a
+username and a password each come from an env var or a file, a password rotated on disk is used at
+the next connect; `{env: NAME}` is refused with what to write; a reference that finds nothing fails
+its source alone; no credential in a log, an error or `/health`; one list of config changes in the
+changelog.
+
+Out of this epic: a source as one of quick-mcp's connections (filed once kubed-io/quick-mcp#273
+has settled its interface), and bundles (#88).

@@ -195,7 +195,8 @@ apply only then.
 
 **HTTP-23.** With neither `auth.token` (CFG-22) nor `oidc` (CFG-23) set, no route and no MCP
 request is authenticated, and the server's only credentials are the outbound `{env: NAME}`
-references in the config. On stdio nothing is authenticated, whatever is set. The server has no
+references in the config. *(proposed: the outbound credentials are the sources' `auth`, CFG-25,
+in place of the `{env: NAME}` references)* On stdio nothing is authenticated, whatever is set. The server has no
 write path.
 
 **HTTP-54.** Over HTTP with `auth.token` or `oidc` set, a request to `/mcp` whose
