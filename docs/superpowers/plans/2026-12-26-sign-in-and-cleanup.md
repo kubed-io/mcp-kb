@@ -41,7 +41,9 @@ below. The HTTP numbers start at 54 because the epic #190 (PR #191) takes the th
   still leaves it out (HTTP-18), or the `custom_route` it is now, refusing when kubed-mcp's
   `principal()` is None. Either way the `401`, its header and its body are kubed-mcp's AUTH-13
   refusal. My call: kb's document declares one `http` `bearer` scheme whether the token, `oidc` or
-  both are set, since a caller sends either as a bearer.
+  both are set, since a caller sends either as a bearer; the lint copy and the wiki's Endpoints
+  page show the document with sign-in set, and the page says those parts apply only then
+  (HTTP-22). #183 took the `mcp.route` way.
 - **D6. A token only works when the gateway passes it on (Dr K).** agentgateway strips the bearer
   once it has checked it, unless the route's policy has `backend.auth.passthrough`. The wiki's
   Agentgateway and Deployment pages say so; it is operating advice, not a requirement.
@@ -54,14 +56,21 @@ below. The HTTP numbers start at 54 because the epic #190 (PR #191) takes the th
   My calls: the description measured is the one served, the frontmatter as written (SKL-60); no
   check runs without a prefix; and under that prefix the skill is absent to kb's indexes and hints
   alike, left out of every index's skill count, and a read of its directory fails as an absent
-  skill's does (SKL-35).
+  skill's does (SKL-35); the instructions' skill names (INS-12) leave it out too, through the
+  same check, since kb lists them from the same catalogue; and a live edit to a description
+  reaches the check at the next rebuild, as it reaches a listing (SRC-24).
 - **D8. Rules are counted like agents (#185, Dr K).** A top-level `rules`, one for each library and
   one for each plugin, one for each `rule://` address, skipped rules counted out, and the existing
-  fields unchanged (HTTP-57).
+  fields unchanged (HTTP-57). My call: the `library <name> is serving …` line names rules as it
+  names agents, so an operator sees a rule stop being served in the log too.
 - **D9. Formatting last (Dr K).** #182 formats every file once, so it comes after everything else
   here. #191, which it would have put in conflict, is in `main` and merged into `issue-186`.
 - **D10. `/health` shows its whole report to anybody (Dr K).** A stranger reads library, plugin
   and fetch names, never a file's contents (HTTP-56). kb's `CatalogueHealth` reads no caller.
+- **D11. The wiki pointer (my call).** Each sub-issue commits its wiki edits on a wiki branch of
+  its own and points `wiki` at it. When a pull request into `issue-186` finds the pointer moved
+  by a sibling, its agent merges the commit `issue-186` points at into its own wiki branch, inside
+  `wiki/`, and points `wiki` at that merge, so the pointer holds both.
 
 ## Waves
 
@@ -143,6 +152,6 @@ Starts once wave 1 has merged into `issue-186`. #191 is already in `main` and me
 ## When it is done
 
 The epic's pull request is marked ready once all four have ended, #182 included. Then it is
-checked against D1 to D10 and the epic's done-when: nothing set is as open as before; a token or an
+checked against D1 to D11 and the epic's done-when: nothing set is as open as before; a token or an
 issuer refuses a stranger on `/mcp`; no test carries an `xfail` mark; CI checks the formatting.
 #172, the fifth part, merged into `main` by itself before this branch began, so nothing of it is built here.
