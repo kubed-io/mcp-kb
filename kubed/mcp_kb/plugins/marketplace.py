@@ -47,10 +47,11 @@ class Marketplace:
     ``entries`` is how many entries the catalog publishes, installable or not:
     a library whose marketplace publishes exactly one makes that one its main
     plugin, and counting the skipped ones is what keeps a skip from moving an
-    address.
+    address. ``name`` is the catalog's own ``name``, or None when it has none:
+    kb's name for the marketplace is the configured one (LIB-41).
     """
 
-    name: str
+    name: str | None
     plugins: tuple[Plugin, ...]
     skipped: tuple[dict[str, str], ...]
     description: str = ""
@@ -131,7 +132,7 @@ def read_marketplace(
     )
     return Marketplace(
         description=described or "",
-        name=_text(data.get("name")) or marketplace.name,
+        name=_text(data.get("name")) or None,
         plugins=tuple(plugins),
         skipped=tuple(skipped),
         entries=len(data["plugins"]),

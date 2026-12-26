@@ -35,7 +35,7 @@ def knowledge_base(skills_dir, cache):
 
 
 @pytest.fixture
-def every_status(skills_dir, cache, monkeypatch):
+def every_status(skills_dir, cache, monkeypatch, tmp_path_factory):
     """A catalogue holding one fetch of each status at once, and every plugin
     and library shape.
 
@@ -48,7 +48,9 @@ def every_status(skills_dir, cache, monkeypatch):
     and `error` and nothing else, and its plugin fails with it. `clash` serves
     `flatsource`'s tree again in the same library, as files at the addresses of
     `flatsource`'s skills, so that library carries a `conflicts` entry; `ghost` names a marketplace plugin that does not exist,
-    so its library carries an `error`. A document checked against nothing but
+    so its library carries an `error`; `shop`'s catalogue is named `upstream`
+    and skips its one entry, so its marketplace carries `name` and `skipped`.
+    A document checked against nothing but
     a healthy body says nothing about the shapes an operator actually goes to
     `/health` for.
     """
@@ -72,6 +74,13 @@ def every_status(skills_dir, cache, monkeypatch):
         {"name": "ghost", "source": f"file://{skills_dir / 'nope'}"}
     )
     raw["libraries"].append({"name": "ghost", "plugins": ["nope@ghost"]})
+    # A catalogue named apart from its marketplace, skipping its one entry.
+    market = tmp_path_factory.mktemp("market")
+    (market / ".claude-plugin").mkdir()
+    (market / ".claude-plugin" / "marketplace.json").write_text(
+        '{"name": "upstream", "plugins": [{"name": "cli", "source": {"source": "npm"}}]}'
+    )
+    raw["marketplaces"].append({"name": "shop", "source": f"file://{market}"})
     # A file named like an index: `deepsource` serves on, and lists it skipped.
     (skills_dir / "deepsource" / "shared" / "_index.md").write_text("not an index\n")
     knowledge_base = KnowledgeBase(Config.model_validate(raw), cache)
@@ -182,7 +191,7 @@ def test_each_status_documents_every_field_report_can_produce():
     }
     assert set(schemas["LibraryStatus"]["properties"]) == {
         "description", "categories", "plugins", "skills", "prompts", "files",
-        "agents", "error", "skipped", "conflicts", "renamed", "unserved",
+        "agents", "error", "conflicts", "renamed", "unserved",
     }
 
 
@@ -190,8 +199,14 @@ def test_health_documents_every_top_level_field():
     props = set(build_spec()["components"]["schemas"]["Health"]["properties"])
     assert props == {
         "status", "generation", "built", "skills", "prompts", "agents",
-        "libraries", "plugins", "fetches",
+        "marketplaces", "libraries", "plugins", "fetches",
     }
+
+
+def test_the_health_document_names_marketplace_status():
+    schemas = build_spec()["components"]["schemas"]
+    assert "MarketplaceStatus" in schemas
+    assert "marketplaces" in schemas["Health"]["required"]
 
 
 def test_reindex_extends_health_with_rebuilt():
@@ -259,6 +274,8 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
     assert body["plugins"]["clash"]["prompts"] == 0
     assert body["libraries"]["flatsource"]["conflicts"]
     assert body["libraries"]["ghost"]["error"]
+    assert body["marketplaces"]["shop"]["name"] == "upstream"
+    assert body["marketplaces"]["shop"]["skipped"]
     validate("Health", body)
 
     schemas = build_spec()["components"]["schemas"]
@@ -267,6 +284,7 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
         ("fetches", "FetchStatus"),
         ("plugins", "PluginStatus"),
         ("libraries", "LibraryStatus"),
+        ("marketplaces", "MarketplaceStatus"),
     ):
         for info in body[part].values():
             assert set(info) <= set(schemas[schema]["properties"]), (part, info)

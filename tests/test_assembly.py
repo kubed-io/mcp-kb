@@ -8,6 +8,7 @@ through ``/health`` and a real MCP client.
 """
 
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -21,8 +22,10 @@ from kubed.mcp_kb.catalogue.skills import Skill
 from kubed.mcp_kb.catalogue.snapshot import (
     Harvest,
     Library,
+    MarketplaceState,
     assemble_libraries,
     build_snapshot,
+    log_changes,
 )
 from kubed.mcp_kb.catalogue.uris import uri_for
 from kubed.mcp_kb.config import Config
@@ -108,7 +111,7 @@ async def test_a_marketplace_library_lists_its_entries_as_plugins(market, tmp_pa
     library = health["libraries"]["obs"]
     assert library["plugins"] == ["lgtm@obs", "k6@obs"]
     assert library["skills"] == 2 and library["prompts"] == 1
-    assert library["skipped"] == [
+    assert health["marketplaces"]["obs"]["skipped"] == [
         {"plugin": "cli", "reason": "source type npm is not supported"}
     ]
     lgtm = health["plugins"]["lgtm@obs"]
@@ -211,8 +214,9 @@ async def test_a_library_whose_marketplace_is_missing_says_so(market, tmp_path):
         "prompts": 0,
         "files": 0,
         "agents": 0,
-        "error": "no marketplace.json under lgtm",
+        "error": "marketplace obs could not be read",
     }
+    assert health["marketplaces"]["obs"]["error"] == "no marketplace.json under lgtm"
     assert str(tmp_path) not in json.dumps(health)
 
 
@@ -242,7 +246,7 @@ async def test_a_credential_in_an_entry_never_reaches_health(market, tmp_path):
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
 
-    assert health["libraries"]["obs"]["skipped"] == [
+    assert health["marketplaces"]["obs"]["skipped"] == [
         {"plugin": "sneaky", "reason": "no source for git.example.org is declared"},
         {
             "plugin": "sneakier",
@@ -271,7 +275,7 @@ async def test_an_unreadable_marketplace_is_reported_without_the_cache_path(
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
 
-    error = health["libraries"]["obs"]["error"]
+    error = health["marketplaces"]["obs"]["error"]
     assert "marketplace.json" in error and "Permission denied" in error
     assert str(tmp_path) not in json.dumps(health)
 
@@ -632,8 +636,11 @@ async def test_a_marketplace_subdir_symlinked_out_of_the_tree_is_the_librarys_er
         "prompts": 0,
         "files": 0,
         "agents": 0,
-        "error": f"link is not a directory in file://{linked}",
+        "error": "marketplace far could not be read",
     }
+    assert health["marketplaces"]["far"]["error"] == (
+        f"link is not a directory in file://{linked}"
+    )
     assert await _skills(kb) == []
 
 
@@ -648,7 +655,10 @@ async def test_a_marketplace_json_symlinked_out_of_the_tree_is_not_read(
     kb = KnowledgeBase(config, tmp_path / "cache")
     health = await _health(kb)
 
-    assert health["libraries"]["near"]["error"] == "no marketplace.json under market"
+    assert health["libraries"]["near"]["error"] == "marketplace near could not be read"
+    assert health["marketplaces"]["near"]["error"] == (
+        "no marketplace.json under market"
+    )
     assert health["libraries"]["near"]["plugins"] == []
 
 
@@ -843,13 +853,13 @@ def test_description_chain(tmp_path):
         fake_plugin("c", tmp_path, description="C words."),
     ]
     lib = {"name": "lib", "marketplace": "m", "plugins": ["c", "b", "a"]}
-    upstream = {"m": "Upstream."}
+    upstream = {"m": MarketplaceState("m", "lab://market", description="Upstream.")}
 
     configured = _assembled(
-        tmp_path, {**lib, "description": "Mine."}, plugins, descriptions=upstream
+        tmp_path, {**lib, "description": "Mine."}, plugins, marketplaces=upstream
     )
     assert configured.description == "Mine."
-    assert _assembled(tmp_path, lib, plugins, descriptions=upstream).description == (
+    assert _assembled(tmp_path, lib, plugins, marketplaces=upstream).description == (
         "Upstream."
     )
     assert _assembled(tmp_path, lib, plugins).description == "C words.\nA words."
@@ -867,9 +877,8 @@ def test_plugins_sharing_a_description_resolve_to_it_once(tmp_path):
 def test_failed_marketplace_falls_back_to_plugin_descriptions(tmp_path):
     plugins = [fake_plugin("p", tmp_path, description="P words.")]
     lib = {"name": "lib", "marketplace": "m", "plugins": ["p"]}
-    result = _assembled(
-        tmp_path, lib, plugins, errors={"m": "could not be fetched"}, descriptions={}
-    )
+    failed = MarketplaceState("m", "lab://market", error="could not be fetched")
+    result = _assembled(tmp_path, lib, plugins, marketplaces={"m": failed})
     assert result.description == "P words."
 
 
@@ -879,7 +888,12 @@ def test_fetched_descriptions_are_scrubbed(tmp_path):
     lib = {"name": "lib", "marketplace": "m", "plugins": ["p"]}
     assert "hunter2" not in _assembled(tmp_path, lib, plugins).description
     assert "hunter2" not in _assembled(
-        tmp_path, lib, plugins, descriptions={"m": f"see {secret}"}
+        tmp_path,
+        lib,
+        plugins,
+        marketplaces={
+            "m": MarketplaceState("m", "lab://market", description=f"see {secret}")
+        },
     ).description
 
 
@@ -943,8 +957,12 @@ def test_a_blank_description_falls_through_to_the_next_tier(
             ],
         }
     )
-    descriptions = None if upstream is None else {"m": upstream}
-    [lib] = assemble_libraries(config, [plugin], descriptions=descriptions)
+    states = (
+        None
+        if upstream is None
+        else {"m": MarketplaceState("m", f"file://{tmp_path}", description=upstream)}
+    )
+    [lib] = assemble_libraries(config, [plugin], marketplaces=states)
     assert lib.description == "P words."
 
 
@@ -1077,8 +1095,14 @@ def test_a_library_named_apart_takes_its_marketplaces_words(tmp_path):
         tmp_path,
         {"name": "obs", "marketplace": "grafana-skills"},
         [plugin],
-        descriptions={"grafana-skills": "Grafana words."},
-        entries={"grafana-skills": 1},
+        marketplaces={
+            "grafana-skills": MarketplaceState(
+                "grafana-skills",
+                f"file://{tmp_path}",
+                description="Grafana words.",
+                entries=1,
+            )
+        },
     )
     assert result.description == "Grafana words."
     assert result.main == "lgtm@grafana-skills"
@@ -1091,7 +1115,93 @@ def test_a_lone_entry_of_another_marketplace_is_not_the_main_plugin(tmp_path):
         tmp_path,
         {"name": "obs", "marketplace": "m", "plugins": ["solo@n"]},
         [solo],
-        entries={"m": 1, "n": 1},
+        marketplaces={
+            name: MarketplaceState(name, f"file://{tmp_path}", entries=1)
+            for name in ("m", "n")
+        },
     )
     assert result.plugins == ("solo@n",)
     assert result.main is None
+
+
+# -- a marketplace on /health (HTTP-51, HTTP-53) --------------------------------
+
+
+def test_a_marketplace_holds_its_own_skips_and_its_libraries_none(market, tmp_path):
+    kb = KnowledgeBase(
+        Config.model_validate(
+            {
+                "marketplaces": [{"name": "m", "source": f"file://{market}"}],
+                "libraries": [
+                    {"name": "obs", "marketplace": "m"},
+                    {"name": "perf", "plugins": ["k6@m"]},
+                ],
+            }
+        ),
+        tmp_path / "cache",
+    )
+
+    entry = kb.status["marketplaces"]["m"]
+    assert entry["plugins"] == ["lgtm@m", "k6@m"]
+    assert entry["skipped"] == [
+        {"plugin": "cli", "reason": "source type npm is not supported"}
+    ]
+    assert [lib for lib in kb.status["libraries"].values() if "skipped" in lib] == []
+
+
+def test_an_unreadable_marketplace_costs_only_its_own_picks(tmp_path):
+    broken = tmp_path / "broken"
+    _write(broken, ".claude-plugin/marketplace.json", "{not json")
+    mine = tmp_path / "mine"
+    _skill(mine, "skills/hello", "hello")
+    kb = KnowledgeBase(
+        Config.model_validate(
+            {
+                "marketplaces": [{"name": "m", "source": f"file://{broken}"}],
+                "plugins": [{"name": "own", "source": f"file://{mine}"}],
+                "libraries": [
+                    {"name": "lib", "marketplace": "m", "plugins": ["x@m", "own"]}
+                ],
+            }
+        ),
+        tmp_path / "cache",
+    )
+
+    market = kb.status["marketplaces"]["m"]
+    assert market["error"].startswith("marketplace.json is not readable JSON: ")
+    assert str(tmp_path) not in market["error"]
+    assert market["plugins"] == []
+    lib = kb.status["libraries"]["lib"]
+    assert lib["error"] == "marketplace m could not be read; no plugin named 'x@m'"
+    assert lib["plugins"] == ["own"] and lib["skills"] == 1
+
+
+def test_a_marketplace_shows_its_catalogue_name_only_when_it_differs(tmp_path):
+    markets = []
+    for configured, catalogue in (("a", "other"), ("m", "m"), ("c", None)):
+        root = tmp_path / configured
+        named = {} if catalogue is None else {"name": catalogue}
+        _write(
+            root,
+            ".claude-plugin/marketplace.json",
+            json.dumps({**named, "plugins": []}),
+        )
+        markets.append({"name": configured, "source": f"file://{root}"})
+    kb = KnowledgeBase(
+        Config.model_validate({"marketplaces": markets}), tmp_path / "cache"
+    )
+
+    names = {m: e.get("name") for m, e in kb.status["marketplaces"].items()}
+    assert names == {"a": "other", "m": None, "c": None}
+
+
+def test_a_marketplace_error_is_logged_once(caplog):
+    after = {"marketplaces": {"m": {"fetch": "lab://m", "plugins": [], "error": "gone"}}}
+
+    with caplog.at_level(logging.INFO, logger="kubed.mcp_kb.catalogue.snapshot"):
+        log_changes({}, after)
+        log_changes(after, after)
+
+    assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
+        ("WARNING", "marketplace m: gone")
+    ]

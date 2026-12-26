@@ -182,7 +182,7 @@ async def test_a_skipped_entry_still_counts(tmp_path):
     )
     kb = _kb(tmp_path, libraries=[{"name": "lib", "source": f"file://{market}"}])
 
-    assert kb.status["libraries"]["lib"]["skipped"][0]["plugin"] == "run"
+    assert kb.status["marketplaces"]["lib"]["skipped"][0]["plugin"] == "run"
     assert _library(kb, "lib").main is None
     assert _addresses(kb) == ["lib/x/build"]
 

@@ -236,18 +236,19 @@ default, so its description is the marketplace's (LIB-23). A library that needs 
 on a marketplace named `mcp-kb`, and a `libraries:` entry named like a marketplace with
 `library: true`. These libraries come after the `libraries:` list, in `marketplaces:` order.
 
-**LIB-41.** *(proposed)* A marketplace's configured `name` is the one kb uses: in ids (LIB-13), in a
+**LIB-41.** A marketplace's configured `name` is the one kb uses: in ids (LIB-13), in a
 library's `marketplace` and `plugins`, and in `/health`. When its catalogue's own `name` differs,
-`/health` shows that one under the marketplace (HTTP-51), and a dependency may name the marketplace
-by either (LIB-35). A name that is one marketplace's configured `name` never resolves to another, and
-of two marketplaces whose catalogues share a `name`, the first in `marketplaces:` order answers to
-it.
+`/health` shows that one under the marketplace (HTTP-51). *(proposed)* A dependency may name the
+marketplace by either (LIB-35): a name that is one marketplace's configured `name` never resolves to
+another, and of two marketplaces whose catalogues share a `name`, the first in `marketplaces:` order
+answers to it.
+Mismatch: no dependency is resolved, so nothing reads a catalogue's name.
 
 **LIB-11.** The catalogue is the first of `.claude-plugin/marketplace.json`,
 `.github/plugin/marketplace.json` and `.agents/plugins/marketplace.json` under that root. A file
 that is a symlink resolving outside the root is not read.
 
-**LIB-12.** *(proposed)* When the catalogue cannot be read, the marketplace lists no plugin and
+**LIB-12.** When the catalogue cannot be read, the marketplace lists no plugin and
 carries an `error` in `/health` (HTTP-51). A library whose `marketplace` it is carries the `error`
 `marketplace <name> could not be read`, and a library still serves the rest of what it holds.
 
@@ -260,8 +261,6 @@ carries an `error` in `/health` (HTTP-51). A library whose `marketplace` it is c
 | the file is not readable JSON | `<file> is not readable JSON: …` |
 | the JSON is nested too deeply to parse | `<file> is nested too deeply to read` |
 | the JSON is not an object with a `plugins` list | `<file> must be an object holding a plugins list` |
-
-Mismatch: the code puts the error on the library whose `source` it is.
 
 **LIB-13.** Each entry becomes a plugin with id `<entry name>@<marketplace>`, the
 marketplace's configured `name` (LIB-41), and with the entry's `name`, `description` (`""` unless a
@@ -321,10 +320,9 @@ names is executed or unpacked:
 | any other `source` type (`npm`, `archive`, `command`, …) | `source type <kind> is not supported` |
 | an address the parse refuses | the parse's message |
 
-**LIB-20.** *(proposed)* Each skip is a row `{plugin, reason}` under the marketplace's `skipped` in
+**LIB-20.** Each skip is a row `{plugin, reason}` under the marketplace's `skipped` in
 `/health` (HTTP-51), with `plugin` set to `?` for a nameless entry. A skip never costs the other entries. A reason names a
 host, never a URL, and URL userinfo in any row is masked.
-Mismatch: the code puts the rows under the library whose `source` the marketplace is.
 
 **LIB-21.** The catalogue is re-read from its tree on every assembly, cold start and refresh alike,
 so a refreshed marketplace serves the entries it holds at that refresh.

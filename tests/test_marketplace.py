@@ -10,6 +10,7 @@ import json
 
 import pytest
 
+from kubed.mcp_kb.catalogue.snapshot import MarketplaceState, marketplace_named
 from kubed.mcp_kb.config import Config, MarketplaceConfig
 from kubed.mcp_kb.plugins import Globs, fetch_for
 from kubed.mcp_kb.plugins.address import parse_address
@@ -523,8 +524,9 @@ def test_a_file_with_no_plugins_list_is_an_error(tmp_path):
         read(tmp_path, {"name": "empty"})
 
 
-def test_an_unnamed_marketplace_answers_to_its_library(tmp_path):
-    assert read(tmp_path, {"plugins": []}).name == "grafana"
+def test_an_unnamed_marketplace_has_no_catalogue_name(tmp_path):
+    """LIB-41: the configured name is kb's, so none is borrowed for the catalogue."""
+    assert read(tmp_path, {"plugins": []}).name is None
 
 
 def test_marketplace_description_top_level_then_metadata(tmp_path):
@@ -625,3 +627,15 @@ def test_an_own_source_that_does_not_fit_falls_back(tmp_path):
     )
 
     assert [p.fetch.key for p in catalog.plugins] == ["pub://org/x"] * 3
+
+
+def test_a_name_finds_its_marketplace_as_lib41_says():
+    a = MarketplaceState(name="a", fetch="pub://org/a", catalogue_name="shared")
+    b = MarketplaceState(name="b", fetch="pub://org/b", catalogue_name="a")
+    c = MarketplaceState(name="c", fetch="pub://org/c", catalogue_name="shared")
+    states = [a, b, c]
+
+    assert marketplace_named("a", states) is a
+    assert marketplace_named("shared", states) is a
+    assert marketplace_named("b", states) is b
+    assert marketplace_named("nope", states) is None

@@ -813,7 +813,9 @@ def test_a_marketplace_too_deep_to_parse_fails_the_library_and_quotes_nothing(
     knowledge_base = _marketplace(tmp_path, root)
 
     library = knowledge_base.status["libraries"]["lib"]
-    assert library["error"] == "marketplace.json is nested too deeply to read"
+    assert library["error"] == "marketplace lib could not be read"
+    market = knowledge_base.status["marketplaces"]["lib"]
+    assert market["error"] == "marketplace.json is nested too deeply to read"
     assert knowledge_base._plugins == []
 
 

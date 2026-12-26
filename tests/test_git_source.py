@@ -374,7 +374,9 @@ def test_a_marketplace_in_a_submodule_says_so(submodules, tmp_path):
     )
     knowledge_base = KnowledgeBase(config, tmp_path / "cache")
 
-    assert knowledge_base.status["libraries"]["market"]["error"] == _in_a_submodule(
+    status = knowledge_base.status
+    assert status["libraries"]["market"]["error"] == "marketplace market could not be read"
+    assert status["marketplaces"]["market"]["error"] == _in_a_submodule(
         "vendored", f"lab://{name}"
     )
 
