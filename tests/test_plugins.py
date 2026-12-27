@@ -4,6 +4,7 @@ import json
 import string
 
 import pytest
+from pydantic import SecretStr
 
 from kubed.mcp_kb.config import Config, PluginConfig, Selector
 from kubed.mcp_kb.plugins import (
@@ -32,7 +33,7 @@ CONFIG = {
             "name": "nextcloud",
             "url": "webdav+http://cloud.example/remote.php/dav/files",
             "cache": "live",
-            "auth": {"username": "me", "password": {"env": "NEXTCLOUD_PASSWORD"}},
+            "auth": {"username": "me", "password": SecretStr("nextcloud")},
         },
         {"name": "local", "url": "file:///srv/library"},
     ]

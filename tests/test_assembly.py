@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fastmcp import Client
+from pydantic import SecretStr
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.catalogue.index import Index, now
@@ -1518,7 +1519,7 @@ def test_a_change_in_rules_alone_logs_the_library_line(caplog):
 
 # -- a source with auth serves only the marketplaces it lists (SRC-58, LIB-51) --
 
-LAB_AUTH = {"username": "x-access-token", "password": {"env": "LAB_TOKEN"}}
+LAB_AUTH = {"username": "x-access-token", "password": SecretStr("lab-token")}
 
 
 def _lab(tmp_path):

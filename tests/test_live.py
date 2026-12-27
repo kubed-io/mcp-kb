@@ -31,10 +31,11 @@ import httpx
 import pytest
 from fastmcp import Client
 from kubed.mcp.protocol import MCPError
+from pydantic import SecretStr
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.catalogue.uris import AGENT_META
-from kubed.mcp_kb.config import BasicAuth, Config, EnvRef
+from kubed.mcp_kb.config import BasicAuth, Config
 from kubed.mcp_kb.plugins import Fetch
 from kubed.mcp_kb.sources import live
 from kubed.mcp_kb.sources.errors import SourceError
@@ -53,7 +54,6 @@ from tests.webdav_server import FOLDER, PASSWORD, USERNAME
 
 pytestmark = pytest.mark.unit
 
-ENV = "WEBDAV_PASSWORD"
 KEY = f"notes://{FOLDER}"
 SKILL = "skill://notes/x"
 URI = f"{SKILL}/SKILL.md"
@@ -66,12 +66,6 @@ ARGUED = (
 EDITED = "---\nname: x\ndescription: Edited upstream.\n---\n\nedited in nextcloud, and longer\n"
 OTHER = "skill://other/z/SKILL.md"
 AGENT = "---\nname: helper\ndescription: {description}\n---\n\n{body}\n"
-
-
-@pytest.fixture(autouse=True)
-def credential(monkeypatch):
-    """The password the config only ever names."""
-    monkeypatch.setenv(ENV, PASSWORD)
 
 
 @pytest.fixture(autouse=True)
@@ -103,7 +97,7 @@ def _knowledge_base(webdav, tmp_path, cache="live", extra=None):
                 {
                     "name": "notes",
                     "url": webdav.url,
-                    "auth": {"username": USERNAME, "password": {"env": ENV}},
+                    "auth": {"username": USERNAME, "password": SecretStr(PASSWORD)},
                     "cache": cache,
                 }
             ],
@@ -561,7 +555,7 @@ def test_a_broken_edit_to_a_file_that_lost_its_name_does_not_block_a_reread(
                 {
                     "name": "notes",
                     "url": webdav.url,
-                    "auth": {"username": USERNAME, "password": {"env": ENV}},
+                    "auth": {"username": USERNAME, "password": SecretStr(PASSWORD)},
                     "cache": "live",
                 }
             ],
@@ -1247,7 +1241,7 @@ def _live_config(webdav, tmp_path, plugins, libraries):
                 {
                     "name": "notes",
                     "url": webdav.url,
-                    "auth": {"username": USERNAME, "password": {"env": ENV}},
+                    "auth": {"username": USERNAME, "password": SecretStr(PASSWORD)},
                     "cache": "live",
                 }
             ],
@@ -2160,7 +2154,7 @@ def black_hole(webdav, monkeypatch):
             key=KEY,
             backend="webdav",
             url=f"http://127.0.0.1:{listener.getsockname()[1]}/{FOLDER}",
-            auth=BasicAuth(username=USERNAME, password=EnvRef(env=ENV)),
+            auth=BasicAuth(username=USERNAME, password=SecretStr(PASSWORD)),
             cache="live",
         )
         answering = live.client

@@ -18,6 +18,7 @@
           "arg": "--auth-token",
           "description": "The bearer token an admin caller sends; none leaves the server open.",
           "env": "AUTH_TOKEN",
+          "references": true,
           "sensitive": true,
           "title": "Token"
         }
@@ -27,21 +28,30 @@
     },
     "BasicAuth": {
       "additionalProperties": false,
-      "description": "Credentials for a remote that requires them: a git host, a WebDAV server.\n\nThe username is usually a literal -- GitHub wants ``x-access-token`` -- so\nit takes one. But a service account's name arrives in the same secret as\nits password, and writing it out here as well is how the two drift apart\nthe day the account is recreated, so it takes an ``{env:}`` reference too.",
+      "description": "Credentials for a remote that requires them: a git host, a WebDAV server.\n\nThe password is a reference, ``env://NAME`` or ``file://PATH``, read again\nat each connect, so the file never holds the secret and a rotated one needs\nno restart. The username is usually text -- GitHub wants\n``x-access-token`` -- so it takes text. But a service account's name\narrives in the same secret as its password, and writing it out here as\nwell is how the two drift apart the day the account is recreated, so it\ntakes a reference too.",
       "properties": {
         "username": {
           "anyOf": [
             {
-              "$ref": "#/$defs/EnvRef"
+              "type": "string"
             },
             {
-              "type": "string"
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
             }
           ],
+          "references": "optional",
+          "sensitive": true,
           "title": "Username"
         },
         "password": {
-          "$ref": "#/$defs/EnvRef"
+          "format": "password",
+          "references": "optional",
+          "sensitive": true,
+          "title": "Password",
+          "type": "string",
+          "writeOnly": true
         }
       },
       "required": [
@@ -135,21 +145,6 @@
         }
       },
       "title": "DeliverySettings",
-      "type": "object"
-    },
-    "EnvRef": {
-      "additionalProperties": false,
-      "description": "A secret named by the environment variable that holds it.",
-      "properties": {
-        "env": {
-          "title": "Env",
-          "type": "string"
-        }
-      },
-      "required": [
-        "env"
-      ],
-      "title": "EnvRef",
       "type": "object"
     },
     "LibraryConfig": {
@@ -594,6 +589,7 @@
           "arg": "--redis-password",
           "description": "The password.",
           "env": "REDIS_PASSWORD",
+          "references": true,
           "sensitive": true,
           "title": "Password"
         },

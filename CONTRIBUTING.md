@@ -58,8 +58,9 @@ fails if one appears.
 
 Two rules the layout protects:
 
-- Nothing outside `main.py` and `EnvRef.resolve` reads the environment. A credential is resolved
-  where it is declared, so it never passes through a plain `str` on its way to a client.
+- No kb code outside `main.py` reads the environment. A source's credential is one of
+  kubed-mcp's references, read by `BasicAuth.pair()` at each connect and never while the config
+  loads, so a rotated secret is used with no restart.
 - Every listing and every read takes a `Scope` and decides about it. No method in the catalogue
   can be called without one, so a second code path can't forget it.
 

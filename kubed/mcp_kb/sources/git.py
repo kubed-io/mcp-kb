@@ -221,8 +221,9 @@ def _callbacks(fetch: Fetch) -> pygit2.RemoteCallbacks | None:
     try:
         user, password = fetch.auth.pair()
     except ConfigError as exc:
-        # Outside this guard a ConfigError is not a SourceError, and one unset
-        # variable would abort the whole pass instead of failing its own fetch.
+        # Outside this guard a ConfigError is not a SourceError, and one
+        # reference that found nothing would abort the whole pass instead of
+        # failing its own fetch (CFG-27).
         raise SourceError(f"{fetch.key}: {exc}") from exc
     return pygit2.RemoteCallbacks(credentials=pygit2.UserPass(user, password))
 
