@@ -13,6 +13,7 @@ a loopback port. Still no network.
 """
 
 import base64
+import json
 import os
 import subprocess
 import threading
@@ -973,6 +974,21 @@ def _private(private, ref=None) -> Fetch:
     return fetch_for(config, config.plugins[0].address)
 
 
+def _anonymous(private, ref=None) -> Fetch:
+    """``_private``'s fetch through a source without ``auth``: the same key and
+    clone, and no credential to send."""
+    host, _, repo = private.url.rpartition("/")
+    address = f"private://{repo}" + (f"?ref={ref}" if ref else "")
+    config = Config.model_validate(
+        {
+            "sources": [{"name": "private", "url": host}],
+            "plugins": [{"name": "library", "source": address}],
+            "libraries": [{"name": "library", "plugins": ["library"]}],
+        }
+    )
+    return fetch_for(config, config.plugins[0].address)
+
+
 @pytest.mark.unit
 def test_a_private_remote_resolves_a_branch_it_has_to_authenticate_for(
     private, tmp_path, monkeypatch
@@ -1037,6 +1053,115 @@ def test_the_loader_carries_its_sources_credential(private, tmp_path, monkeypatc
     with pytest.raises(AccessRefused, match="the credentials were refused") as raised:
         loader.materialise(f"private://{repo}?ref=main")
     assert "wrong-" not in str(raised.value)
+
+
+@pytest.mark.unit
+def test_an_anonymous_refusal_is_a_failed_fetch_not_a_refusal(private, tmp_path):
+    """SRC-59: a remote asking a source without ``auth`` for credentials is a
+    failed fetch, in words that never say whether it is private or missing."""
+    fetch = _anonymous(private)
+
+    with pytest.raises(SourceError) as raised:
+        materialise_git(fetch, tmp_path)
+
+    assert not isinstance(raised.value, AccessRefused)
+    assert str(raised.value) == (
+        f"{fetch.key}: clone failed: "
+        "the repository needs credentials the source does not have"
+    )
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("call", ["resolve", "fingerprint"])
+def test_an_anonymous_refusal_after_the_clone_says_what_it_was_doing(
+    call, private, tmp_path, monkeypatch
+):
+    """The fetch of a ref and the ref listing are refused alike, each naming
+    what it was doing."""
+    monkeypatch.setenv("GIT_TOKEN", PASSWORD)
+    root = materialise_git(_private(private, ref="main"), tmp_path)
+    anon = _anonymous(private, ref="main")
+
+    with pytest.raises(SourceError) as raised:
+        if call == "resolve":
+            resolve(anon, tmp_path)
+        else:
+            fingerprint_git(anon, tmp_path, root)
+
+    doing = "fetch failed" if call == "resolve" else f"cannot reach {anon.url}"
+    assert not isinstance(raised.value, AccessRefused)
+    assert str(raised.value) == (
+        f"{anon.key}: {doing}: "
+        "the repository needs credentials the source does not have"
+    )
+    assert PASSWORD not in str(raised.value)
+
+
+def _refused_at_boot(private, origin, tmp_path, case) -> Config:
+    """``origin`` served as library ``good``, beside ``anon://priv`` on the
+    private remote's host, which no request without the password gets past."""
+    host = private.url.rpartition("/")[0]
+    config = {
+        "sources": [
+            {"name": "lab", "url": f"git+file://{origin.path.parent}"},
+            {"name": "anon", "url": host},
+        ],
+        "plugins": [{"name": "good", "source": f"lab://{origin.path.name}"}],
+        "libraries": [{"name": "good", "plugins": ["good"]}],
+    }
+    if case == "plugin":
+        config["plugins"].append({"name": "secret", "source": "anon://priv"})
+        config["libraries"].append({"name": "shelf", "plugins": ["secret"]})
+    elif case == "entry":
+        market = tmp_path / "market"
+        (market / ".claude-plugin").mkdir(parents=True)
+        (market / ".claude-plugin" / "marketplace.json").write_text(
+            json.dumps(
+                {
+                    "name": "market",
+                    "owner": {"name": "someone"},
+                    "plugins": [
+                        {
+                            "name": "secret",
+                            "source": {
+                                "source": "url",
+                                "url": host.removeprefix("git+") + "/priv.git",
+                            },
+                        }
+                    ],
+                }
+            )
+        )
+        config["marketplaces"] = [{"name": "market", "source": f"file://{market}"}]
+        config["libraries"].append({"name": "shelf", "plugins": ["secret@market"]})
+    else:
+        config["marketplaces"] = [{"name": "market", "source": "anon://priv"}]
+    return Config.model_validate(config)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("case", ["plugin", "entry", "marketplace"])
+async def test_an_anonymous_refusal_fails_its_fetch_alone_at_boot(
+    case, private, origin, tmp_path
+):
+    """SRC-59 at the cold start: the fetch fails, the rest is served.
+
+    ``anon://priv`` is ``/priv`` on the fixture's server, where no repository
+    lives; the fixture answers 401 before it looks at the path, as GitHub
+    answers for a missing repository.
+    """
+    config = _refused_at_boot(private, origin, tmp_path, case)
+
+    knowledge_base = KnowledgeBase(config, tmp_path / "cache")
+    health = await _health(knowledge_base)
+
+    words = ": the repository needs credentials the source does not have"
+    assert health["fetches"]["anon://priv"]["status"] == "failed"
+    assert health["fetches"]["anon://priv"]["error"].endswith(words)
+    if case == "marketplace":
+        assert words in health["marketplaces"]["market"]["error"]
+    assert health["libraries"]["good"]["skills"] == 1
+    assert "authentication" not in json.dumps(health)
 
 
 @pytest.mark.unit
