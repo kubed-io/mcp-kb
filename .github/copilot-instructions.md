@@ -124,9 +124,9 @@ to ignore you.
   `references/FOO.md`; citing it does not fetch it. A change that eagerly walks a
   skill's files to answer a read is a regression in the thing this server is for.
 - **`main.py` is the whole configuration surface.** Nothing else in the package
-  reads `os.environ`, except `{env: NAME}` resolution in `config.py`, which
-  resolves a credential where it is declared so it never travels as a plain
-  `str`. Per-request configuration goes in `mcp/request.py`.
+  reads `os.environ`. A source's credential is one of kubed-mcp's references
+  (`env://NAME`, `file://PATH`), read through `BasicAuth.pair()` at each
+  connect. Per-request configuration goes in `mcp/request.py`.
 - **A glob ending in `**` is written `dir/**/*`.** Before Python 3.13 a trailing
   `**` matches directories only, so the pattern finds nothing on 3.11 and
   everything on 3.14, silently.
