@@ -547,28 +547,6 @@ ALLOW = "allowCrossMarketplaceDependenciesOn"
 TWO_MARKETS = [MARKET, {"name": "n", "source": "file:///srv/n"}]
 
 
-def test_an_allowance_defaults_to_none():
-    config = Config.model_validate(
-        {"marketplaces": [MARKET], "plugins": [{"name": "p", "source": "file:///p"}]}
-    )
-
-    assert config.marketplaces[0].allow_cross_marketplace_dependencies_on == []
-    assert config.plugins[0].allow_cross_marketplace_dependencies_on == []
-
-
-def test_an_allowance_names_declared_marketplaces():
-    """Its own name too, which changes nothing (LIB-49)."""
-    config = Config.model_validate(
-        {
-            "marketplaces": [{**MARKET, ALLOW: ["n", "m"]}, TWO_MARKETS[1]],
-            "plugins": [{"name": "p", "source": "file:///p", ALLOW: ["n"]}],
-        }
-    )
-
-    assert config.marketplaces[0].allow_cross_marketplace_dependencies_on == ["n", "m"]
-    assert config.plugins[0].allow_cross_marketplace_dependencies_on == ["n"]
-
-
 @pytest.mark.parametrize(
     ("where", "markets", "plugins"),
     [

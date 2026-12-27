@@ -5,7 +5,8 @@
 > decision D13 as Dr K answered it, with the epic's agent's calls under it, and D11 and D12. The
 > rows this plan builds were written on this branch with it, and the epic's agent approved them
 > as this issue's spec: SRC-58 and LIB-50 and LIB-51 are new, SRC-1, SRC-3's table, LIB-15's
-> table, LIB-19's table and LIB-44 are reworded. No other row changes.
+> table, LIB-19's table and LIB-44 are reworded. No other row changes. **Shipped** in PR #207,
+> merged into `issue-203`.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or

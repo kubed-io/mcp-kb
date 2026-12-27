@@ -7,7 +7,8 @@
 > *(to go)* mark on the row it replaces. This plan adds no row and no ID. It builds SRC-59 and
 > deletes the row SRC-59 replaces, whose number stays unused. The epic's agent agreed that the ref
 > listing's `cannot reach <url>` stays in the error: a source URL carries no credential (SRC-3),
-> and SRC-59's text never says whether the repository is private or missing.
+> and SRC-59's text never says whether the repository is private or missing. **Shipped** in PR
+> #209, merged into `issue-203` after #206.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or

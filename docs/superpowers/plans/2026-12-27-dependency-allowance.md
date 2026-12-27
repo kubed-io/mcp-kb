@@ -5,7 +5,8 @@
 > decisions D1 to D6, D11 and D12, and its rows, already on this branch and approved by the epic's
 > agent as this issue's spec. This plan adds no spec row and no ID; it finishes none and replaces
 > none. The epic's agent let two calls of this plan stand: the allowance travels on the `Plugin`,
-> and refused rows keep the order they were found in.
+> and refused rows keep the order they were found in. **Shipped** in PR #205, merged into
+> `issue-203`.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or

@@ -17,7 +17,9 @@
 > private or missing repository stops the server at boot" (#208). **Shipped** on `issue-203` in
 > wave 2: #206 in PR #207 ([plan](2026-12-27-source-allowance.md)) and #208 in PR #209
 > ([plan](2026-12-27-anonymous-refusal-fails-alone.md)), side by side, #208 merging second.
-> Every row of waves 1 and 2 is built; #202's are still *(proposed)*, and #202 builds on 0.18.0rc1.
+> Every row of waves 1 and 2 is built. **Shipped** on `issue-203` in wave 3: #202 in PR #210
+> ([plan](2026-12-27-auth-references.md)), on kubed-mcp 0.18.0rc1; its rows are built, CFG-27 with
+> D16's Mismatch line until a kubed-mcp that excuses a blank file is pinned.
 
 **Goal:** two things a config lets an operator control close together. A third party's plugin
 can't bring in another marketplace's entry, or fetch through a source's credential, unless the

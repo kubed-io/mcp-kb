@@ -16,7 +16,8 @@
 > which CFG-27 does not allow. The epic's agent answered with its D16: CFG-27 stays, quick-mcp is
 > asked to change, and until it does the case is a strict `xfail` with a Mismatch line on
 > CFG-27. D16 is the orchestrator's decision for Dr K, and he has not seen it yet, so the Mismatch
-> line Task 3 adds is not part of the spec he approved.
+> line Task 3 adds is not part of the spec he approved. **Shipped** in PR #210, merged into
+> `issue-203`.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or
