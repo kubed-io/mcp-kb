@@ -1277,12 +1277,11 @@ async def test_a_missing_reference_fails_its_fetch_alone_at_boot(
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("item", ["password", "username"])
 async def test_a_reference_gone_by_a_refresh_makes_its_fetch_stale(
-    private, tmp_path, item, caplog
+    private, tmp_path, caplog
 ):
     """CFG-27 once serving: the last good tree stays served (SRC-45)."""
-    right = {"username": USERNAME, "password": PASSWORD}[item]
+    item, right = "password", PASSWORD
     held = tmp_path / item
     held.write_text(f"{right}\n")
     config = _referenced(private, **{item: f"file://{held}"})

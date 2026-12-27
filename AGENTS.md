@@ -217,8 +217,8 @@ Where FastMCP is used, it arrives through `kubed-mcp`'s facade: kb imports
 plugin set, its view and its rewriter's `Site`), `kubed.mcp.skills`,
 `kubed.mcp.agents` (its `parse_agent`, imported by `mcp/skills.py` alone),
 `kubed.mcp.gateway`, `kubed.mcp.delivery` (its `Resolved`, for the `mcp.instructions` hook), and `kubed.mcp.auth` (its `TokenAuth` and `OidcAuth`, imported by `config.py` alone), never `fastmcp`, `mcp` or `mcp_types` directly.
-`config.py` takes `Component`, `Field` (as `Item`), `config`, `config_schema`, `load_config`,
-`LoadedConfig`, `ServerSettings` and `TelemetrySettings` from `kubed.mcp`, never
+`config.py` takes `Component`, `ConfigError` (as `ReadFailed`), `Field` (as `Item`), `config`,
+`config_schema`, `load_config`, `LoadedConfig`, `ServerSettings` and `TelemetrySettings` from `kubed.mcp`, never
 `kubed.mcp._config` or `kubed.mcp._builtins`. `kubed-mcp` owns the FastMCP pin, so
 `pyproject.toml` declares none. A name the facade lacks is added there, in
 kubed-io/quick-mcp, not imported around it; `mcp.server` is the FastMCP instance,

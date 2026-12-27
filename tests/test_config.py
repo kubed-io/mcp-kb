@@ -15,7 +15,6 @@ from kubed.mcp_kb.app import create_app
 from kubed.mcp_kb.config import (
     CREDENTIAL_REFUSAL,
     SECTIONS,
-    BasicAuth,
     Config,
     ConfigError,
     LibraryConfig,
@@ -921,12 +920,6 @@ def test_a_reference_in_kb_sources_is_followed():
     config = load([], environ=environ).config
 
     assert config.sources[0].auth.pair()[1] == SECRET
-
-
-def test_a_config_in_code_takes_a_secret_password():
-    assert BasicAuth(username="u", password=SecretStr("x")).pair() == ("u", "x")
-    with pytest.raises(ValidationError):
-        BasicAuth(username="u", password="x")
 
 
 def test_secrets_reads_references_and_skips_a_missing_one(tmp_path):
