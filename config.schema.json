@@ -716,6 +716,14 @@
           ],
           "default": null,
           "title": "Refresh"
+        },
+        "allowMarketplaces": {
+          "description": "On a git source with auth: the marketplaces, by their configured name, whose entries may fetch through it. A marketplace not listed here has its entries fetch through another source, or not at all.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowmarketplaces",
+          "type": "array"
         }
       },
       "required": [

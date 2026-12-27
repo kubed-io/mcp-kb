@@ -236,7 +236,7 @@ changes only them rebuilds no fetch. Who gets in is HTTP-23's and HTTP-54's.
 
 ## Sources
 
-**SRC-1.** A source is `name`, `url`, and optionally `auth`, *(proposed)* `allowMarketplaces`
+**SRC-1.** A source is `name`, `url`, and optionally `auth`, `allowMarketplaces`
 (SRC-58), `cache` (`snapshot`, the default, or `live`) and `refresh` (matching `^[1-9]\d*[smh]$`, as
 in `30s`, `5m`, `1h`).
 
@@ -258,8 +258,8 @@ in `30s`, `5m`, `1h`).
 | named `file` | `file://` is built in and could never address it |
 | webdav with no `auth` | |
 | `cache: live` on git or file | |
-| *(proposed)* `allowMarketplaces` on a source that is not git, or has no `auth` | `allowMarketplaces needs a git source with auth` (SRC-58) |
-| *(proposed)* an `allowMarketplaces` item that is no declared marketplace's configured `name` | `source <name>: no marketplace named '<x>' is declared; declared marketplaces: <names>` |
+| `allowMarketplaces` on a source that is not git, or has no `auth` | `allowMarketplaces needs a git source with auth` (SRC-58) |
+| an `allowMarketplaces` item that is no declared marketplace's configured `name` | `source <name>: no marketplace named '<x>' is declared; declared marketplaces: <names>` |
 
 **SRC-58.** *(proposed)* A git source whose `auth` is set may list `allowMarketplaces`: the
 configured names (LIB-41) of the marketplaces whose entries may fetch through it (LIB-44). A

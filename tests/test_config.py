@@ -605,6 +605,79 @@ def test_an_allowance_naming_no_marketplace_is_refused(where, markets, plugins):
         Config.model_validate({"marketplaces": markets, "plugins": plugins})
 
 
+ALLOW_MARKETS = "allowMarketplaces"
+AUTH = {"username": "x-access-token", "password": {"env": "TOKEN"}}
+PRIVATE = {"name": "org", "url": "git+https://github.com", "auth": AUTH}
+
+
+def test_allow_marketplaces_defaults_to_none():
+    config = Config.model_validate({"sources": [PRIVATE]})
+
+    assert config.sources[0].allow_marketplaces == []
+
+
+def test_allow_marketplaces_names_declared_marketplaces():
+    config = Config.model_validate(
+        {"sources": [{**PRIVATE, ALLOW_MARKETS: ["m"]}], "marketplaces": [MARKET]}
+    )
+
+    assert config.sources[0].allow_marketplaces == ["m"]
+
+
+@pytest.mark.parametrize(
+    ("source", "allowed"),
+    [
+        ({"name": "gh", "url": "git+https://github.com"}, ["m"]),
+        ({"name": "gh", "url": "git+https://github.com"}, []),
+        ({"name": "nc", "url": "webdav+https://h/dav", "auth": AUTH}, ["m"]),
+        ({"name": "local", "url": "file:///srv"}, ["m"]),
+    ],
+)
+def test_allow_marketplaces_needs_a_git_source_with_auth(source, allowed):
+    """SRC-3: written at all, [] included, where it means nothing."""
+    message = "allowMarketplaces needs a git source with auth"
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        Config.model_validate(
+            {"sources": [{**source, ALLOW_MARKETS: allowed}], "marketplaces": [MARKET]}
+        )
+
+
+def test_an_allow_marketplaces_item_naming_no_marketplace_is_refused():
+    message = (
+        "source org: no marketplace named 'ghost' is declared;"
+        " declared marketplaces: m, n"
+    )
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        Config.model_validate(
+            {
+                "sources": [{**PRIVATE, ALLOW_MARKETS: ["ghost"]}],
+                "marketplaces": TWO_MARKETS,
+            }
+        )
+
+
+def test_who_may_use_a_source():
+    """SRC-58: a source without auth serves every marketplace, one with it the
+    marketplaces it lists."""
+    config = Config.model_validate(
+        {
+            "sources": [
+                {"name": "gh", "url": "git+https://github.com"},
+                {**PRIVATE, ALLOW_MARKETS: ["m"]},
+                {**PRIVATE, "name": "closed"},
+            ],
+            "marketplaces": TWO_MARKETS,
+        }
+    )
+    open_, listing, closed = config.sources
+
+    assert open_.may_be_used_by("m")
+    assert listing.may_be_used_by("m")
+    assert not listing.may_be_used_by("n")
+    assert not closed.may_be_used_by("m")
+    assert not closed.may_be_used_by("n")
+
+
 def test_a_library_takes_a_marketplace_or_a_selector_not_both():
     message = (
         "library lib: a library with a marketplace takes its shape from the"
