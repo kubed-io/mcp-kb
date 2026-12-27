@@ -22,6 +22,7 @@ resolve, what is fetched, and what happens when plugins collide. Sources and fet
 | `version` | string | none |
 | `skills`, `prompts`, `files` | list of glob patterns (PLG-9) | absent |
 | `dialect` | `auto`, `mcp-kb`, `claude` or `copilot` | `auto` |
+| `allowCrossMarketplaceDependenciesOn` | list of marketplace names (LIB-45) | `[]` |
 
 **PLG-2.** A declared plugin's id is its name. Its **labels** are its `tags` and `keywords`
 together, and selectors (LIB-9) and tag scopes match labels, never the two fields apart.
@@ -214,6 +215,7 @@ these keys. Any other key fails the config.
 | `name` | string, same pattern as a plugin name, unique among marketplaces | required |
 | `source` | an address (PLG-3) | required |
 | `library` | boolean (LIB-40) | `false` |
+| `allowCrossMarketplaceDependenciesOn` | list of marketplace names (LIB-45) | `[]` |
 
 **LIB-10.** A marketplace's root is its fetch's tree joined with its address's
 subdir.
@@ -269,15 +271,29 @@ sets `files`.
 | Form | Read as |
 |---|---|
 | a string (`"./"`, `"./plugins/x"`) | a subdir under the marketplace's own subdir, in the marketplace's own fetch |
-| `{source: github, repo, sha\|ref}` | `repo` under a declared git source whose URL is `https://github.com`, chosen by LIB-44 |
-| `{source: url, url, sha\|ref}` | the repository below a declared git source whose URL prefixes `url`, chosen by LIB-44 |
+| `{source: github, repo, sha\|ref}` | `repo` under a declared git source whose URL is `https://github.com`, chosen by LIB-44 among those the entry's marketplace may use |
+| `{source: url, url, sha\|ref}` | the repository below a declared git source whose URL prefixes `url`, chosen by LIB-44 among those the entry's marketplace may use |
 | `{source: git-subdir, url, path, sha\|ref}` | as `url`, with `path` as the subdir |
 
-**LIB-44.** For a `github`, `url` or `git-subdir` entry, the declared git source is the
-marketplace's own one, the source its address's scheme names, when that one fits (its URL is
-`https://github.com`, or prefixes `url`), and otherwise the first declared source that fits, in
-config order. So a private marketplace read through a source with `auth` fetches its entries on
-that host through the same source.
+**LIB-44.** For a `github`, `url` or `git-subdir` entry, a declared git source
+**fits** when its URL is `https://github.com`, or prefixes `url` (LIB-17). The source chosen is
+the marketplace's own one, the source its address's scheme names, when that one fits and the
+marketplace may use it (SRC-58); otherwise it is the first declared source, in config order, that
+fits and that the marketplace may use. So a private marketplace read through a source with `auth`
+fetches its entries on that host through the same source only when that source lists it under
+`allowMarketplaces`.
+
+**LIB-50.** Only the config says which marketplaces may use a source: nothing in a
+catalogue or an entry widens SRC-58's `allowMarketplaces`. A string `source` (LIB-15), a
+marketplace's own address and a declared plugin's `source` are the operator's, are never checked
+against `allowMarketplaces`, and fetch through the source their address names, with its `auth`.
+
+**LIB-51.** An entry for which declared git sources fit, but none that its
+marketplace may use, is skipped (LIB-19), and nothing is fetched for it. Its reason is `no source
+for <host> may be used by this marketplace`, which names the host as LIB-20 allows and never the
+repository or a source. When no declared git source fits at all, the reason stays `no source for
+<host> is declared`. Both answers are the same whether or not another entry or a declared plugin
+fetches that repository.
 
 **LIB-16.** A string source drops `.` segments. Its `..` segments may climb back only through what
 it added, never above the marketplace's subdir.
@@ -301,6 +317,7 @@ names is executed or unpacked:
 | a string source that is absolute, or climbs out | `… is not a relative path`, `… escapes the marketplace` |
 | `github` without `repo`; no `https://github.com` git source | `a github entry needs a repo`; `no source for github.com is declared` |
 | `url`/`git-subdir` without `url`; no source prefixes it | `a <kind> entry needs a url`; `no source for <host> is declared` |
+| `github`, `url` or `git-subdir` whose fitting sources its marketplace may not use (LIB-51) | `no source for <host> may be used by this marketplace` |
 | `git-subdir` with a blank `path` | `a git-subdir entry needs a path` |
 | `sha` or `ref` that is not a string | `<field> must be text naming a commit or a ref` |
 | `skills` or `agents` that is not a string or a list of strings, or `commands` that is none of those nor an object | `<field> must be a string or a list of strings` |
@@ -393,7 +410,9 @@ marketplace whose configured `name` is `<m>`, else of the one whose catalogue `n
 **LIB-36.** kb never declares, fetches or reads a marketplace for a dependency. A
 dependency naming a marketplace the config does not declare, an entry its marketplace does not
 list (one whose catalogue could not be read lists none, LIB-12), or a name no declared plugin
-answers to, is **unresolved**: a row `{plugin, dependency, reason}` under the library's
+answers to, or one that crosses marketplaces without being allowed and that LIB-48 does not
+meet (LIB-47), is
+**unresolved**: a row `{plugin, dependency, reason}` under the library's
 `unresolved` in `/health`. The plugin that needs it serves. A dependency that fails (PLG-19) is still placed, and
 claims nothing.
 
@@ -403,6 +422,38 @@ asked for it, in the order found. A plugin the library picked itself is not list
 
 **LIB-38.** With `resolveDependencies: false`, dependencies change nothing but what PLG-28
 writes: its notes, and the failure or skip of a value that is not a list.
+
+**LIB-45.** A dependency **crosses** when the entry it names (LIB-35) belongs to a
+marketplace other than the asking plugin's own. A marketplace entry's dependency on another
+marketplace's entry crosses, and so does any dependency of a plugin declared under `plugins:` that
+names a marketplace entry. One that crosses is **allowed** only when the asker's marketplace, or
+for a declared plugin its declaration, lists that marketplace's configured `name` (LIB-41) in
+`allowCrossMarketplaceDependenciesOn`, whichever name the dependency used. A dependency that does
+not cross needs no allowance.
+
+**LIB-46.** A plugin pulled in asks as itself: an entry with its own marketplace's
+allowance, a declared plugin with its own declaration's. So each dependency is held to the
+allowance of the plugin that declares it, never to that of the plugin the library picked at the
+start of the chain.
+
+**LIB-47.** kb never fetches or reads a plugin for a dependency that crosses and is
+not allowed. That dependency is unresolved (LIB-36), with the reason `marketplace <asker's> does
+not allow dependencies on <m>`, or `plugin <asker> does not allow dependencies on <m>` for a
+declared plugin, both names being configured ones. That reason is given whatever `<m>` lists and
+whether or not its catalogue could be read, so `/health` never tells whether a marketplace the
+asker may not use lists an entry. The plugin that asked serves. LIB-48 says when it is not
+unresolved.
+
+**LIB-48.** A dependency that crosses and is not allowed is met, and is no
+`unresolved` row in that library, when that library holds the plugin it names anyway: one it picked itself (LIB-4),
+or one an allowed dependency pulled in. The answer is the same in whatever order the two are
+found. Meeting it adds nothing to the library's `dependencies` (LIB-37), and the plugin keeps its
+place.
+
+**LIB-49.** Loading the config refuses an `allowCrossMarketplaceDependenciesOn` item
+that is no declared marketplace's configured `name`, as LIB-3 refuses a library's `marketplace`.
+A marketplace that lists its own name changes nothing. kb never reads an
+`allowCrossMarketplaceDependenciesOn` from a marketplace's catalogue: only the config allows.
 
 ## Reading a plugin the way Claude Code does
 

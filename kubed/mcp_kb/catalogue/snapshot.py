@@ -79,7 +79,8 @@ class Library:
 
     ``dependencies`` maps each plugin pulled in to the ids that asked for it
     (LIB-37), and ``unresolved`` holds one ``{plugin, dependency, reason}`` row
-    per dependency that named no plugin (LIB-36): the pick's, as
+    per dependency that named no plugin, or crossed marketplaces without being
+    allowed and was not met (LIB-36, LIB-47): the pick's, as
     ``pull_dependencies`` left them.
 
     ``main`` is the id of the plugin whose skills sit at ``<library>/<name>``,
@@ -351,9 +352,9 @@ def build_fetch(
     between the materialise and the fingerprint is exactly as much "a failed
     fetch is a record, not an exception" as a bad URL is.
 
-    With ``refusal_is_fatal``, a fetch whose server refuses its credentials is
-    the one exception, and ``AccessRefused`` escapes. The cold start asks for
-    that: see ``KnowledgeBase._cold_start``.
+    With ``refusal_is_fatal``, a fetch whose server refuses the credentials its
+    source was configured with is the one exception, and ``AccessRefused``
+    escapes. The cold start asks for that: see ``KnowledgeBase._cold_start``.
     """
     try:
         root = loader.materialise(fetch.key)
@@ -671,7 +672,8 @@ class Pick:
     ``dependencies`` maps each plugin pulled in through a dependency to the ids
     that asked for it, in the order found; a pick's own plugin is never a key
     (LIB-37). ``unresolved`` holds one ``{plugin, dependency, reason}`` row for
-    each dependency that named no plugin, scrubbed (LIB-36). Both are empty until
+    each dependency that named no plugin, or crossed marketplaces without being
+    allowed and was not met, scrubbed (LIB-36, LIB-47). Both are empty until
     ``pull_dependencies`` fills them in.
     """
 

@@ -293,6 +293,27 @@ def test_config_hash_ignores_key_order_and_changes_with_content(tmp_path):
 
 
 @pytest.mark.unit
+def test_the_config_hash_reads_no_reference(tmp_path):
+    """CFG-13, SRC-36: a rotated or deleted secret moves no hash, so no refetch."""
+    password, username = tmp_path / "password", tmp_path / "username"
+    username.write_text("svc\n")
+    path = tmp_path / "config.yaml"
+    path.write_text(
+        "sources:\n- name: gh\n  url: git+https://github.com\n  auth:\n"
+        f"    username: file://{username}\n    password: file://{password}\n"
+    )
+
+    password.write_text("one\n")
+    first = config_hash(_load_file(path))
+    password.write_text("two-longer\n")
+    rotated = config_hash(_load_file(path))
+    password.unlink()
+    deleted = config_hash(_load_file(path))
+
+    assert first == rotated == deleted
+
+
+@pytest.mark.unit
 def test_config_hash_leaves_the_telemetry_section_out(tmp_path):
     empty = tmp_path / "empty.yaml"
     empty.write_text("")

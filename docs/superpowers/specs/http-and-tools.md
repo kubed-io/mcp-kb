@@ -194,9 +194,8 @@ apply only then.
 ## Sign-in
 
 **HTTP-23.** With neither `auth.token` (CFG-22) nor `oidc` (CFG-23) set, no route and no MCP
-request is authenticated, and the server's only credentials are the outbound `{env: NAME}`
-references in the config. On stdio nothing is authenticated, whatever is set. The server has no
-write path.
+request is authenticated, and the server's only credentials are the sources' outbound `auth`
+(CFG-25). On stdio nothing is authenticated, whatever is set. The server has no write path.
 
 **HTTP-54.** Over HTTP with `auth.token` or `oidc` set, a request to `/mcp` whose
 bearer does not get in is refused with `401`, as kubed-mcp's AUTH-5 to AUTH-7 say, before kb reads

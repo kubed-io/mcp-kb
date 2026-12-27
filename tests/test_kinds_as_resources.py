@@ -51,8 +51,11 @@ def _two_libraries(tmp_path) -> KnowledgeBase:
     both = Config.model_validate(
         {
             "marketplaces": [
-                *(m.model_dump(mode="json") for m in config.marketplaces),
-                *(m.model_dump(mode="json") for m in other.marketplaces),
+                *(
+                    m.model_dump(mode="json", by_alias=True)
+                    for m in config.marketplaces
+                ),
+                *(m.model_dump(mode="json", by_alias=True) for m in other.marketplaces),
             ],
             "libraries": [
                 *(

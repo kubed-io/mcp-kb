@@ -1,6 +1,7 @@
 """Shared fixtures: a synthetic skills tree covering both nesting depths."""
 
 import contextlib
+import json
 import threading
 import weakref
 from pathlib import Path
@@ -16,7 +17,7 @@ from kubed.mcp_kb.app import create_app
 from kubed.mcp_kb.catalogue import harvest
 from kubed.mcp_kb.catalogue.prompts import parse_prompt, stem
 from kubed.mcp_kb.catalogue.skills import LibraryFiles, load_skills
-from kubed.mcp_kb.config import SECTIONS, Config, components
+from kubed.mcp_kb.config import SECTIONS, Config, components, load
 from kubed.mcp_kb.plugins import Fetch, Globs, Plugin
 
 # The WebDAV server fixture lives in its own module -- it is a server, not a
@@ -408,6 +409,14 @@ def build_library_files(root):
             plugin=fake_plugin(name, library_root, tags=PLUGIN_TAGS[library]),
         )
     return resources
+
+
+def load_lists(environ: dict[str, str], **lists) -> Config:
+    """``lists`` (``sources=``, ``plugins=``, …) loaded as the server loads a
+    config, through their ``KB_*`` variables in ``environ``. A reference in them
+    is followed in that mapping, which a test changes to rotate one."""
+    environ.update({f"KB_{name.upper()}": json.dumps(v) for name, v in lists.items()})
+    return load([], environ=environ).config
 
 
 def make_config(

@@ -187,15 +187,18 @@ class KnowledgeBase:
     def _cold_start(self) -> None:
         """Resolve everything, keeping every fetch the on-disk index still holds.
 
-        A fetch built here whose server refuses its credentials stops the
-        process: ``AccessRefused`` escapes, and ``main`` exits naming it. A
-        refusal is the one failure a wait does not fix -- a wrong password, an
-        account not yet let in -- and a pod that exits is restarted, visibly,
-        until it is fixed, where one that serves on looks healthy with a
-        library missing. Every other failure stays a failed fetch, so an
-        unreachable remote at boot never takes the libraries that did load down
-        with it; and a refusal on a later refresh, of a fetch already serving,
-        makes it stale and is logged.
+        A fetch built here whose server refuses the credentials the operator
+        configured stops the process: ``AccessRefused`` escapes, and ``main``
+        exits naming it. A refusal is the one failure a wait does not fix -- a
+        wrong password, an account not yet let in -- and a pod that exits is
+        restarted, visibly, until it is fixed, where one that serves on looks
+        healthy with a library missing. Every other failure stays a failed
+        fetch, so an unreachable remote at boot never takes the libraries that
+        did load down with it. That includes a fetch through a source without
+        ``auth`` that its remote asks credentials of (SRC-59): a third party's
+        entry for a private or missing repository must not stop the server.
+        A refusal on a later refresh, of a fetch already serving, makes it
+        stale and is logged.
 
         No fingerprint is taken here. Checking one means walking every tree,
         which is the cost this whole file exists to move off the boot path;

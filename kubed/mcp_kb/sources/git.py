@@ -179,12 +179,24 @@ def _reusable(bare: Path, url: str) -> pygit2.Repository | None:
 # redirects or authentication replays": it offered them and was asked again)
 # or asking for some it was not ("authentication required"). libgit2 raises one
 # GitError class for every failure, so its message is all there is to go on.
+# Either is a refusal only of credentials the operator configured on the
+# fetch's source (SRC-59).
 REFUSED_BY_LIBGIT2 = ("authentication replays", "authentication required")
+NEEDS_CREDENTIALS = "the repository needs credentials the source does not have"
 
 
 def _failed(fetch: Fetch, doing: str, exc: pygit2.GitError) -> SourceError:
-    """The error for a failed git operation, ``AccessRefused`` when it was one."""
+    """The error for a failed git operation, ``AccessRefused`` when it was one.
+
+    A refusal is ``AccessRefused`` only when the fetch's source has ``auth``.
+    Without it, the remote is asking for credentials kb never had, which a
+    private repository and a missing one both do: a failed fetch like any
+    other, in words that tell neither apart and quote nothing of libgit2's
+    (SRC-59).
+    """
     if any(phrase in str(exc) for phrase in REFUSED_BY_LIBGIT2):
+        if fetch.auth is None:
+            return SourceError(f"{fetch.key}: {doing}: {NEEDS_CREDENTIALS}")
         return AccessRefused(
             f"{fetch.key}: {doing}: the credentials were refused ({exc})"
         )
@@ -209,8 +221,9 @@ def _callbacks(fetch: Fetch) -> pygit2.RemoteCallbacks | None:
     try:
         user, password = fetch.auth.pair()
     except ConfigError as exc:
-        # Outside this guard a ConfigError is not a SourceError, and one unset
-        # variable would abort the whole pass instead of failing its own fetch.
+        # Outside this guard a ConfigError is not a SourceError, and one
+        # reference that found nothing would abort the whole pass instead of
+        # failing its own fetch (CFG-27).
         raise SourceError(f"{fetch.key}: {exc}") from exc
     return pygit2.RemoteCallbacks(credentials=pygit2.UserPass(user, password))
 

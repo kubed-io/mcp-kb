@@ -16,6 +16,7 @@ from http.client import HTTPConnection
 from pathlib import Path
 
 import pytest
+from pydantic import SecretStr
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
@@ -32,43 +33,36 @@ from kubed.mcp_kb.sources.webdav import (
     materialise_webdav,
     remote_etags,
 )
-from tests.conftest import served
+from tests.conftest import load_lists, served
 from tests.webdav_server import FOLDER, PASSWORD, USERNAME
 
 pytestmark = pytest.mark.unit
 
 ENV = "WEBDAV_PASSWORD"
 SKILL = "skills/x/SKILL.md"
+AUTH = {"username": USERNAME, "password": SecretStr(PASSWORD)}
+WRONG = {"username": USERNAME, "password": SecretStr("not-the-password")}
+REFERENCED = {"username": USERNAME, "password": f"env://{ENV}"}
 
 
-@pytest.fixture(autouse=True)
-def credential(monkeypatch):
-    """The password the config only ever names, present for every test but one."""
-    monkeypatch.setenv(ENV, PASSWORD)
-
-
-def _config(webdav, *, auth=None, folder=None, **plugin):
-    """A `notes` source at the server and one plugin at the served folder."""
-    return Config.model_validate(
-        {
-            "sources": [
-                {
-                    "name": "notes",
-                    "url": webdav.url,
-                    "auth": auth or {"username": USERNAME, "password": {"env": ENV}},
-                }
-            ],
-            "plugins": [
-                {
-                    "name": "notes",
-                    "source": f"notes://{folder or webdav.folder}",
-                    "files": ["**/*"],
-                    **plugin,
-                }
-            ],
-            "libraries": [{"name": "notes", "plugins": ["notes"]}],
-        }
-    )
+def _config(webdav, *, auth=None, folder=None, environ=None, **plugin):
+    """A `notes` source at the server and one plugin at the served folder; with
+    ``environ``, loaded as the server loads one, so ``auth`` may reference it."""
+    lists = {
+        "sources": [{"name": "notes", "url": webdav.url, "auth": auth or AUTH}],
+        "plugins": [
+            {
+                "name": "notes",
+                "source": f"notes://{folder or webdav.folder}",
+                "files": ["**/*"],
+                **plugin,
+            }
+        ],
+        "libraries": [{"name": "notes", "plugins": ["notes"]}],
+    }
+    if environ is None:
+        return Config.model_validate(lists)
+    return load_lists(environ, **lists)
 
 
 def _fetch(webdav, **kwargs) -> Fetch:
@@ -221,13 +215,11 @@ def test_the_server_under_test_refuses_an_anonymous_request(webdav):
 
 
 def test_the_wrong_credentials_are_a_source_error_naming_the_status_not_the_password(
-    webdav, tmp_path, monkeypatch
+    webdav, tmp_path
 ):
     """The failure an operator reads in /health says 401 and says nothing else."""
-    monkeypatch.setenv(ENV, "not-the-password")
-
     with pytest.raises(SourceError) as raised:
-        materialise_webdav(_fetch(webdav), tmp_path)
+        materialise_webdav(_fetch(webdav, auth=WRONG), tmp_path)
 
     message = str(raised.value)
     assert isinstance(raised.value, AccessRefused)
@@ -238,36 +230,32 @@ def test_the_wrong_credentials_are_a_source_error_naming_the_status_not_the_pass
     assert not (tmp_path / "src").exists(), "a refused fetch exports nothing"
 
 
-def test_a_missing_env_variable_fails_before_the_first_request(
-    webdav, tmp_path, monkeypatch
-):
+def test_a_missing_env_variable_fails_before_the_first_request(webdav, tmp_path):
     """A credential that was never configured is a config fault, and it is one
     whatever the server would have said: the error names the variable, and no
     request is made for it to answer with a 401."""
-    monkeypatch.delenv(ENV, raising=False)
+    source = _fetch(webdav, auth=REFERENCED, environ={})
     webdav.requests.clear()
 
     with pytest.raises(SourceError) as raised:
-        materialise_webdav(_fetch(webdav), tmp_path)
+        materialise_webdav(source, tmp_path)
 
     assert ENV in str(raised.value)
     assert "401" not in str(raised.value)
     assert webdav.requests == []
 
 
-def test_a_missing_username_variable_fails_only_its_own_source(
-    webdav, tmp_path, monkeypatch
-):
-    """The username may be an `{env:}` reference too, so it has the same way of
-    being unset -- and resolving it outside the guard would make that a plain
+def test_a_missing_username_variable_fails_only_its_own_source(webdav, tmp_path):
+    """The username may be a reference too, so it has the same way of finding
+    nothing -- and reading it outside the guard would make that a plain
     `ConfigError`, which `build_fetch` does not catch. One unset variable
     would then abort the whole pass instead of failing the fetch that declared
     it, which is the invariant every other failure here respects.
     """
-    monkeypatch.setenv(ENV, PASSWORD)
-    monkeypatch.delenv("WEBDAV_USER", raising=False)
     source = _fetch(
-        webdav, auth={"username": {"env": "WEBDAV_USER"}, "password": {"env": ENV}}
+        webdav,
+        auth={"username": "env://WEBDAV_USER", "password": f"env://{ENV}"},
+        environ={ENV: PASSWORD},
     )
     webdav.requests.clear()
 
@@ -276,6 +264,29 @@ def test_a_missing_username_variable_fails_only_its_own_source(
 
     assert "WEBDAV_USER" in str(raised.value)
     assert webdav.requests == []
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("item", ["password", "username"])
+def test_webdav_reads_a_rotated_reference_at_the_next_connect(webdav, tmp_path, item):
+    """CFG-26: each connect reads the file again, with no reload between them,
+    and the trailing newline a mounted secret has is gone."""
+    right = {"username": USERNAME, "password": PASSWORD}[item]
+    held = tmp_path / item
+    held.write_text(f"{right}\n")
+    auth = {**REFERENCED, item: f"file://{held}"}
+    source = _fetch(webdav, auth=auth, environ={ENV: PASSWORD})
+    cache = tmp_path / "cache"
+
+    materialise_webdav(source, cache)
+    held.write_text("wrong-202\n")
+    with pytest.raises(AccessRefused) as refused:
+        materialise_webdav(source, cache)
+    held.write_text(f"{right}\n")
+    materialise_webdav(source, cache)
+
+    assert "wrong-202" not in str(refused.value)
+    assert PASSWORD not in str(refused.value)
 
 
 def test_the_password_never_lands_under_the_cache(webdav, tmp_path):
@@ -615,7 +626,7 @@ def test_a_webdav_fetch_that_cannot_be_reached_fails_only_itself(webdav, tmp_pat
                     # A port nothing listens on: the failure is a connection
                     # refused rather than a status, and it must read as one.
                     "url": "webdav+http://127.0.0.1:1",
-                    "auth": {"username": USERNAME, "password": {"env": ENV}},
+                    "auth": AUTH,
                 },
             ],
             "plugins": [
@@ -658,49 +669,46 @@ def test_a_folder_that_does_not_exist_is_named_as_that(webdav, tmp_path):
     assert not isinstance(raised.value, AccessRefused)
 
 
-def _served_config(webdav, tmp_path, *, libraries=("notes", "local"), **source):
+def _served_config(
+    webdav, tmp_path, *, libraries=("notes", "local"), environ=None, **source
+):
     """`notes` on the server and `local` on disk, each a library of its name;
-    ``libraries`` keeps only those named, and ``source`` adds to `notes`'s."""
-    return Config.model_validate(
-        {
-            "sources": [
-                {
-                    "name": "notes",
-                    "url": webdav.url,
-                    "auth": {"username": USERNAME, "password": {"env": ENV}},
-                    **source,
-                },
-            ],
-            "plugins": [
-                {"name": "notes", "source": f"notes://{FOLDER}"},
-                {
-                    "name": "local",
-                    "source": f"file://{_local(tmp_path)}",
-                },
-            ],
-            "libraries": [{"name": name, "plugins": [name]} for name in libraries],
-        }
-    )
+    ``libraries`` keeps only those named, and ``source`` adds to `notes`'s. With
+    ``environ``, loaded as the server loads one, its password `env://` ENV."""
+    lists = {
+        "sources": [
+            {
+                "name": "notes",
+                "url": webdav.url,
+                "auth": AUTH if environ is None else REFERENCED,
+                **source,
+            },
+        ],
+        "plugins": [
+            {"name": "notes", "source": f"notes://{FOLDER}"},
+            {
+                "name": "local",
+                "source": f"file://{_local(tmp_path)}",
+            },
+        ],
+        "libraries": [{"name": name, "plugins": [name]} for name in libraries],
+    }
+    if environ is None:
+        return Config.model_validate(lists)
+    return load_lists(environ, **lists)
 
 
-def test_refused_credentials_on_the_first_build_stop_the_server(
-    webdav, tmp_path, monkeypatch
-):
+def test_refused_credentials_on_the_first_build_stop_the_server(webdav, tmp_path):
     """The failure a wait does not fix: exit, and be restarted until it is fixed."""
-    monkeypatch.setenv(ENV, "not-the-password")
-
     with pytest.raises(AccessRefused, match=rf"{KEY}: .*HTTP 401"):
-        KnowledgeBase(_served_config(webdav, tmp_path), tmp_path / "cache")
+        KnowledgeBase(_served_config(webdav, tmp_path, auth=WRONG), tmp_path / "cache")
 
 
-def test_refused_credentials_on_an_unheld_plugin_stop_nothing(
-    webdav, tmp_path, monkeypatch
-):
+def test_refused_credentials_on_an_unheld_plugin_stop_nothing(webdav, tmp_path):
     """SRC-41 reaches only a fetch something holds: `notes` is in no library."""
-    monkeypatch.setenv(ENV, "not-the-password")
-
     knowledge_base = KnowledgeBase(
-        _served_config(webdav, tmp_path, libraries=("local",)), tmp_path / "cache"
+        _served_config(webdav, tmp_path, libraries=("local",), auth=WRONG),
+        tmp_path / "cache",
     )
 
     assert knowledge_base.status["plugins"]["notes"]["status"] == "listed"
@@ -716,6 +724,7 @@ def test_an_unheld_live_plugin_is_never_revalidated(webdav, tmp_path):
     )
     config = _served_config(webdav, tmp_path, libraries=("local",), cache="live")
     raw = config.model_dump(mode="json", by_alias=True, exclude_none=True)
+    raw["sources"][0]["auth"] = AUTH  # the dump masks the secret
     raw["marketplaces"] = [{"name": "shelf", "source": KEY}]
     knowledge_base = KnowledgeBase(Config.model_validate(raw), tmp_path / "cache")
 
@@ -734,11 +743,9 @@ def test_main_exits_naming_the_source_whose_credentials_were_refused(
     monkeypatch.delenv("CONFIG", raising=False)
     monkeypatch.setenv(ENV, "not-the-password")
     config = tmp_path / "config.yaml"
-    config.write_text(
-        json.dumps(
-            _served_config(webdav, tmp_path).model_dump(mode="json", by_alias=True)
-        )
-    )
+    raw = _served_config(webdav, tmp_path).model_dump(mode="json", by_alias=True)
+    raw["sources"][0]["auth"] = REFERENCED  # the dump masks the secret
+    config.write_text(json.dumps(raw))
 
     with pytest.raises(SystemExit) as raised:
         main(
@@ -752,12 +759,12 @@ def test_main_exits_naming_the_source_whose_credentials_were_refused(
     assert "not-the-password" not in err
 
 
-def test_refused_credentials_on_a_refresh_leave_the_source_stale(
-    webdav, tmp_path, monkeypatch
-):
+def test_refused_credentials_on_a_refresh_leave_the_source_stale(webdav, tmp_path):
     """Already serving: keep serving, say why it stopped moving, do not exit."""
-    knowledge_base = KnowledgeBase(_served_config(webdav, tmp_path), tmp_path / "cache")
-    monkeypatch.setenv(ENV, "not-the-password")
+    environ = {ENV: PASSWORD}
+    config = _served_config(webdav, tmp_path, environ=environ)
+    knowledge_base = KnowledgeBase(config, tmp_path / "cache")
+    environ[ENV] = "not-the-password"
 
     knowledge_base.refresh(force=True)
 

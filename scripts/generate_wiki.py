@@ -76,7 +76,6 @@ MODELS = [
     "LibraryConfig",
     "Selector",
     "BasicAuth",
-    "EnvRef",
     "Server",
     "Telemetry",
     "DeliverySettings",
@@ -157,7 +156,8 @@ def type_of(field: dict, link: bool = False) -> str:
         names = [
             type_of(b, link) for b in branches if b.get("type") != "null" or len(b) > 1
         ]
-        return " or ".join(n for n in names if n) or "any"
+        # A secret is a string too: `str | SecretStr` reads "string" once.
+        return " or ".join(dict.fromkeys(n for n in names if n)) or "any"
     if "$ref" in field:
         name = ref_name(field)
         return f"[{name}]({anchor(name)})" if link else name

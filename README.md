@@ -38,10 +38,8 @@ sources:
 - name: nextcloud
   url: webdav+https://cloud.example.com/remote.php/dav/files/kb
   auth:
-    username:
-      env: NEXTCLOUD_USER
-    password:
-      env: NEXTCLOUD_PASSWORD
+    username: env://NEXTCLOUD_USER
+    password: env://NEXTCLOUD_PASSWORD
   cache: live
 
 marketplaces:

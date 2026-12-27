@@ -32,7 +32,11 @@ class CacheUnwritable(Exception):
 
 
 class AccessRefused(SourceError):
-    """The server answered, and refused this source's credentials.
+    """The server answered, and refused the credentials the operator configured
+    on this source.
+
+    A git remote asking a source without ``auth`` for credentials is not one:
+    that is a plain ``SourceError`` (SRC-59).
 
     Told apart from every other failure because it is the one a wait does not
     fix and a person does: an unreachable remote comes back by itself, a

@@ -54,7 +54,7 @@ installer's, against whatever image tag it chooses.
 | `kubed/mcp_kb/main.py` | the `mcp-kb` console script: the `serve`/`schema` word, `--help` read off the schema, the `CONFIG` guard, and the run. It parses no item itself |
 | `kubed/mcp_kb/routes.py` | the plain-HTTP surface kb owns: `/reindex`, a `mcp.route` kubed-mcp checks whenever sign-in is set, and its own `/openapi.yaml`, a `custom_route` it never checks (kubed-mcp serves `/health`, `/started` and `/ready`, and answers `/openapi.yaml` with its own document only with `server.openapi` on, when kb registers none) |
 | `kubed/mcp_kb/health.py` | `report()`, the catalogue report, and `CatalogueHealth`, the component that serves it under `components.catalogue` on `/health`. It has no `ready()`: the first snapshot is built before the server exists |
-| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `MarketplaceConfig`, `PluginConfig`, `LibraryConfig`, `Selector`, `BasicAuth` and `EnvRef`, and `Config.served_libraries`, the libraries written out then one per `library: true` marketplace, which every reader of the resolved libraries reads; `Server` and `Telemetry`, kubed-mcp's `server` and `telemetry` sections with kb's defaults and guard; `SECTIONS`; `components()`, a fresh `TokenAuth`, `OidcAuth` and `CatalogueHealth` for each load, the first two bringing kubed-mcp's `auth` and `oidc` sections; `load()`, which hands `SECTIONS` and `components()` to kubed-mcp's `load_config` and refuses a `transport` other than `stdio` or `http`, and `schema()`, which composes `SECTIONS` with the sections `components()` brings |
+| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `MarketplaceConfig`, `PluginConfig`, `LibraryConfig`, `Selector` and `BasicAuth`, and `Config.served_libraries`, the libraries written out then one per `library: true` marketplace, which every reader of the resolved libraries reads; `Server` and `Telemetry`, kubed-mcp's `server` and `telemetry` sections with kb's defaults and guard; `SECTIONS`; `components()`, a fresh `TokenAuth`, `OidcAuth` and `CatalogueHealth` for each load, the first two bringing kubed-mcp's `auth` and `oidc` sections; `load()`, which hands `SECTIONS` and `components()` to kubed-mcp's `load_config` and refuses a `transport` other than `stdio` or `http`, and `schema()`, which composes `SECTIONS` with the sections `components()` brings |
 | `kubed/mcp_kb/plugins/` | what the config declares and a marketplace publishes, resolved |
 | ⤷ `address.py` | `<source>://<path>[//<subdir>][?ref=]` — `Address`, and the fetch key that makes two plugins one clone |
 | ⤷ `__init__.py` | `Fetch`, `Globs`, `Plugin`, and the resolution of a declared plugin. Imports no FastMCP |
@@ -75,7 +75,7 @@ installer's, against whatever image tag it chooses.
 | ⤷ `instructions.py` | `build_instructions` — the server `instructions` for a scope, mode and Via mode, as text, with INS-24's cut line from the skill count. Imports no FastMCP |
 | ⤷ `index.py` | `Index`, `FetchRecord`: the on-disk `index.json`, the fetch records a cold start keeps |
 | ⤷ `snapshot.py` | `Snapshot`, `Harvest`, `build_snapshot`: the immutable view every request reads, and the in-memory harvest it is built from; `pick_libraries`, each library's picks off the index before anything is fetched, and `held`, the plugins the libraries hold (LIB-42); `MarketplaceState`, one configured marketplace as a generation read it, and `marketplace_named`, which marketplace a name answers to |
-| ⤷ `dependencies.py` | which plugins a library pulls in, and why one did not resolve (LIB-34 to LIB-38). Imports no FastMCP |
+| ⤷ `dependencies.py` | which plugins a library pulls in, and why one did not resolve (LIB-34 to LIB-38, LIB-45 to LIB-48). Imports no FastMCP |
 | ⤷ `refresh.py` | when a fetch is due to be looked at again, bounded to the shortest configured interval, and what a failure does to the last good one |
 | `kubed/mcp_kb/sources/` | where bytes come from, one `Fetch` at a time — a loader per source in `__init__.py`, over `file.py`, `git.py`, `webdav.py`, the shared per-version `export.py`, `errors.py`, and `live.py`, because revalidation is a source concern; and `ServedTrees`, the one loader kubed-mcp is handed, which answers a plugin's address with the tree kb is serving for it and never fetches |
 | `kubed/mcp_kb/mcp/` | what an agent sees |
@@ -138,10 +138,11 @@ names with a prefix, and these names are the agent's API.
 - **A new marketplace entry source form** → `plugins/marketplace.py::_where`,
   and it must resolve to a *declared* source. A catalogue does not get to
   introduce a host, because a host is where a credential and a refresh interval
-  are configured. Of the declared sources that fit, the marketplace's own is
-  tried first (LIB-44), so a private marketplace's entries on its host fetch
-  with its credential. An entry this server cannot install is skipped with a
-  reason, never guessed at.
+  are configured. Of the declared sources that fit and that the marketplace
+  may use (SRC-58), its own is tried first (LIB-44), so a private
+  marketplace's entries on its host fetch with its credential once that source
+  lists it under `allowMarketplaces`. An entry this server cannot install is
+  skipped with a reason, never guessed at.
 - **`plugin.json` parity** → `plugins/manifest.py`'s `Components` for what a
   manifest or an entry says a plugin ships, and `snapshot.with_manifest` for
   how the two merge, per kind. The rule is Claude Code's: a plugin means here
@@ -183,9 +184,10 @@ names with a prefix, and these names are the agent's API.
   derived. The file, its env var and its flag then all set it, and `--help`, the
   schema and the wiki read it off the schema. kubed-mcp's loader reads the
   environment for every item; `main.py` loads, and reads `os.environ` for the
-  `CONFIG` guard alone. `EnvRef.resolve` in `config.py` is still the one other
-  reader — and it resolves a credential where it is declared so it never travels
-  as a plain `str`.
+  `CONFIG` guard alone. No other kb code reads it: a source's credential is one
+  of kubed-mcp's references (`env://NAME`, `file://PATH`), read through
+  `BasicAuth.pair()` at each connect and never in a validator, where a read
+  would fail the load for a reference that may be missing (CFG-27).
 - **A telemetry setting** → kubed-io/quick-mcp's `TelemetrySettings`, never a
   field of kb's. `Telemetry` subclasses kubed-mcp's section for kb's `profiles`
   guard alone, `QuickMCP` reads it off the loaded config, and `config_hash`
@@ -215,8 +217,8 @@ Where FastMCP is used, it arrives through `kubed-mcp`'s facade: kb imports
 plugin set, its view and its rewriter's `Site`), `kubed.mcp.skills`,
 `kubed.mcp.agents` (its `parse_agent`, imported by `mcp/skills.py` alone),
 `kubed.mcp.gateway`, `kubed.mcp.delivery` (its `Resolved`, for the `mcp.instructions` hook), and `kubed.mcp.auth` (its `TokenAuth` and `OidcAuth`, imported by `config.py` alone), never `fastmcp`, `mcp` or `mcp_types` directly.
-`config.py` takes `Component`, `Field` (as `Item`), `config`, `config_schema`, `load_config`,
-`LoadedConfig`, `ServerSettings` and `TelemetrySettings` from `kubed.mcp`, never
+`config.py` takes `Component`, `ConfigError` (as `ReadFailed`), `Field` (as `Item`), `config`,
+`config_schema`, `load_config`, `LoadedConfig`, `ServerSettings` and `TelemetrySettings` from `kubed.mcp`, never
 `kubed.mcp._config` or `kubed.mcp._builtins`. `kubed-mcp` owns the FastMCP pin, so
 `pyproject.toml` declares none. A name the facade lacks is added there, in
 kubed-io/quick-mcp, not imported around it; `mcp.server` is the FastMCP instance,
@@ -566,8 +568,8 @@ which generation is being served, and has a refresh picked up an edit yet.
   be a supply-chain hole, and "just this one trusted catalogue" is how that
   starts.
 - **A credential never reaches a log, an error, a path on disk, the index,
-  `/health` or a served body.** That holds for the `{env:}` references a
-  source resolves and the sign-in token (CFG-22) alike. A backend is
+  `/health` or a served body.** That holds for the references a source reads
+  and the sign-in token (CFG-22) alike. A backend is
   config-only: no cache path, clone path, WebDAV URL or backend name in a
   served URI, a listing row, a prompt name or a body. A source URL carrying
   its own `user:token@` is refused, and the refusal does not quote it back.
