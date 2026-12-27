@@ -220,6 +220,16 @@ def test_a_declared_plugin_keeps_its_name_as_its_id_and_its_subdir():
     assert plugin.dialect == "auto"
 
 
+def test_a_declared_plugin_carries_its_allowance():
+    """Its own declaration's, which it asks with whoever pulled it in (LIB-46)."""
+    here = config(marketplaces=[{"name": "m", "source": "github://o/m"}])
+    declared = PluginConfig(
+        name="p", source="github://o/r", allowCrossMarketplaceDependenciesOn=["m"]
+    )
+
+    assert plugin_from_config(here, declared).allows == ("m",)
+
+
 def test_a_kind_nobody_configured_stays_none_so_the_manifest_can_speak():
     plugin = plugin_from_config(
         config(), PluginConfig(name="p", source="github://o/r", prompts=[])
@@ -539,6 +549,18 @@ def test_the_manifests_dependencies_come_before_the_entrys(tmp_path):
         Dependency("c"),
         Dependency("b"),
     )
+
+
+def test_with_manifest_keeps_the_allowance(tmp_path):
+    """A plugin.json says nothing of what the config allows (LIB-49)."""
+    from dataclasses import replace
+
+    from kubed.mcp_kb.catalogue.snapshot import with_manifest
+
+    root = manifest(tmp_path, {"allowCrossMarketplaceDependenciesOn": ["x"]})
+    completed, _ = with_manifest(replace(plugin(), allows=("n",)), root)
+
+    assert completed.allows == ("n",)
 
 
 # -- selectors -----------------------------------------------------------------

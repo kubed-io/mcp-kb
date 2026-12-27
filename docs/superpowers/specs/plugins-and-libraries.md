@@ -22,7 +22,7 @@ resolve, what is fetched, and what happens when plugins collide. Sources and fet
 | `version` | string | none |
 | `skills`, `prompts`, `files` | list of glob patterns (PLG-9) | absent |
 | `dialect` | `auto`, `mcp-kb`, `claude` or `copilot` | `auto` |
-| `allowCrossMarketplaceDependenciesOn` *(proposed)* | list of marketplace names (LIB-45) | `[]` |
+| `allowCrossMarketplaceDependenciesOn` | list of marketplace names (LIB-45) | `[]` |
 
 **PLG-2.** A declared plugin's id is its name. Its **labels** are its `tags` and `keywords`
 together, and selectors (LIB-9) and tag scopes match labels, never the two fields apart.
@@ -215,7 +215,7 @@ these keys. Any other key fails the config.
 | `name` | string, same pattern as a plugin name, unique among marketplaces | required |
 | `source` | an address (PLG-3) | required |
 | `library` | boolean (LIB-40) | `false` |
-| `allowCrossMarketplaceDependenciesOn` *(proposed)* | list of marketplace names (LIB-45) | `[]` |
+| `allowCrossMarketplaceDependenciesOn` | list of marketplace names (LIB-45) | `[]` |
 
 **LIB-10.** A marketplace's root is its fetch's tree joined with its address's
 subdir.
@@ -435,7 +435,7 @@ or one an allowed dependency pulled in. The answer is the same in whatever order
 found. Meeting it adds nothing to the library's `dependencies` (LIB-37), and the plugin keeps its
 place.
 
-**LIB-49.** *(proposed)* Loading the config refuses an `allowCrossMarketplaceDependenciesOn` item
+**LIB-49.** Loading the config refuses an `allowCrossMarketplaceDependenciesOn` item
 that is no declared marketplace's configured `name`, as LIB-3 refuses a library's `marketplace`.
 A marketplace that lists its own name changes nothing. kb never reads an
 `allowCrossMarketplaceDependenciesOn` from a marketplace's catalogue: only the config allows.

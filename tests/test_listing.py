@@ -310,11 +310,9 @@ async def test_the_echo_says_the_max(server_url, headers, echoed, mode):
 
 def operator_app(skills_dir, tmp_path, how, max_, reverse=False, via=None):
     """An app over the synthetic tree, set as an operator does: env or flag."""
-    declared = make_config(skills_dir).model_dump(mode="json", exclude_none=True)
-    for library in declared["libraries"]:
-        # dumped by field name, which the config does not read: an alias is its key
-        for field in ("list_skills", "resolve_dependencies"):
-            library.pop(field, None)
+    declared = make_config(skills_dir).model_dump(
+        mode="json", exclude_none=True, by_alias=True
+    )
     if reverse:
         declared["libraries"].reverse()
     path = tmp_path / "config.yaml"

@@ -312,6 +312,15 @@ class Selector(Strict):
 # What makes a string a glob to ``Path.glob``: refused in a skills folder.
 GLOB_CHARS = frozenset("*?[")
 
+# The marketplaces a plugin's dependencies may come from (LIB-45), on a
+# marketplace for its entries and on a declared plugin for itself.
+ALLOWANCE = "allowCrossMarketplaceDependenciesOn"
+ALLOWANCE_HELP = (
+    "The other marketplaces, by their configured name, whose plugins a"
+    " dependency may name. A dependency on another marketplace not listed here"
+    " is not served."
+)
+
 
 class PluginConfig(Strict):
     """A folder of skills and prompts: a path under a source, plus its metadata.
@@ -343,6 +352,9 @@ class PluginConfig(Strict):
     prompts: list[str] | None = None
     files: list[str] | None = None
     dialect: Literal["auto", "mcp-kb", "claude", "copilot"] = "auto"
+    allow_cross_marketplace_dependencies_on: list[str] = Field(
+        default_factory=list, alias=ALLOWANCE, description=ALLOWANCE_HELP
+    )
 
     @field_validator("source")
     @classmethod
@@ -396,6 +408,9 @@ class MarketplaceConfig(Strict):
     name: str = Field(pattern=NAME)
     source: str
     library: bool = False
+    allow_cross_marketplace_dependencies_on: list[str] = Field(
+        default_factory=list, alias=ALLOWANCE, description=ALLOWANCE_HELP
+    )
 
     @field_validator("source")
     @classmethod
@@ -607,6 +622,26 @@ class Config(Strict):
                         f"library {library.name}: plugin {plugin!r} names "
                         f"marketplace {market!r}, which is not declared; "
                         f"declared marketplaces: {names}"
+                    )
+                    raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def _allowances_name_marketplaces(self) -> Config:
+        """Every allowance names a declared marketplace (LIB-49), as LIB-3
+        checks a library's: a typo in one is a dependency quietly refused."""
+        markets = [market.name for market in self.marketplaces]
+        names = ", ".join(markets) or "none"
+        allowing = [
+            *(("marketplace", m) for m in self.marketplaces),
+            *(("plugin", p) for p in self.plugins),
+        ]
+        for kind, holder in allowing:
+            for allowed in holder.allow_cross_marketplace_dependencies_on:
+                if allowed not in markets:
+                    msg = (
+                        f"{kind} {holder.name}: no marketplace named "
+                        f"{allowed!r} is declared; declared marketplaces: {names}"
                     )
                     raise ValueError(msg)
         return self

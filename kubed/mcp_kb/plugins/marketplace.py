@@ -177,6 +177,7 @@ def _plugin(
         marketplace=marketplace.name,
         entry=entry,
         dependencies=entry.dependencies,
+        allows=tuple(marketplace.allow_cross_marketplace_dependencies_on),
         strict=raw.get("strict") is not False,
         manifest_entry={k: v for k, v in raw.items() if k != "source"},
     )
