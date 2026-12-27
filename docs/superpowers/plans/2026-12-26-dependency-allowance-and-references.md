@@ -7,8 +7,9 @@
 > under #202, and D13, which came out of #197's review. Each sub-issue writes its own step plan;
 > this one holds the decisions and the order. Dr K took all seven recommendations put to him (D2
 > to D5, D8, D9, D13) and let the calls in D6 and D12 stand. D9 changes what #202 says of the
-> username, and needs kubed-io/quick-mcp#274 to let a plain-or-secret item say its reference may
-> be missing, which Dr K asked for there.
+> username, and needed kubed-io/quick-mcp#274 to let a plain-or-secret item say its reference may
+> be missing; kubed-mcp 0.18.0rc1, which Dr K published for #202, has it (D15). D16 is the
+> orchestrator's, for Dr K, not yet seen by him.
 > **Shipped** on `issue-203`: #197 in PR #205 ([plan](2026-12-27-dependency-allowance.md)). Its
 > review found the hole D13 is about, and Dr K had it filed as a third sub-issue, "A third party's
 > marketplace entry can fetch a private repository with another source's credential" (#206).
@@ -16,7 +17,7 @@
 > private or missing repository stops the server at boot" (#208). **Shipped** on `issue-203` in
 > wave 2: #206 in PR #207 ([plan](2026-12-27-source-allowance.md)) and #208 in PR #209
 > ([plan](2026-12-27-anonymous-refusal-fails-alone.md)), side by side, #208 merging second.
-> Every row of waves 1 and 2 is built; #202's are still *(proposed)*.
+> Every row of waves 1 and 2 is built; #202's are still *(proposed)*, and #202 builds on 0.18.0rc1.
 
 **Goal:** two things a config lets an operator control close together. A third party's plugin
 can't bring in another marketplace's entry, or fetch through a source's credential, unless the
@@ -80,7 +81,7 @@ make.
   each connect like the password (CFG-25, CFG-26). For a missing one to fail only its source
   (D10), that item has to be able to say its reference may be missing; quick-mcp's CFG-28 first
   allowed it only on `SecretStr` and `SecretBytes`, and kubed-io/quick-mcp#274 is asked to allow it
-  on `str | SecretStr` too. #202 checks that the release it builds on does.
+  on `str | SecretStr` too. 0.18.0rc1 does, as #202 checked in its code (D15).
 - **D10. A reference that finds nothing fails its source alone (Dr K, #202).** `auth`'s items
   say their reference may be missing, so the load goes on; the read fails at connect, and the
   fetch is `failed` or `stale` as today (CFG-27). SRC-41's exit 3 stays for a server that refuses
@@ -132,6 +133,24 @@ make.
   through a token-less source fails alone too, and is seen on `/health` rather than as an exit;
   WebDAV changes nothing, since a WebDAV source always has `auth` (SRC-3); and a refresh changes
   nothing, since a refusal there already only makes a fetch stale (SRC-45).
+- **D15. No release of mcp-kb asks for a candidate (Dr K).** #202 pins kubed-mcp
+  `>=0.18.0rc1,<0.19` to build on references before they are released. The pin moves to
+  `>=0.18.0,<0.19` before the epic's pull request is merged to `main`, once kubed-mcp 0.18.0 is
+  out: as a touch-up of the epic's own pull request after it is marked ready, or a Renovate pull
+  request into `issue-203` that does it first.
+- **D16. A file blank at load fails only its source too (the orchestrator, for Dr K, not yet seen
+  by him).** On kubed-mcp 0.18.0rc1 an `optional` reference that finds nothing is excused at load,
+  but one that finds blank text in a file stops the load; a blank env var counts as unset and is
+  excused, and a file that goes blank after the load fails only its fetch. CFG-27 stays as written:
+  one empty mount must not take the other sources down, the fault #208 fixed for a git refusal, and
+  a restart must not turn a failed fetch into a stopped server. The orchestrator asked
+  kubed-io/quick-mcp#274 to excuse a blank file. Until a kubed-mcp with that fix is pinned, #202
+  carries a strict `xfail` test on a file blank at load, for the password and for the username,
+  naming #274, and a "Mismatch:" line on CFG-27; the strict test fails the day a pinned kubed-mcp
+  fixes it, and that change takes both out. If 0.18.0 comes without the fix, D15's move still
+  happens, and the `xfail` and the Mismatch line stay, with a note to Dr K. The edit to
+  `.github/copilot-instructions.md`, which still describes `{env: NAME}`, is Dr K's, by hand after
+  #202's Task 2.
 
 ## Waves
 
@@ -202,14 +221,16 @@ and changes other files: `sources/git.py` against #206's `plugins/marketplace.py
 
 ### Wave 3: #202, A source's `auth` takes references, and the `{env:}` type goes
 
-Makes true: CFG-25 to CFG-30, and HTTP-23 as reworded; takes out CFG-9, CFG-10, CFG-11 and
+Makes true: CFG-25 to CFG-30, CFG-27 with a Mismatch line for a file blank at load (D16), and
+HTTP-23 as reworded; takes out CFG-9, CFG-10, CFG-11 and
 CFG-18's last sentence. Starts once both of wave 2 have merged into `issue-203` (#206 changes
 `SourceConfig` and its schema, and the other `sources/git.py`) and a kubed-mcp release or
 release candidate has kubed-io/quick-mcp#272, with a `str | SecretStr` item able to say its
-reference may be missing (D9). Nothing here can make that release, so until it exists the epic
-waits with #202 open.
+reference may be missing (D9). That is kubed-mcp 0.18.0rc1, which Dr K published for it, and #202
+builds on the candidate with the pin `>=0.18.0rc1,<0.19`. A fault found in the candidate goes to
+kubed-io/quick-mcp#274, the quick-mcp epic that made references, with a test that shows it.
 
-- `pyproject.toml`: the kubed-mcp floor moved to that release.
+- `pyproject.toml`: the kubed-mcp pin moved to `>=0.18.0rc1,<0.19` (D15).
 - `config.py`: `BasicAuth` on kubed-mcp's references, `EnvRef` and its `resolve` gone, CFG-28's
   refusal, and `Config.secrets()` reading the secrets for CFG-12's masking; `sources/git.py` and
   `sources/webdav.py` read the pair at each connect and fail only their fetch. `fetch.auth is
@@ -218,8 +239,9 @@ waits with #202 open.
   and the generated wiki page regenerated.
 - Tests: every test that builds an `EnvRef` or writes `{env:}` moves to `env://`; a `file://`
   password and a `file://` username each rotated between two connects; a missing password and a
-  missing username each failing their fetch alone, at boot and at a refresh, and a blank env var
-  or file the same; a password written in place, or with another scheme, refused at load; a
+  missing username each failing their fetch alone, at boot and at a refresh, and a blank env var,
+  or a file that goes blank after the load, the same; a file blank at load as a strict `xfail`
+  naming kubed-io/quick-mcp#274 (D16); a password written in place, or with another scheme, refused at load; a
   `file://` source `url` served as a folder, not read as a reference; `{env: NAME}` refused with
   CFG-28's words; no credential in a log line, an error or `/health`.
 - Docs: `AGENTS.md` (the `config.py` layout row, "A new config item" and the credential house
@@ -232,8 +254,10 @@ waits with #202 open.
 
 ## When it is done
 
-The epic's pull request is marked ready once all four have ended. Then it is checked against D1
-to D14 and the epic's done-when: a dependency across marketplaces is fetched only when allowed; an
+The epic's pull request is marked ready once all four have ended. It does not go to `main` while
+the kubed-mcp pin names a candidate (D15); the `xfail` and the Mismatch line on CFG-27 go only
+with a kubed-mcp that fixes the blank file (D16). Then it is checked
+against D1 to D16 and the epic's done-when: a dependency across marketplaces is fetched only when allowed; an
 entry fetches through a source with `auth` only when the config allows it; no third party's entry
 stops the boot; a
 username and a password each come from an env var or a file, a password rotated on disk is used at
