@@ -2,7 +2,8 @@
 
 > **History.** Proposed for #202, wave 3 of the epic #203, on the branch `issue-202` made from
 > `issue-203` (dd191f9), after #197, #206 and #208 merged there. The design is the epic's
-> [plan](2026-12-26-dependency-allowance-and-references.md), decisions D7 to D12, and its rows,
+> [plan](2026-12-26-dependency-allowance-and-references.md), decisions D7 to D12, D15 and D16, and
+> its rows,
 > already on this branch and approved by Dr K as this issue's spec: CFG-25 to CFG-30, the
 > *(proposed)* sentence on CFG-8, HTTP-23's inline note, and the *(to go)* marks on the three rows
 > CFG-25 to CFG-27 replace and on CFG-18's last sentence. This plan adds no row and no ID, and it
@@ -11,7 +12,11 @@
 > two readings of mine: a `Config` built in code may hold a `SecretStr` password, and the
 > changelog says the first start refetches once. It also asked for the check on `config_hash`
 > that Task 2 makes. The pin is `kubed-mcp>=0.18.0rc1,<0.19`. Moving it to 0.18.0 is the epic's
-> work (its D15), not this plan's.
+> work (its D15), not this plan's. 0.18.0rc1 fails the load for a file that is blank at load,
+> which CFG-27 does not allow. The epic's agent answered with its D16: CFG-27 stays, quick-mcp is
+> asked to change, and until it does the case is a strict `xfail` with a Mismatch line on
+> CFG-27. D16 is the orchestrator's decision for Dr K, and he has not seen it yet, so the Mismatch
+> line Task 3 adds is not part of the spec he approved.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or
@@ -42,7 +47,9 @@ still means that the operator configured no credential, which `_failed` (SRC-59)
   - Any other text in `username`, such as `vault://x`, stays a plain `str` (D9).
   - Any scheme in `password` is a reference, and a scheme with no connection behind it is refused
     by kubed-mcp itself, naming the item: `no connection answers this value's prefix`.
-  - A reference that finds nothing at load is held for later rather than failing the load.
+  - A reference that finds nothing at load is held for later rather than failing the load. A
+    file that holds blank text at load is not, and it fails the load. CFG-27 does not allow that,
+    so the case is the strict `xfail` in Task 3 (D16).
 - **kb's two refusals are `PydanticCustomError`s, not `ValueError`s.** A `ValueError` reaches the
   load's line as `Value error, <text>`, and CFG-28 fixes the text that follows `<path>
   (<source>): `. Checked on 0.18.0rc1: a `PydanticCustomError` given no context prints its
@@ -118,9 +125,11 @@ go)* and CFG-18's last sentence. CFG-12, CFG-13, SRC-36, SRC-39, SRC-41 and SRC-
 
 1. **A file that is blank at load.** On 0.18.0rc1 the load fails: kubed-mcp's `"optional"`
    excuses a reference that finds nothing, but not one that finds blank text. CFG-27 says it fails
-   only its fetch, and a blank env var already does. What Task 3 does about this waits on the
-   epic agent's answer to `blank-file-at-load`. Its plan text below follows the recommended
-   answer.
+   only its fetch, and a blank env var already does. The epic's D16 keeps CFG-27, and the
+   orchestrator has asked kubed-io/quick-mcp#274 to excuse a blank file. Until a pinned kubed-mcp
+   does, the case is a strict `xfail` for each item, and CFG-27 carries a Mismatch line. A blank
+   env var, and a file that goes blank after the load, fail their fetch alone and pass. All of
+   these are in Task 3, `test_a_missing_reference_fails_its_fetch_alone_at_boot`.
 2. **A config given through `KB_SOURCES`, not a file.** Its `env://` password is followed as one
    from the file is, which 0.18.0rc1 does. Task 2, `test_a_reference_in_kb_sources_is_followed`.
 3. **A username with another scheme,** such as `vault://svc` or `https://x`. It stays the text as
@@ -316,22 +325,35 @@ fixes whatever its tests find.
   Both build their `Fetch` from a config loaded through `load`, since a `Config` built in code
   holds no reference. The test may add a helper for that beside `_private` and `_fetch`.
 - [ ] **Step 2: Missing at boot (CFG-27)**, `@pytest.mark.integration`:
-  `test_a_missing_reference_fails_its_fetch_alone_at_boot`, an `async` test parametrised over
-  `webdav-password`, `git-password`, `git-username`, `blank-env` and `blank-file`. Its config,
-  loaded through `load`, has a good library on the `origin` fixture, and a second source whose
-  item is `env://ABSENT`, a blank `env://BLANK`, or a `file://` that is blank:
+  `test_a_missing_reference_fails_its_fetch_alone_at_boot`, an `async` test. Its config, loaded
+  through `load`, has a good library on the `origin` fixture and a second source, which carries
+  the case's reference. It is parametrised over these cases:
+
+  | Case | Second source | Its item |
+  |---|---|---|
+  | `webdav-password` | WebDAV | password `env://ABSENT` |
+  | `git-password` | git, `private` | password `env://ABSENT` |
+  | `git-username` | git, `private` | username `env://ABSENT` |
+  | `blank-env` | git, `private` | password `env://BLANK`, with `BLANK` set to `"  "` |
+  | `blank-file-later-password` | git, `private` | password `file://<f>`; `<f>` is right at load, then blank before `KnowledgeBase` is built |
+  | `blank-file-later-username` | git, `private` | the same, for the username |
+  | `blank-file-at-load-password` | git, `private` | password `file://<f>`, `<f>` already blank at load |
+  | `blank-file-at-load-username` | git, `private` | the same, for the username |
+
+  In each case:
   - `KnowledgeBase(config, cache)` returns without raising;
   - that fetch's row on `_health` is `failed`, and its `error` names `sources[1].auth.<item>`;
   - the good library serves its skill.
 
-  `blank-file` follows the answer to `blank-file-at-load`. On the recommended answer, it is
-  `pytest.mark.xfail(strict=True, reason="kubed-mcp 0.18.0rc1 fails the load for a blank file:
-  kubed-io/quick-mcp#274")`, and the build adds the passing case `blank-file-later`: the file is
-  right at load, then blank before the boot's fetch.
+  The two `blank-file-at-load-*` cases are `pytest.param(..., marks=pytest.mark.xfail(strict=True,
+  raises=ConfigError, reason="kubed-mcp 0.18.0rc1 fails the load for a file blank at load:
+  kubed-io/quick-mcp#274"))`, where `ConfigError` is kb's, since `load` raises it (D16). Every
+  other case passes.
 - [ ] **Step 3: Missing on a refresh**, `@pytest.mark.integration`:
-  `test_a_reference_gone_by_a_refresh_makes_its_fetch_stale`. A `file://` password serves at
-  boot. Then the file is deleted, and `refresh(force=True)` makes that fetch `stale`, its tree
-  still served, its `error` naming `sources[0].auth.password` (SRC-45).
+  `test_a_reference_gone_by_a_refresh_makes_its_fetch_stale`, parametrised over `password` and
+  `username`. A git source on the `private` fixture, with that item a `file://` reference, serves
+  at boot. Then the file is deleted, and `refresh(force=True)` makes that fetch `stale`. Its tree
+  is still served, and its `error` names `sources[0].auth.<item>` (SRC-45).
 - [ ] **Step 4: Nothing shows a value.** In Steps 1 to 3, the secret's text is in no `caplog`
   record, no raised error and no `json.dumps(health)`. Steps 2 and 3 assert this, and Step 1
   checks the errors it raises.
@@ -347,9 +369,9 @@ fixes whatever its tests find.
   - delete the rows marked *(to go: CFG-26 replaces it)* and *(to go: CFG-27 replaces it)*;
   - take *(proposed)* off CFG-26, CFG-27 and CFG-30.
 
-  On the recommended answer to `blank-file-at-load`, CFG-27 ends with "Mismatch: the code fails
-  the load for a file that is blank at load." The spec holds statements only, so the issue number
-  stays out of it, and the `xfail`'s reason carries it.
+  CFG-27 ends with "Mismatch: the code fails the load for a file that is blank at load." (D16).
+  The spec holds statements only, so the issue number stays out of it, and the `xfail`'s reason
+  carries it.
 - [ ] **Step 8:** Run the checks in Global Constraints. All pass.
 
 ### Task 4: The docs and the changelog
@@ -425,6 +447,6 @@ with:
 ## After the build
 
 The epic's agent moves the pin to `kubed-mcp>=0.18.0,<0.19` before the epic's pull request goes
-to `main` (D15). On the recommended answer to `blank-file-at-load`, that release takes the
-`xfail` off `blank-file`, and the move fails until it does (`strict=True`). It also drops CFG-27's
-Mismatch line.
+to `main` (D15). Once a pinned kubed-mcp excuses a file blank at load, the two
+`blank-file-at-load-*` cases pass, and `strict=True` fails the suite until their `xfail` comes
+off. The same change drops CFG-27's Mismatch line (D16).
