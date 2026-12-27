@@ -18,6 +18,7 @@
           "arg": "--auth-token",
           "description": "The bearer token an admin caller sends; none leaves the server open.",
           "env": "AUTH_TOKEN",
+          "references": true,
           "sensitive": true,
           "title": "Token"
         }
@@ -594,6 +595,7 @@
           "arg": "--redis-password",
           "description": "The password.",
           "env": "REDIS_PASSWORD",
+          "references": true,
           "sensitive": true,
           "title": "Password"
         },
