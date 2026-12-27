@@ -573,14 +573,21 @@ TWO_HOSTS = {
 }
 
 
-def read_at(tmp_path, source, entries, *, name="talent", **extra):
-    """Entries read from a marketplace called ``name`` at ``source``."""
+def read_at(
+    tmp_path, source, entries, *, name="talent", allows=(), listing=None, **extra
+):
+    """Entries read from a marketplace called ``name`` at ``source``, allowed
+    ``allows``; ``listing`` adds keys to the catalogue itself."""
     here = config(**{**TWO_HOSTS, **extra})
     address = parse_address(source)
-    marketplace(tmp_path, {"name": "other", "plugins": entries})
+    marketplace(tmp_path, {"name": "other", "plugins": entries, **(listing or {})})
     return read_marketplace(
         tmp_path,
-        marketplace=MarketplaceConfig(name=name, source=source),
+        marketplace=MarketplaceConfig(
+            name=name,
+            source=source,
+            allowCrossMarketplaceDependenciesOn=list(allows),
+        ),
         fetch=fetch_for(here, address),
         address=address,
         config=here,
@@ -595,6 +602,21 @@ def test_an_entry_id_names_its_marketplace(tmp_path):
     plugin = only(catalog)
     assert plugin.id == "grafana@talent"
     assert plugin.marketplace == "talent"
+
+
+def test_an_entry_carries_its_marketplaces_allowance_alone(tmp_path):
+    """Only the config allows (LIB-49): a catalogue's own key, or an entry's,
+    is the publisher's and changes nothing."""
+    theirs = {"allowCrossMarketplaceDependenciesOn": ["x"]}
+    entries = [{"name": "a", "source": "./"}, {"name": "b", "source": "./", **theirs}]
+
+    catalog = read_at(
+        tmp_path, "pub://org/market", entries, allows=("n",), listing=theirs
+    )
+    unallowed = read_at(tmp_path, "pub://org/market", entries, listing=theirs)
+
+    assert [p.allows for p in catalog.plugins] == [("n",), ("n",)]
+    assert [p.allows for p in unallowed.plugins] == [(), ()]
 
 
 ENTRIES = [

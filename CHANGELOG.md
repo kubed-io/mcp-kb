@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING:** a dependency on another marketplace's plugin is served only when the depending marketplace, or declared plugin, lists that marketplace under `allowCrossMarketplaceDependenciesOn`. The first start after upgrading refetches every source once.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

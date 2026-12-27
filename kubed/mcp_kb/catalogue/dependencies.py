@@ -11,6 +11,12 @@ pick's own plugin is never listed there (LIB-37). A library with the switch off
 is returned as it came (LIB-38). A dependency names a marketplace as LIB-41
 says: by its configured name, else its catalogue's.
 
+A dependency on another marketplace's entry crosses, and is walked only when
+the plugin that declares it allows that marketplace (LIB-45, LIB-46): checked
+before the marketplace's catalogue is looked at, so a refusal never says what
+it lists (LIB-47). A refused edge is kept until the walk ends, and is no row
+when the library holds its target anyway (LIB-48).
+
 ``main`` is never changed, so a pulled-in plugin is never a library's main
 plugin. Pure: no FastMCP, no fetch.
 """
@@ -43,21 +49,24 @@ def _pull(
     walked = list(pick.plugins)
     seen = set(walked)
     pulled: dict[str, list[str]] = {}
-    unresolved: list[dict[str, str]] = []
+    # Each row with the target a refused crossing would have brought, which
+    # meets it if the walk holds that target once it is done (LIB-48).
+    unresolved: list[tuple[dict[str, str], str | None]] = []
     for asker in walked:  # grows while walked: breadth first
         plugin = plugins.get(asker)
         if plugin is None:
             continue
         for dependency in plugin.dependencies:
-            target, reason = _resolve(dependency, plugin, plugins, marketplaces)
-            if target is None:
-                unresolved.append(
-                    {
-                        "plugin": scrub(asker),
-                        "dependency": scrub(str(dependency)),
-                        "reason": scrub(reason),
-                    }
-                )
+            target, reason, refused = _resolve(
+                dependency, plugin, plugins, marketplaces
+            )
+            if target is None or refused:
+                row = {
+                    "plugin": scrub(asker),
+                    "dependency": scrub(str(dependency)),
+                    "reason": scrub(reason),
+                }
+                unresolved.append((row, target))
             elif target == asker:  # a plugin pulled in may depend on itself
                 continue
             elif target in pulled:
@@ -71,7 +80,7 @@ def _pull(
         pick,
         plugins=tuple(walked),
         dependencies={target: tuple(askers) for target, askers in pulled.items()},
-        unresolved=tuple(unresolved),
+        unresolved=tuple(row for row, met in unresolved if met not in seen),
     )
 
 
@@ -80,24 +89,35 @@ def _resolve(
     asker: Plugin,
     plugins: Mapping[str, Plugin],
     marketplaces: Sequence[MarketplaceState],
-) -> tuple[str | None, str]:
-    """The id ``dependency`` names, or None and why not (LIB-35, LIB-36)."""
+) -> tuple[str | None, str, bool]:
+    """The id ``dependency`` names, or None and why not (LIB-35, LIB-36); or,
+    refused (the last item), the id a crossing not allowed would have named
+    and why (LIB-47). A refused id is never walked."""
     name = dependency.name
     if dependency.marketplace is None:
         if asker.marketplace is None:
             declared = plugins.get(name)
             if declared is not None and declared.marketplace is None:
-                return name, ""
-            return None, f"no plugin named {name} is declared"
+                return name, "", False
+            return None, f"no plugin named {name} is declared", False
         owner = asker.marketplace
     else:
         state = marketplace_named(dependency.marketplace, marketplaces)
         if state is None:
-            return None, f"no marketplace named {dependency.marketplace} is declared"
-        if state.error:
-            return None, f"marketplace {state.name} could not be read"
+            reason = f"no marketplace named {dependency.marketplace} is declared"
+            return None, reason, False
         owner = state.name
+        if owner != asker.marketplace and owner not in asker.allows:
+            who = (
+                f"plugin {asker.id}"
+                if asker.marketplace is None
+                else f"marketplace {asker.marketplace}"
+            )
+            reason = f"{who} does not allow dependencies on {owner}"
+            return f"{name}@{owner}", reason, True
+        if state.error:
+            return None, f"marketplace {owner} could not be read", False
     target = f"{name}@{owner}"
     if target not in plugins:
-        return None, f"{owner} lists no plugin {name}"
-    return target, ""
+        return None, f"{owner} lists no plugin {name}", False
+    return target, "", False

@@ -316,6 +316,14 @@
           "default": false,
           "title": "Library",
           "type": "boolean"
+        },
+        "allowCrossMarketplaceDependenciesOn": {
+          "description": "The other marketplaces, by their configured name, whose plugins a dependency may name. A dependency on another marketplace not listed here is not served.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowcrossmarketplacedependencieson",
+          "type": "array"
         }
       },
       "required": [
@@ -508,6 +516,14 @@
           ],
           "title": "Dialect",
           "type": "string"
+        },
+        "allowCrossMarketplaceDependenciesOn": {
+          "description": "The other marketplaces, by their configured name, whose plugins a dependency may name. A dependency on another marketplace not listed here is not served.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowcrossmarketplacedependencieson",
+          "type": "array"
         }
       },
       "required": [

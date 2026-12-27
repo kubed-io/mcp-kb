@@ -432,7 +432,7 @@ def test_skills_empty_serves_none(tmp_path):
     skill.mkdir(parents=True)
     (skill / "SKILL.md").write_text("---\nname: a\ndescription: d\n---\nbody\n")
     declared = PluginConfig(name="p", source=f"file://{tmp_path}", skills=[])
-    config = Config.model_validate({"plugins": [declared.model_dump()]})
+    config = Config.model_validate({"plugins": [declared.model_dump(by_alias=True)]})
 
     completed, globs = with_manifest(plugin_from_config(config, declared), tmp_path)
     record = build_plugin(completed, tmp_path, globs=globs)
@@ -556,6 +556,53 @@ def test_a_plugins_item_must_name_a_declared_marketplace():
 
     config = Config.model_validate({"marketplaces": [MARKET], "libraries": [library]})
     assert config.library("lib").plugins == ["x@m"]
+
+
+ALLOW = "allowCrossMarketplaceDependenciesOn"
+TWO_MARKETS = [MARKET, {"name": "n", "source": "file:///srv/n"}]
+
+
+def test_an_allowance_defaults_to_none():
+    config = Config.model_validate(
+        {"marketplaces": [MARKET], "plugins": [{"name": "p", "source": "file:///p"}]}
+    )
+
+    assert config.marketplaces[0].allow_cross_marketplace_dependencies_on == []
+    assert config.plugins[0].allow_cross_marketplace_dependencies_on == []
+
+
+def test_an_allowance_names_declared_marketplaces():
+    """Its own name too, which changes nothing (LIB-49)."""
+    config = Config.model_validate(
+        {
+            "marketplaces": [{**MARKET, ALLOW: ["n", "m"]}, TWO_MARKETS[1]],
+            "plugins": [{"name": "p", "source": "file:///p", ALLOW: ["n"]}],
+        }
+    )
+
+    assert config.marketplaces[0].allow_cross_marketplace_dependencies_on == ["n", "m"]
+    assert config.plugins[0].allow_cross_marketplace_dependencies_on == ["n"]
+
+
+@pytest.mark.parametrize(
+    ("where", "markets", "plugins"),
+    [
+        ("marketplace m", [{**MARKET, ALLOW: ["ghost"]}, TWO_MARKETS[1]], []),
+        (
+            "plugin p",
+            TWO_MARKETS,
+            [{"name": "p", "source": "file:///p", ALLOW: ["ghost"]}],
+        ),
+    ],
+)
+def test_an_allowance_naming_no_marketplace_is_refused(where, markets, plugins):
+    """As LIB-3 refuses a library's marketplace (LIB-49)."""
+    message = (
+        f"{where}: no marketplace named 'ghost' is declared;"
+        " declared marketplaces: m, n"
+    )
+    with pytest.raises(ValidationError, match=re.escape(message)):
+        Config.model_validate({"marketplaces": markets, "plugins": plugins})
 
 
 def test_a_library_takes_a_marketplace_or_a_selector_not_both():

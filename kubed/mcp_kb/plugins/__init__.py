@@ -140,6 +140,11 @@ class Plugin:
     # entry's; ``with_manifest`` then makes it the manifest's items, then the
     # entry's, each once.
     dependencies: tuple[Dependency, ...] = ()
+    # The marketplaces, by configured name, this plugin's own dependencies may
+    # cross to (LIB-45): its marketplace's allowance for an entry, its
+    # declaration's for a declared plugin, and never a catalogue's (LIB-49). It
+    # asks with it wherever it was pulled in from (LIB-46).
+    allows: tuple[str, ...] = ()
     # A marketplace entry as its catalogue publishes it, less ``source``: what
     # kubed-mcp merges with the plugin's ``plugin.json``. None for a declared
     # plugin. Not compared or hashed, as a dict cannot be, and everything it
@@ -215,6 +220,7 @@ def plugin_from_config(config: Config, plugin: PluginConfig) -> Plugin:
             files=_tuple(plugin.files),
         ),
         dialect=plugin.dialect,
+        allows=tuple(plugin.allow_cross_marketplace_dependencies_on),
     )
 
 
