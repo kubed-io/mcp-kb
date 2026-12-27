@@ -88,9 +88,12 @@ SRC-59, with SRC-39, SRC-41 and SRC-45 as they stand.
 3. **A refusal after the clone exists:** the fetch of a ref, and the ref listing. Same words, its
    own `<doing>`. Task 1,
    `test_an_anonymous_refusal_after_the_clone_says_what_it_was_doing`.
-4. **A credential the operator configured, refused at boot.** It still stops the boot. Task 1,
-   `test_a_refused_credential_still_stops_the_boot`; and for WebDAV the existing
-   `test_main_exits_naming_the_source_whose_credentials_were_refused`.
+4. **A credential the operator configured, refused at boot.** It still stops the boot. The
+   existing `test_the_loader_carries_its_sources_credential` proves git makes it `AccessRefused`,
+   and the existing `test_refused_credentials_on_the_first_build_stop_the_server` proves
+   `AccessRefused` stops the cold start, whatever the backend; for WebDAV, the existing
+   `test_main_exits_naming_the_source_whose_credentials_were_refused` as well. A git boot test of
+   its own was built and dropped in review, since it caught nothing these two miss.
 5. **A refusal on a refresh.** Unchanged: `refresh` never passes `refusal_is_fatal`, and a
    `SourceError` makes a serving fetch `stale` exactly as an `AccessRefused` does (SRC-45). The
    suite's existing refresh tests cover it. There is no new test, because the fixture cannot serve
@@ -127,8 +130,7 @@ Makes SRC-59 true, takes off its *(proposed)* and deletes the row it replaces.
   that is still `AccessRefused`, libgit2's text leaking into the message, a caller that bypasses
   `_failed`, and a configured credential that is no longer `AccessRefused`.
 - `KnowledgeBase(config, cache)` and `tests.test_skipped._health`: the boot. They catch a
-  refusal escaping the cold start, the rest left unserved, a fetch not reported `failed`, and a
-  configured credential's refusal no longer stopping the boot.
+  refusal escaping the cold start, the rest left unserved, and a fetch not reported `failed`.
 
 - [ ] **Step 1: A fetch through the same remote without `auth`.** Beside `_private`, add
   `_anonymous(private, ref=None) -> Fetch`. It builds the same config as `_private`, with the
@@ -173,12 +175,8 @@ Makes SRC-59 true, takes off its *(proposed)* and deletes the row it replaces.
     `: the repository needs credentials the source does not have`. For `marketplace`,
     `marketplaces["market"]["error"]` carries the same words. `libraries["good"]["skills"] == 1`,
     and `"authentication" not in json.dumps(health)`.
-  - `test_a_refused_credential_still_stops_the_boot`: the `plugin` case's config with `anon`
-    given `auth: CREDENTIAL` and `GIT_TOKEN` set to `"wrong-" + PASSWORD`. `KnowledgeBase(...)`
-    raises `AccessRefused`, whose text has `the credentials were refused` and has no `wrong-`.
-- [ ] **Step 4: Run them, see them fail.** `pytest tests/test_git_source.py -k "anonymous or
-  still_stops"`: the anonymous tests fail on `AccessRefused`, and
-  `test_a_refused_credential_still_stops_the_boot` passes already.
+- [ ] **Step 4: Run them, see them fail.** `pytest tests/test_git_source.py -k anonymous`: the
+  anonymous tests fail on `AccessRefused`.
 - [ ] **Step 5: Build it.** `_failed` as the Decisions say, and `REFUSED_BY_LIBGIT2`'s comment and
   `_failed`'s docstring updated: these phrases are a refusal only of credentials the fetch's
   source was configured with (SRC-59). Without `auth`, the remote is asking for credentials kb

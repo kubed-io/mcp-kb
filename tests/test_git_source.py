@@ -1097,15 +1097,14 @@ def test_an_anonymous_refusal_after_the_clone_says_what_it_was_doing(
     assert PASSWORD not in str(raised.value)
 
 
-def _refused_at_boot(private, origin, tmp_path, case, auth=None) -> Config:
+def _refused_at_boot(private, origin, tmp_path, case) -> Config:
     """``origin`` served as library ``good``, beside ``anon://priv`` on the
     private remote's host, which no request without the password gets past."""
     host = private.url.rpartition("/")[0]
-    anon = {"name": "anon", "url": host, **({"auth": auth} if auth else {})}
     config = {
         "sources": [
             {"name": "lab", "url": f"git+file://{origin.path.parent}"},
-            anon,
+            {"name": "anon", "url": host},
         ],
         "plugins": [{"name": "good", "source": f"lab://{origin.path.name}"}],
         "libraries": [{"name": "good", "plugins": ["good"]}],
@@ -1163,21 +1162,6 @@ async def test_an_anonymous_refusal_fails_its_fetch_alone_at_boot(
         assert words in health["marketplaces"]["market"]["error"]
     assert health["libraries"]["good"]["skills"] == 1
     assert "authentication" not in json.dumps(health)
-
-
-@pytest.mark.integration
-def test_a_refused_credential_still_stops_the_boot(
-    private, origin, tmp_path, monkeypatch
-):
-    """SRC-41 holds for a credential the operator configured."""
-    monkeypatch.setenv("GIT_TOKEN", "wrong-" + PASSWORD)
-    config = _refused_at_boot(private, origin, tmp_path, "plugin", auth=CREDENTIAL)
-
-    with pytest.raises(AccessRefused) as raised:
-        KnowledgeBase(config, tmp_path / "cache")
-
-    assert "the credentials were refused" in str(raised.value)
-    assert "wrong-" not in str(raised.value)
 
 
 @pytest.mark.unit
