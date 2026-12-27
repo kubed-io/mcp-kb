@@ -14,6 +14,7 @@ a loopback port. Still no network.
 
 import base64
 import json
+import logging
 import os
 import subprocess
 import threading
@@ -30,7 +31,7 @@ from kubed.mcp.plugins import PluginError, PluginLoader
 from pydantic import SecretStr
 
 from kubed.mcp_kb import KnowledgeBase
-from kubed.mcp_kb.config import Config
+from kubed.mcp_kb.config import Config, ConfigError
 from kubed.mcp_kb.plugins import Fetch, fetch_for
 from kubed.mcp_kb.sources import (
     AccessRefused,
@@ -1150,6 +1151,155 @@ async def test_an_anonymous_refusal_fails_its_fetch_alone_at_boot(
         assert words in health["marketplaces"]["market"]["error"]
     assert health["libraries"]["good"]["skills"] == 1
     assert "authentication" not in json.dumps(health)
+
+
+# -- a credential read through a reference (CFG-26, CFG-27) --------------------
+
+
+def _referenced(private, **auth) -> Config:
+    """``_private``'s config with its credential as references, ``auth`` over
+    ``env://GIT_TOKEN``, loaded as the server loads them."""
+    host, _, repo = private.url.rpartition("/")
+    referenced = {"username": USERNAME, "password": "env://GIT_TOKEN", **auth}
+    return load_lists(
+        {"GIT_TOKEN": PASSWORD},
+        sources=[{"name": "private", "url": host, "auth": referenced}],
+        plugins=[{"name": "library", "source": f"private://{repo}"}],
+        libraries=[{"name": "library", "plugins": ["library"]}],
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("item", ["password", "username"])
+def test_git_reads_a_rotated_reference_at_the_next_connect(private, tmp_path, item):
+    """CFG-26: each call that reaches the remote reads the file again, with no
+    reload between them, and the trailing newline a mounted secret has is gone."""
+    right = {"username": USERNAME, "password": PASSWORD}[item]
+    held = tmp_path / item
+    held.write_text(f"{right}\n")
+    config = _referenced(private, **{item: f"file://{held}"})
+    fetch = fetch_for(config, config.plugins[0].address)
+    cache = tmp_path / "cache"
+
+    root = materialise_git(fetch, cache)
+    held.write_text("wrong-202\n")
+    with pytest.raises(AccessRefused) as refused:
+        fingerprint_git(fetch, cache, root)
+    held.write_text(f"{right}\n")
+
+    assert fingerprint_git(fetch, cache, root)["remote"] == private.second
+    assert "wrong-202" not in str(refused.value)
+    assert PASSWORD not in str(refused.value)
+
+
+def _missing_at_boot(case, private, origin, tmp_path, request):
+    """The config loaded for ``case``: `good` on ``origin``, then `second`, whose
+    ``auth`` carries the case's reference; and the fetch key `second` makes."""
+    held = tmp_path / "held"
+    environ: dict[str, str] = {}
+    if case == "webdav-password":
+        webdav = request.getfixturevalue("webdav")
+        url, path = webdav.url, webdav.folder
+        auth = {"username": "dr-k", "password": "env://ABSENT"}
+    else:
+        url, _, path = private.url.rpartition("/")
+        auth = {"username": USERNAME, "password": "env://GIT_TOKEN"}
+        environ["GIT_TOKEN"] = PASSWORD
+    if case == "git-password":
+        auth["password"] = "env://ABSENT"
+    elif case == "git-username":
+        auth["username"] = "env://ABSENT"
+    elif case == "blank-env":
+        auth["password"] = "env://BLANK"
+        environ["BLANK"] = "  "
+    elif case.startswith("blank-file"):
+        item = case.rpartition("-")[2]
+        held.write_text("  \n" if "at-load" in case else f"{auth[item]}\n")
+        auth[item] = f"file://{held}"
+    config = load_lists(
+        environ,
+        sources=[
+            {"name": "lab", "url": f"git+file://{origin.path.parent}"},
+            {"name": "second", "url": url, "auth": auth},
+        ],
+        plugins=[
+            {"name": "good", "source": f"lab://{origin.path.name}"},
+            {"name": "second", "source": f"second://{path}"},
+        ],
+        libraries=[
+            {"name": "good", "plugins": ["good"]},
+            {"name": "second", "plugins": ["second"]},
+        ],
+    )
+    if "later" in case:
+        held.write_text("  \n")
+    return config, f"second://{path}"
+
+
+BLANK_AT_LOAD = pytest.mark.xfail(
+    strict=True,
+    raises=ConfigError,
+    reason="kubed-mcp 0.18.0rc1 fails the load for a file blank at load: "
+    "kubed-io/quick-mcp#274",
+)
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    "case",
+    [
+        "webdav-password",
+        "git-password",
+        "git-username",
+        "blank-env",
+        "blank-file-later-password",
+        "blank-file-later-username",
+        pytest.param("blank-file-at-load-password", marks=BLANK_AT_LOAD),
+        pytest.param("blank-file-at-load-username", marks=BLANK_AT_LOAD),
+    ],
+)
+async def test_a_missing_reference_fails_its_fetch_alone_at_boot(
+    case, private, origin, tmp_path, request, caplog
+):
+    """CFG-27: no exit (SRC-41), no failed load, and the rest is served."""
+    item = "username" if case.endswith("username") else "password"
+    config, key = _missing_at_boot(case, private, origin, tmp_path, request)
+
+    with caplog.at_level(logging.DEBUG):
+        knowledge_base = KnowledgeBase(config, tmp_path / "cache")
+        health = await _health(knowledge_base)
+
+    assert health["fetches"][key]["status"] == "failed"
+    assert f"sources[1].auth.{item}" in health["fetches"][key]["error"]
+    assert health["libraries"]["good"]["skills"] == 1
+    assert PASSWORD not in json.dumps(health)
+    assert PASSWORD not in caplog.text
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("item", ["password", "username"])
+async def test_a_reference_gone_by_a_refresh_makes_its_fetch_stale(
+    private, tmp_path, item, caplog
+):
+    """CFG-27 once serving: the last good tree stays served (SRC-45)."""
+    right = {"username": USERNAME, "password": PASSWORD}[item]
+    held = tmp_path / item
+    held.write_text(f"{right}\n")
+    config = _referenced(private, **{item: f"file://{held}"})
+    key = fetch_for(config, config.plugins[0].address).key
+    knowledge_base = KnowledgeBase(config, tmp_path / "cache")
+    held.unlink()
+
+    with caplog.at_level(logging.DEBUG):
+        knowledge_base.refresh(force=True)
+        health = await _health(knowledge_base)
+
+    fetched = health["fetches"][key]
+    assert fetched["status"] == "stale"
+    assert f"sources[0].auth.{item}" in fetched["error"]
+    assert "second" in served(knowledge_base.catalogue, "skill://library/x/SKILL.md")
+    assert PASSWORD not in json.dumps(health)
+    assert PASSWORD not in caplog.text
 
 
 @pytest.mark.unit

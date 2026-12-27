@@ -266,6 +266,29 @@ def test_a_missing_username_variable_fails_only_its_own_source(webdav, tmp_path)
     assert webdav.requests == []
 
 
+@pytest.mark.integration
+@pytest.mark.parametrize("item", ["password", "username"])
+def test_webdav_reads_a_rotated_reference_at_the_next_connect(webdav, tmp_path, item):
+    """CFG-26: each connect reads the file again, with no reload between them,
+    and the trailing newline a mounted secret has is gone."""
+    right = {"username": USERNAME, "password": PASSWORD}[item]
+    held = tmp_path / item
+    held.write_text(f"{right}\n")
+    auth = {**REFERENCED, item: f"file://{held}"}
+    source = _fetch(webdav, auth=auth, environ={ENV: PASSWORD})
+    cache = tmp_path / "cache"
+
+    materialise_webdav(source, cache)
+    held.write_text("wrong-202\n")
+    with pytest.raises(AccessRefused) as refused:
+        materialise_webdav(source, cache)
+    held.write_text(f"{right}\n")
+    materialise_webdav(source, cache)
+
+    assert "wrong-202" not in str(refused.value)
+    assert PASSWORD not in str(refused.value)
+
+
 def test_the_password_never_lands_under_the_cache(webdav, tmp_path):
     materialise_webdav(_fetch(webdav), tmp_path)
 

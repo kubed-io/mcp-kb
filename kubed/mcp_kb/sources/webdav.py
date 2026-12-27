@@ -120,9 +120,9 @@ def client(fetch: Fetch, *, timeout: float | None = None) -> WebdavFileSystem:
     try:
         user, password = fetch.auth.pair()
     except ConfigError as exc:
-        # Config, not authentication: the variable was never set, so there is
-        # nothing to ask the server and no 401 to report. Outside this guard one
-        # unset variable aborts the pass instead of failing its own fetch.
+        # Config, not authentication: a reference that found nothing leaves
+        # nothing to ask the server and no 401 to report. Outside this guard it
+        # aborts the pass instead of failing its own fetch (CFG-27).
         raise SourceError(f"{fetch.key}: {exc}") from exc
     opts = {} if timeout is None else {"timeout": timeout}
     return WebdavFileSystem(
