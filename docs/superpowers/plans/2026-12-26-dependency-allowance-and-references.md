@@ -4,27 +4,29 @@
 > the epic #186 merged (PR #196), and against kubed-mcp 0.17.0. The design is the epic's and its
 > two sub-issues' (#197, #202), as Dr K wrote them, with quick-mcp's references design
 > (`docs/superpowers/plans/2026-12-26-config-references-design.md` in kubed-io/quick-mcp's wiki)
-> under #202, and D13, which came out of #197's review. Each sub-issue writes its own step plan; this one holds the decisions and the order.
-> Dr K took all six recommendations put to him (D2 to D5, D8, D9) and let the calls in D6 and D12
-> stand; D13 is open. D9 changes what #202 says of the username, and needs kubed-io/quick-mcp#274 to let a
-> plain-or-secret item say its reference may be missing, which Dr K asked for there.
+> under #202, and D13, which came out of #197's review. Each sub-issue writes its own step plan;
+> this one holds the decisions and the order. Dr K took all seven recommendations put to him (D2
+> to D5, D8, D9, D13) and let the calls in D6 and D12 stand. D9 changes what #202 says of the
+> username, and needs kubed-io/quick-mcp#274 to let a plain-or-secret item say its reference may
+> be missing, which Dr K asked for there.
 > **Shipped** on `issue-203`: #197 in PR #205 ([plan](2026-12-27-dependency-allowance.md)). Its
 > review found the hole D13 is about, and Dr K had it filed as a third sub-issue, "A third party's
-> marketplace entry can fetch a private repository with another source's credential".
+> marketplace entry can fetch a private repository with another source's credential" (#206).
 
 **Goal:** two things a config lets an operator control close together. A third party's plugin
 can't bring in another marketplace's entry, or fetch through a source's credential, unless the
-config allows it, and a source's credentials are written as references, `env://NAME` or `file://PATH`, so that the config holds no secret and
-kb deletes its own code for them. All of it changes what an existing config says, so they ship in one
-release with one list of the changes to make.
+config allows it, and a source's credentials are written as references, `env://NAME` or
+`file://PATH`, so that the config holds no secret and kb deletes its own code for them. All of it
+changes what an existing config says, so it ships in one release with one list of the changes to
+make.
 
 **Spec:** the *(proposed)* rows, and the *(to go)* marks on the rows they replace:
 
 - [plugins-and-libraries.md](../specs/plugins-and-libraries.md): LIB-45 to LIB-49, the new key in
-  PLG-1's and LIB-39's tables, and LIB-36's new cause, all built; and D13's rows once it is
-  answered.
-- [config-and-sources.md](../specs/config-and-sources.md): CFG-25 to CFG-30, replacing CFG-9,
-  CFG-10, CFG-11 and CFG-18's last sentence.
+  PLG-1's and LIB-39's tables, and LIB-36's new cause, all built; and #206's LIB-50 and LIB-51,
+  with LIB-15 and LIB-44 reworded.
+- [config-and-sources.md](../specs/config-and-sources.md): #206's SRC-58; and CFG-25 to CFG-30,
+  replacing CFG-9, CFG-10, CFG-11 and CFG-18's last sentence.
 - [http-and-tools.md](../specs/http-and-tools.md): HTTP-23's outbound credentials.
 
 ## Decisions
@@ -83,21 +85,33 @@ release with one list of the changes to make.
 - **D12. The wiki pointer (my call, which Dr K let stand).** Each sub-issue commits its wiki edits on a wiki branch of
   its own and points `wiki` at it. Each sub-issue starts after the one before it has merged, so it
   branches from the wiki commit `issue-203` points at.
-- **D13. The operator decides which marketplace's entries may use a credential** *(open: question
-  `entry-credential-scope`)*. A `github`, `url` or `git-subdir` entry is fetched through a
-  declared git source (LIB-15, LIB-44): the marketplace's own when it fits, else the first that
-  fits. Either way a third party's catalogue chooses the repository, and the source's `auth` goes
-  with the fetch, so one `github` source with an organisation's token lets any marketplace read
-  through it name that organisation's private repository and have it served in its library. It is
-  #197's question asked of credentials, and has its answer's shape: the config allows, and the
-  default is closed. Recommended: a source with `auth` lists the marketplaces whose entries may
-  fetch through it, and by default none may, its own marketplace's included; a source without
-  `auth` stays open to every entry, and a marketplace's own address and a declared plugin's are
-  the operator's and never checked. An entry refused so is skipped with a reason (LIB-19) that
-  names the host, as LIB-20 allows, and never the repository or the source. This closes, by
-  default, what LIB-44 was for: a private marketplace read through a source with `auth` fetching
-  its entries on that host with the same credential. Such a config keeps it by listing that
-  marketplace on its source, and the changelog says so.
+- **D13. The operator decides which marketplace's entries may use a credential (Dr K).** A
+  `github`, `url` or `git-subdir` entry is fetched through a declared git source (LIB-15, LIB-44):
+  the marketplace's own when it fits, else the first that fits. Either way a third party's
+  catalogue chooses the repository, and the source's `auth` goes with the fetch, so one `github`
+  source with an organisation's token lets any marketplace read through it name that organisation's
+  private repository and have it served in its library. It is #197's question asked of credentials,
+  and has its answer's shape: the config allows, and the default is closed. A source with `auth`
+  lists the marketplaces whose entries may fetch through it, and by default none may, its own
+  marketplace's included; a source without `auth` stays open to every entry, and a marketplace's
+  own address and a declared plugin's are the operator's and never checked. An entry refused so is
+  skipped with a reason (LIB-19) that names the host, as LIB-20 allows, and never the repository or
+  the source. This closes, by default, what LIB-44 was for: a private marketplace read through a
+  source with `auth` fetching its entries on that host with the same credential. Such a config
+  keeps it by listing that marketplace on its source, and the changelog says so. My calls under it,
+  for Dr K to overrule: the key is `allowMarketplaces`, and only a git source with `auth` takes it,
+  the load refusing it anywhere else, so it has one meaning; when a source that fits may not be
+  used, the next one that fits and may be is tried, so a token-less `github` source beside a
+  `github-private` one keeps the public marketplaces served; a source has `auth` when its `auth` is
+  set at all, and the key's items name declared marketplaces, as D6 asks of the other key, or the
+  load fails; when no declared source fits, the reason stays LIB-19's `no source for <host> is
+  declared`, and only when sources fit and none may be used is it the new one; the rule is decided
+  per entry before any fetch, so a refused entry never rides on a fetch another plugin is allowed;
+  a WebDAV source is never reached through an entry; and the reason is `no source for <host> may be
+  used by this marketplace`. That reason tells a reader of the open `/health` that a source for a
+  host the third party itself wrote exists and holds a credential, never which repository or which
+  source; the operator needs to tell a refusal from a missing source, and that is worth the little
+  it says.
 
 ## Waves
 
@@ -128,17 +142,20 @@ Needs nothing.
   that crosses.
 - Overtakes no other open issue.
 
-### Wave 2: A third party's marketplace entry can fetch a private repository with another source's credential
+### Wave 2: #206, A third party's marketplace entry can fetch a private repository with another source's credential
 
-Makes true: the rows D13's answer gives, which its spec writes with the epic's agent (LIB-50 on,
-LIB-44 and LIB-15 reworded, and the new key on a source). Its spec waits for Dr K's answer to
-D13; nothing else holds it, since #197 has merged and nothing here waits for kubed-mcp.
+Makes true: SRC-58 (the key, its default and the load's refusals), SRC-1 with the key in its
+list, LIB-50 (only the
+config allows, and what is never checked), LIB-51 (the skip and its reason, with its row in
+LIB-19's table), and LIB-44 and LIB-15 as reworded. #206 writes the rows on its own branch.
+Nothing holds it: #197 has merged, and nothing here waits for kubed-mcp.
 
 - `plugins/marketplace.py`: `_where`, `_declared`, `_under` and `_candidates`; `config.py`: the
   key on `SourceConfig`, and a load check beside LIB-49's; `config.schema.json` and the generated
   wiki page regenerated.
 - Tests in `tests/test_marketplace.py` and `tests/test_assembly.py`; the wiki's Sources and
-  Libraries pages; `AGENTS.md`'s "A new marketplace entry source form" and `_where`'s docstring,
+  Libraries pages; `examples/config.yaml`'s comment on adding a token, which says to add
+  `allowMarketplaces` with it; `AGENTS.md`'s "A new marketplace entry source form" and `_where`'s docstring,
   which both say a private marketplace's entries fetch with its credential; a `**BREAKING:**`
   line beside #197's that says what to add to keep that working.
 - Overtakes no other open issue.
@@ -166,7 +183,8 @@ waits with #202 open.
 - Docs: `AGENTS.md` (the `config.py` layout row, "A new config item" and the credential house
   rule) and `CONTRIBUTING.md` no longer name `EnvRef`; the wiki's Config-File, Sources,
   Quick-Start and Deployment pages, `notes/Configuration.notes.md`, `README.md`'s example and
-  `examples/config.yaml`; a `**BREAKING:**` line saying to write `env://NAME`.
+  `examples/config.yaml`, whose token comment already carries `allowMarketplaces` from wave 2; a
+  `**BREAKING:**` line saying to write `env://NAME`.
 - Overtakes no other open issue. A Renovate pull request that moves the kubed-mcp pin first only
   saves #202 a line.
 
