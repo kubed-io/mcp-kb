@@ -31,7 +31,7 @@ from kubed.mcp.plugins import PluginError, PluginLoader
 from pydantic import SecretStr
 
 from kubed.mcp_kb import KnowledgeBase
-from kubed.mcp_kb.config import Config, ConfigError
+from kubed.mcp_kb.config import Config
 from kubed.mcp_kb.plugins import Fetch, fetch_for
 from kubed.mcp_kb.sources import (
     AccessRefused,
@@ -1236,14 +1236,6 @@ def _missing_at_boot(case, private, origin, tmp_path, request):
     return config, f"second://{path}"
 
 
-BLANK_AT_LOAD = pytest.mark.xfail(
-    strict=True,
-    raises=ConfigError,
-    reason="kubed-mcp 0.18.0rc1 fails the load for a file blank at load: "
-    "kubed-io/quick-mcp#274",
-)
-
-
 @pytest.mark.integration
 @pytest.mark.parametrize(
     "case",
@@ -1254,8 +1246,8 @@ BLANK_AT_LOAD = pytest.mark.xfail(
         "blank-env",
         "blank-file-later-password",
         "blank-file-later-username",
-        pytest.param("blank-file-at-load-password", marks=BLANK_AT_LOAD),
-        pytest.param("blank-file-at-load-username", marks=BLANK_AT_LOAD),
+        "blank-file-at-load-password",
+        "blank-file-at-load-username",
     ],
 )
 async def test_a_missing_reference_fails_its_fetch_alone_at_boot(

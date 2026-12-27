@@ -136,7 +136,6 @@ blank file, fails only the fetch that needs it, with an error that names the ite
 reference and never a value. The server starts and keeps running, and the fetch is `failed` or
 `stale` on `/health` as any failed fetch is (SRC-39, SRC-45). The load does not fail for it, and
 at boot it is no refusal of credentials, so the process does not exit for it (SRC-41).
-Mismatch: the code fails the load for a file that is blank at load.
 
 **CFG-28.** Loading the config refuses an `auth` item written as `{env: NAME}`, with
 `<path> (<source>): {env: NAME} is no longer read: write env://NAME`, the words `NAME` as written

@@ -9,7 +9,7 @@
 > to D5, D8, D9, D13) and let the calls in D6 and D12 stand. D9 changes what #202 says of the
 > username, and needed kubed-io/quick-mcp#274 to let a plain-or-secret item say its reference may
 > be missing; kubed-mcp 0.18.0rc1, which Dr K published for #202, has it (D15). D16 is the
-> orchestrator's, for Dr K, not yet seen by him.
+> orchestrator's, for Dr K, and stands.
 > **Shipped** on `issue-203`: #197 in PR #205 ([plan](2026-12-27-dependency-allowance.md)). Its
 > review found the hole D13 is about, and Dr K had it filed as a third sub-issue, "A third party's
 > marketplace entry can fetch a private repository with another source's credential" (#206).
@@ -18,8 +18,9 @@
 > wave 2: #206 in PR #207 ([plan](2026-12-27-source-allowance.md)) and #208 in PR #209
 > ([plan](2026-12-27-anonymous-refusal-fails-alone.md)), side by side, #208 merging second.
 > Every row of waves 1 and 2 is built. **Shipped** on `issue-203` in wave 3: #202 in PR #210
-> ([plan](2026-12-27-auth-references.md)), on kubed-mcp 0.18.0rc1; its rows are built, CFG-27 with
-> D16's Mismatch line until a kubed-mcp that excuses a blank file is pinned.
+> ([plan](2026-12-27-auth-references.md)), on kubed-mcp 0.18.0rc1; its rows are built. The epic's
+> pull request then moved the pin to kubed-mcp 0.18.0, which excuses a blank file, and took out
+> D16's `xfail` and CFG-27's Mismatch line.
 
 **Goal:** two things a config lets an operator control close together. A third party's plugin
 can't bring in another marketplace's entry, or fetch through a source's credential, unless the
@@ -139,10 +140,10 @@ make.
   `>=0.18.0rc1,<0.19` to build on references before they are released. The pin moves to
   `>=0.18.0,<0.19` before the epic's pull request is merged to `main`, once kubed-mcp 0.18.0 is
   out: as a touch-up of the epic's own pull request after it is marked ready, or a Renovate pull
-  request into `issue-203` that does it first.
-- **D16. A file blank at load fails only its source too (the orchestrator, for Dr K, not yet seen
-  by him).** On kubed-mcp 0.18.0rc1 an `optional` reference that finds nothing is excused at load,
-  but one that finds blank text in a file stops the load; a blank env var counts as unset and is
+  request into `issue-203` that does it first. It moved to `>=0.18.0,<0.19` once 0.18.0 was out,
+  as a touch-up of the epic's pull request.
+- **D16. A file blank at load fails only its source too (the orchestrator, for Dr K).**
+  On kubed-mcp 0.18.0rc1 an `optional` reference that finds nothing is excused at load, but one that finds blank text in a file stops the load; a blank env var counts as unset and is
   excused, and a file that goes blank after the load fails only its fetch. CFG-27 stays as written:
   one empty mount must not take the other sources down, the fault #208 fixed for a git refusal, and
   a restart must not turn a failed fetch into a stopped server. The orchestrator asked
@@ -150,7 +151,9 @@ make.
   carries a strict `xfail` test on a file blank at load, for the password and for the username,
   naming #274, and a "Mismatch:" line on CFG-27; the strict test fails the day a pinned kubed-mcp
   fixes it, and that change takes both out. If 0.18.0 comes without the fix, D15's move still
-  happens, and the `xfail` and the Mismatch line stay, with a note to Dr K. The edit to
+  happens, and the `xfail` and the Mismatch line stay, with a note to Dr K. kubed-mcp 0.18.0
+  (kubed-io/quick-mcp#277) made a file blank at load count as missing, so the decision stands, and
+  the `xfail` and the Mismatch line are gone. The edit to
   `.github/copilot-instructions.md`, which still describes `{env: NAME}`, is Dr K's, by hand after
   #202's Task 2.
 
@@ -256,9 +259,9 @@ kubed-io/quick-mcp#274, the quick-mcp epic that made references, with a test tha
 
 ## When it is done
 
-The epic's pull request is marked ready once all four have ended. It does not go to `main` while
-the kubed-mcp pin names a candidate (D15); the `xfail` and the Mismatch line on CFG-27 go only
-with a kubed-mcp that fixes the blank file (D16). Then it is checked
+The epic's pull request is marked ready once all four have ended. No pin names a candidate: the
+kubed-mcp pin is `>=0.18.0,<0.19` (D15), and with 0.18.0's fix the `xfail` and the Mismatch line on
+CFG-27 are gone (D16). Then it is checked
 against D1 to D16 and the epic's done-when: a dependency across marketplaces is fetched only when allowed; an
 entry fetches through a source with `auth` only when the config allows it; no third party's entry
 stops the boot; a

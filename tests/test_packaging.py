@@ -180,8 +180,8 @@ def test_the_pygit2_floor_has_the_api_the_git_source_calls():
 def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
     """The floor is the oldest kubed-mcp with what kb counts on, the ceiling a break.
 
-    0.18.0rc1 is the candidate whose config reads an `env://` or `file://` reference,
-    which a source's `auth` is written against; 0.18.0 replaces it (the epic #203's D15).
+    0.18.0 is the release whose config reads an `env://` or `file://` reference, which a
+    source's `auth` is written against, and counts a file blank at load as missing (CFG-27).
     0.17.0 is the sign-in, `auth.token` and `oidc`, which kb loads and which close
     `/mcp` and `/reindex`. 0.16.0 is the release that serves a body line that is only an `@` include as the
     file's text, as SKL-25 and PRM-12 say. 0.15.0 is the first whose rules are always
