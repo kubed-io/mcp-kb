@@ -20,7 +20,14 @@ from kubed.mcp_kb.config import Config
 from kubed.mcp_kb.mcp.announce import _can_remember
 from kubed.mcp_kb.mcp.scope import Scope
 from kubed.mcp_kb.sources import SourceError, SourceLoader
-from tests.conftest import NESTED, V11_PLUGIN_ROW, key_of, make_config, server_of
+from tests.conftest import (
+    NESTED,
+    V11_PLUGIN_ROW,
+    key_of,
+    load_lists,
+    make_config,
+    server_of,
+)
 
 
 @pytest.fixture
@@ -32,6 +39,9 @@ def cache(tmp_path_factory):
     own the next time a config is built.
     """
     return tmp_path_factory.mktemp("cache")
+
+
+LISTS = {"sources", "marketplaces", "plugins", "libraries"}
 
 
 @pytest.fixture
@@ -939,23 +949,23 @@ async def test_reindex_failure_body_never_carries_the_exception_text(
     URL. The response is a fixed message.
 
     The log keeps the traceback, because that is how a failure gets fixed, but
-    never a credential: every configured `{env:}` secret and any URL userinfo are
-    redacted before the line is written.
+    never a credential: every secret a source's references read and any URL
+    userinfo are redacted before the line is written.
     """
-    monkeypatch.setenv("KB_TEST_TOKEN", "s3cr3t-deploy-token")
     config = make_config(skills_dir).model_dump(
-        mode="json", by_alias=True, exclude_none=True
+        mode="json", by_alias=True, exclude_none=True, include=LISTS
     )
     config["sources"].append(
         {
             "name": "private",
             "url": "git+file:///nonexistent",
-            "auth": {"username": "deploy", "password": {"env": "KB_TEST_TOKEN"}},
+            "auth": {"username": "deploy", "password": "env://KB_TEST_TOKEN"},
         }
     )
     config["plugins"].append({"name": "private", "source": "private://repo.git"})
     config["libraries"].append({"name": "private", "plugins": ["private"]})
-    knowledge_base = KnowledgeBase(Config.model_validate(config), cache)
+    environ = {"KB_TEST_TOKEN": "s3cr3t-deploy-token"}
+    knowledge_base = KnowledgeBase(load_lists(environ, **config), cache)
     leak = "https://deploy:s3cr3t-deploy-token@example.com/repo.git"
 
     async def boom(**kwargs):
@@ -1053,20 +1063,20 @@ async def test_a_failed_background_pass_logs_no_credential(
     skills_dir, cache, monkeypatch, caplog
 ):
     """The loop's failure log redacts the same way `/reindex`'s does."""
-    monkeypatch.setenv("KB_TEST_TOKEN", "s3cr3t-loop-token")
     config = make_config(skills_dir).model_dump(
-        mode="json", by_alias=True, exclude_none=True
+        mode="json", by_alias=True, exclude_none=True, include=LISTS
     )
     config["sources"].append(
         {
             "name": "private",
             "url": "git+file:///nonexistent",
-            "auth": {"username": "deploy", "password": {"env": "KB_TEST_TOKEN"}},
+            "auth": {"username": "deploy", "password": "env://KB_TEST_TOKEN"},
         }
     )
     config["plugins"].append({"name": "private", "source": "private://repo.git"})
     config["libraries"].append({"name": "private", "plugins": ["private"]})
-    knowledge_base = KnowledgeBase(Config.model_validate(config), cache)
+    environ = {"KB_TEST_TOKEN": "s3cr3t-loop-token"}
+    knowledge_base = KnowledgeBase(load_lists(environ, **config), cache)
 
     async def boom(**kwargs):
         raise RuntimeError("pulling https://deploy:s3cr3t-loop-token@example.com")

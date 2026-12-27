@@ -6,9 +6,9 @@ Three things here are kb's own: the ``serve`` or ``schema`` word in front,
 loader with the environment, which reads the file ``CONFIG_FILE`` or
 ``--config-file`` names, then each item's env var, then each item's flag. The
 names are written in ``config.py``'s sections, never here, so ``--help`` and the
-wiki read them off the schema. The one other reader of the environment is
-``EnvRef.resolve`` in ``config.py``, which resolves a source's credential where
-it is declared rather than passing it through a plain ``str`` on the way.
+wiki read them off the schema. No other kb code reads the environment: a
+source's credential is one of kubed-mcp's references, read through
+``BasicAuth.pair()`` at each connect.
 """
 
 from __future__ import annotations

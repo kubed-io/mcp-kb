@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -17,7 +18,6 @@ from kubed.mcp_kb.config import (
     BasicAuth,
     Config,
     ConfigError,
-    EnvRef,
     LibraryConfig,
     PluginConfig,
     Selector,
@@ -35,8 +35,8 @@ sources:
   cache: live
   refresh: 15m
   auth:
-    username: {env: NEXTCLOUD_USER}
-    password: {env: NEXTCLOUD_PASSWORD}
+    username: env://NEXTCLOUD_USER
+    password: env://NEXTCLOUD_PASSWORD
 - name: github
   url: git+https://github.com
   refresh: 1h
@@ -87,8 +87,8 @@ def write(tmp_path: Path, text: str) -> Path:
     return path
 
 
-def load_file(path: Path) -> Config:
-    return load(["--config-file", str(path)], environ={}).config
+def load_file(path: Path, environ: Mapping[str, str] | None = None) -> Config:
+    return load(["--config-file", str(path)], environ=dict(environ or {})).config
 
 
 def _sources(*extra: str) -> str:
@@ -98,7 +98,7 @@ def _sources(*extra: str) -> str:
 def _webdav(*extra: str) -> str:
     return (
         "sources:\n- name: nc\n  url: webdav+https://h/dav\n"
-        "  auth: {username: me, password: {env: P}}\n" + "".join(extra)
+        "  auth: {username: me, password: env://P}\n" + "".join(extra)
     )
 
 
@@ -304,20 +304,6 @@ def test_min_refresh_seconds_is_the_smallest_among_sources(tmp_path):
 
 def test_min_refresh_seconds_is_none_when_no_source_has_one(tmp_path):
     assert load_file(write(tmp_path, _sources())).min_refresh_seconds is None
-
-
-def test_secrets_come_from_the_sources_auth(tmp_path, monkeypatch):
-    monkeypatch.setenv("NEXTCLOUD_USER", "service-account")
-    monkeypatch.setenv("NEXTCLOUD_PASSWORD", "hunter2")
-    config = load_file(write(tmp_path, SKETCH))
-
-    assert sorted(config.secrets()) == ["hunter2", "service-account"]
-
-
-def test_secrets_skip_a_reference_whose_variable_is_unset(tmp_path, monkeypatch):
-    monkeypatch.delenv("NEXTCLOUD_USER", raising=False)
-    monkeypatch.delenv("NEXTCLOUD_PASSWORD", raising=False)
-    assert load_file(write(tmp_path, SKETCH)).secrets() == []
 
 
 def test_a_credential_embedded_in_a_url_is_refused(tmp_path):
@@ -606,7 +592,7 @@ def test_an_allowance_naming_no_marketplace_is_refused(where, markets, plugins):
 
 
 ALLOW_MARKETS = "allowMarketplaces"
-AUTH = {"username": "x-access-token", "password": {"env": "TOKEN"}}
+AUTH = {"username": "x-access-token", "password": SecretStr("token")}
 PRIVATE = {"name": "org", "url": "git+https://github.com", "auth": AUTH}
 
 
@@ -825,50 +811,135 @@ def test_a_selector_defaults_to_selecting_without_constraint():
 # -- the pieces kept from before ------------------------------------------------
 
 
-def test_an_env_ref_resolves_to_a_secret(monkeypatch):
-    monkeypatch.setenv("TOKEN", "hunter2")
-    secret = EnvRef(env="TOKEN").resolve()
-    assert secret.get_secret_value() == "hunter2"
-    assert "hunter2" not in repr(secret)
+SECRET = "s3cret-202"
 
 
-def test_an_unset_env_ref_is_a_config_error(monkeypatch):
-    monkeypatch.delenv("NOPE", raising=False)
-    with pytest.raises(ConfigError, match="NOPE"):
-        EnvRef(env="NOPE").resolve()
+def _auth(username: str, password: str) -> str:
+    return _sources(f"  auth:\n    username: {username}\n    password: {password}\n")
 
 
-def test_an_auth_password_must_be_an_env_ref_not_a_literal(tmp_path):
-    text = _sources("  auth:\n    username: x-access-token\n    password: hunter2\n")
-    with pytest.raises(ConfigError):
-        load_file(write(tmp_path, text))
+@pytest.mark.parametrize("item", ["username", "password"])
+@pytest.mark.parametrize("scheme", ["env", "file"])
+def test_auth_reads_env_and_file_references(tmp_path, scheme, item):
+    """CFG-25: either half is `env://NAME` or `file://PATH`, a file's text trimmed."""
+    environ = {"KB_OTHER": "other"}
+    if scheme == "env":
+        environ["KB_SECRET"] = SECRET
+        reference = "env://KB_SECRET"
+    else:
+        held = tmp_path / "secret"
+        held.write_text(f"{SECRET}\n")
+        reference = f"file://{held}"
+    written = {"username": "me", "password": "env://KB_OTHER", item: reference}
+
+    config = load_file(write(tmp_path, _auth(**written)), environ)
+
+    expected = {"username": "me", "password": "other", item: SECRET}
+    assert config.sources[0].auth.pair() == (expected["username"], expected["password"])
 
 
-@pytest.mark.unit
-def test_a_username_can_be_a_literal_or_an_env_reference(monkeypatch):
-    """A service account's name arrives in the same secret as its password.
+def test_a_password_written_in_place_is_refused(tmp_path):
+    path = write(tmp_path, _auth("x-access-token", "hunter2"))
 
-    Writing it out in the config as well is how the two drift apart the day the
-    account is recreated, so `{env:}` has to be accepted on both halves of the
-    pair -- while GitHub's literal `x-access-token` keeps working.
-    """
-    monkeypatch.setenv("ACCOUNT", "mcp-kb")
-    monkeypatch.setenv("SECRET", "hunter2")
+    with pytest.raises(ConfigError) as refused:
+        load_file(path)
 
-    literal = BasicAuth(username="x-access-token", password={"env": "SECRET"})
-    assert literal.user() == "x-access-token"
-
-    referenced = BasicAuth(username={"env": "ACCOUNT"}, password={"env": "SECRET"})
-    assert referenced.user() == "mcp-kb"
-    assert referenced.password.resolve().get_secret_value() == "hunter2"
+    assert (
+        f"sources[0].auth.password (file {path}): password must be a reference:"
+        " write env://NAME or file://PATH"
+    ) in str(refused.value)
+    assert "hunter2" not in str(refused.value)
 
 
-@pytest.mark.unit
-def test_a_username_env_reference_that_is_unset_is_an_error(monkeypatch):
-    monkeypatch.delenv("ABSENT", raising=False)
-    auth = BasicAuth(username={"env": "ABSENT"}, password={"env": "ABSENT"})
-    with pytest.raises(ConfigError):
-        auth.user()
+@pytest.mark.parametrize("item", ["username", "password"])
+def test_the_env_form_is_refused_with_what_to_write(tmp_path, item):
+    """CFG-28: the words NAME as written, never the variable the old form named."""
+    written = {"username": "me", "password": "env://KB_OTHER", item: "{env: KB_GONE}"}
+    path = write(tmp_path, _auth(**written))
+
+    with pytest.raises(ConfigError) as refused:
+        load_file(path, {"KB_OTHER": "other", "KB_GONE": SECRET})
+
+    assert (
+        f"sources[0].auth.{item} (file {path}): {{env: NAME}} is no longer read:"
+        " write env://NAME"
+    ) in str(refused.value)
+    assert "KB_GONE" not in str(refused.value)
+    assert SECRET not in str(refused.value)
+
+
+def test_a_password_with_another_scheme_is_refused(tmp_path):
+    with pytest.raises(ConfigError) as refused:
+        load_file(write(tmp_path, _auth("me", "vault://x")))
+
+    assert "sources[0].auth.password" in str(refused.value)
+    assert "vault://x" not in str(refused.value)
+
+
+def test_a_username_with_another_scheme_is_its_text(tmp_path):
+    """A username is text unless it is an env:// or a file:// reference."""
+    config = load_file(
+        write(tmp_path, _auth("vault://svc", "env://KB_OTHER")), {"KB_OTHER": "x"}
+    )
+
+    auth = config.sources[0].auth
+    assert isinstance(auth.username, str)
+    assert auth.pair()[0] == "vault://svc"
+
+
+def test_a_file_url_is_a_file_source_not_a_reference(tmp_path):
+    """CFG-29: a source's url is an address, so its file is never read as one."""
+    tree = tmp_path / "tree"
+    tree.write_text("git+https://elsewhere.example.com\n")
+    text = f"sources:\n- name: local\n  url: file://{tree}\n"
+
+    [local] = load_file(write(tmp_path, text)).sources
+
+    assert local.url == f"file://{tree}"
+    assert local.backend == "file"
+
+
+def test_an_env_url_is_no_address(tmp_path):
+    """CFG-29: env:// in a url is an unknown scheme, its variable never read."""
+    text = "sources:\n- name: gh\n  url: env://KB_URL\n"
+
+    with pytest.raises(ConfigError, match="unknown source scheme 'env'"):
+        load_file(write(tmp_path, text), {"KB_URL": "git+https://github.com"})
+
+
+def test_a_reference_in_kb_sources_is_followed():
+    """A config given by its env var follows a reference as the file's does."""
+    sources = [
+        {
+            "name": "gh",
+            "url": "git+https://github.com",
+            "auth": {"username": "me", "password": "env://TOKEN"},
+        }
+    ]
+    environ = {"KB_SOURCES": json.dumps(sources), "TOKEN": SECRET}
+
+    config = load([], environ=environ).config
+
+    assert config.sources[0].auth.pair()[1] == SECRET
+
+
+def test_a_config_in_code_takes_a_secret_password():
+    assert BasicAuth(username="u", password=SecretStr("x")).pair() == ("u", "x")
+    with pytest.raises(ValidationError):
+        BasicAuth(username="u", password="x")
+
+
+def test_secrets_reads_references_and_skips_a_missing_one(tmp_path):
+    held = tmp_path / "secret"
+    held.write_text(f"{SECRET}\n")
+    text = _auth("env://KB_USER", f"file://{held}") + (
+        "- name: other\n  url: git+https://example.com\n"
+        "  auth:\n    username: me\n    password: env://ABSENT\n"
+    )
+
+    config = load_file(write(tmp_path, text), {"KB_USER": "svc-202"})
+
+    assert sorted(config.secrets()) == ["s3cret-202", "svc-202"]
 
 
 def test_library_notes_and_list_skills(tmp_path):

@@ -96,19 +96,24 @@ def test_a_load_of_another_config_is_refused(skills_dir, tmp_path):
         create_app(knowledge_base, loaded=load([], environ={}))
 
 
-async def test_the_boot_line_names_a_reference_never_its_value(
-    tmp_path, monkeypatch, caplog
-):
-    monkeypatch.setenv("KB_TEST_TOKEN", "s3cret-boot")
+async def test_the_boot_line_names_a_reference_never_its_value(tmp_path, caplog):
+    """CFG-30: `sources` is one masked item, and the references line names each
+    by its path and its reference."""
     path = tmp_path / "config.yaml"
     path.write_text(
         "sources:\n- name: dav\n  url: webdav+https://dav.example.com/kb\n"
-        "  auth:\n    username: kb\n    password: {env: KB_TEST_TOKEN}\n"
+        "  auth:\n    username: kb\n    password: env://KB_TEST_TOKEN\n"
     )
-    loaded = load(["--config-file", str(path)], environ={})
+    loaded = load(
+        ["--config-file", str(path)], environ={"KB_TEST_TOKEN": "s3cret-boot"}
+    )
     app = create_app(KnowledgeBase(loaded.config, tmp_path / "cache"), loaded=loaded)
     with caplog.at_level(logging.INFO, logger="kubed.mcp.config"):
         async with Client(app.server):
             pass
-    line = next(r.getMessage() for r in caplog.records if r.name == "kubed.mcp.config")
-    assert "KB_TEST_TOKEN" in line and "s3cret-boot" not in line
+    lines = [r.getMessage() for r in caplog.records if r.name == "kubed.mcp.config"]
+    [config] = [line for line in lines if line.startswith("config: ")]
+    [references] = [line for line in lines if line.startswith("references: ")]
+    assert f"sources=*** (file {path})" in config
+    assert "sources[0].auth.password=env://KB_TEST_TOKEN" in references
+    assert "s3cret-boot" not in config + references

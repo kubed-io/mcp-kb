@@ -6,7 +6,7 @@ sources:
   - name: dav
     url: "webdav+http://127.0.0.1:8090"
     cache: live
-    auth: {username: dr-k, password: {env: LIVE_DAV_PASSWORD}}
+    auth: {username: dr-k, password: "env://LIVE_DAV_PASSWORD"}
 plugins:
   - {name: dav-kit, source: "dav://kb"}
 marketplaces:

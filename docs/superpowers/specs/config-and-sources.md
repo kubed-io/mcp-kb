@@ -55,8 +55,7 @@ naming its path (CFG-7).
 **CFG-18.** When serving starts, the server logs one line on `kubed.mcp.config` naming each item
 not at its default, its value and where it came from: `config: <item>=<value> (<source>), …`, the
 source `file <path>`, `env <NAME>` or `arg <flag>`, or `config: all defaults`. A secret prints as
-`***`. A credential is an `{env: NAME}` reference (CFG-9), so the line names its variable, never
-its value. *(to go: CFG-30 replaces this sentence)*
+`***`.
 
 **CFG-30.** *(proposed)* No line kb or kubed-mcp logs at start shows a credential. The `sources`
 list is one masked item in the line CFG-18 describes, and kubed-mcp's line of references names
@@ -99,22 +98,13 @@ flag, and a positional argument other than `serve` or `schema` are config errors
 `transport (<source>): kb serves stdio or http`.
 
 **CFG-8.** No config error quotes a value it was given. One of kb's own messages that names an
-address has its `user:password@` masked as `***@`. *(proposed)* A reference (CFG-25) is not the
-value it reads, and an error may name it.
+address has its `user:password@` masked as `***@`. A reference (CFG-25) is not the value it
+reads, and an error may name it.
 
 **CFG-14.** A plugin's `skills` item is a folder, never a glob. Loading the config refuses an item
 holding `*`, `?` or `[` with `skills item '<item>' is a folder, not a glob` (PLG-9).
 
 ## Credentials
-
-**CFG-9.** *(to go: CFG-25 replaces it)* A source's `auth` is `{username, password}`. `password`
-MUST be an `{env: NAME}` reference; `username` is a literal or an `{env: NAME}` reference.
-
-```yaml
-auth:
-  username: x-access-token
-  password: {env: GITHUB_TOKEN}
-```
 
 **CFG-10.** *(to go: CFG-26 replaces it)* A reference is resolved from the process environment
 when a backend connects, never at load time.
@@ -122,7 +112,7 @@ when a backend connects, never at load time.
 **CFG-11.** *(to go: CFG-27 replaces it)* An unset variable fails only the fetch that needs it
 (`environment variable NAME is not set`); the server keeps running.
 
-**CFG-25.** *(proposed)* A source's `auth` is `{username, password}`, and either may be written as
+**CFG-25.** A source's `auth` is `{username, password}`, and either may be written as
 one of kubed-mcp's references: `env://NAME`, the text of the env var `NAME`, or `file://PATH`, the
 trimmed text of the file at `PATH`. `password` MUST be a reference, and is a secret: loading the
 config refuses one written in place, or one with any other scheme, naming the item and never the
@@ -153,11 +143,11 @@ reference and never a value. The server starts and keeps running, and the fetch 
 `stale` on `/health` as any failed fetch is (SRC-39, SRC-45). The load does not fail for it, and
 at boot it is no refusal of credentials, so the process does not exit for it (SRC-41).
 
-**CFG-28.** *(proposed)* Loading the config refuses an `auth` item written as `{env: NAME}`, with
+**CFG-28.** Loading the config refuses an `auth` item written as `{env: NAME}`, with
 `<path> (<source>): {env: NAME} is no longer read: write env://NAME`, the words `NAME` as written
 here and never the variable it named (CFG-8).
 
-**CFG-29.** *(proposed)* A source's `url` follows no reference. `file://…` there is the address of
+**CFG-29.** A source's `url` follows no reference. `file://…` there is the address of
 a `file` source (SRC-4), and `env://…` is no address.
 
 **CFG-12.** Logs of a failed refresh or reindex mask every resolved credential and URL userinfo.

@@ -9,6 +9,7 @@ only that the reader agrees with the test.
 import json
 
 import pytest
+from pydantic import SecretStr
 
 from kubed.mcp_kb.config import Config, MarketplaceConfig
 from kubed.mcp_kb.plugins import Globs, fetch_for
@@ -663,7 +664,7 @@ def test_an_own_source_that_does_not_fit_falls_back(tmp_path):
 
 # -- who may use a source with auth (SRC-58, LIB-50, LIB-51) --------------------
 
-AUTH = {"username": "x-access-token", "password": {"env": "TOKEN"}}
+AUTH = {"username": "x-access-token", "password": SecretStr("token")}
 TALENT = [{"name": "talent", "source": "file:///srv/talent"}]
 REFUSED = "no source for github.com may be used by this marketplace"
 

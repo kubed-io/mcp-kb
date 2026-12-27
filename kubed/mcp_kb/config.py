@@ -60,16 +60,15 @@ Four lists and two sections of kb's own, each answering one question:
   added upstream, never here.
 
 The shape of a source follows PEP 610's direct-URL data structure: a URL and a
-credential that is a *reference* (``{env: NAME}``) rather than a value, so the
-file is safe to commit and to publish as a ConfigMap. The ref moves onto the
-plugin's address, beside go-getter's ``//`` for a subdirectory, because the
-identity of a fetch is the URL *and* the ref while the credential is the
-source's.
+credential that is one of kubed-mcp's *references* (``env://NAME``,
+``file://PATH``) rather than a value, so the file is safe to commit and to
+publish as a ConfigMap. The ref moves onto the plugin's address, beside
+go-getter's ``//`` for a subdirectory, because the identity of a fetch is the
+URL *and* the ref while the credential is the source's.
 """  # noqa: E501 -- the table above is as wide as its widest row
 
 from __future__ import annotations
 
-import os
 import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
@@ -85,6 +84,7 @@ from kubed.mcp import (
     config_schema,
     load_config,
 )
+from kubed.mcp import ConfigError as ReadFailed
 from kubed.mcp import Field as Item
 from kubed.mcp.auth import OidcAuth, TokenAuth
 from pydantic import (
@@ -95,6 +95,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from .health import CatalogueHealth
 
@@ -151,6 +152,8 @@ def redact(text: str, secrets: list[str]) -> str:
 
 
 CREDENTIAL_REFUSAL = "telemetry.profiles must not embed a credential"
+ENV_FORM_REFUSAL = "{env: NAME} is no longer read: write env://NAME"
+PASSWORD_REFUSAL = "password must be a reference: write env://NAME or file://PATH"
 
 
 class ConfigError(ValueError):
@@ -161,49 +164,62 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-class EnvRef(Strict):
-    """A secret named by the environment variable that holds it."""
-
-    env: str
-
-    def resolve(self) -> SecretStr:
-        # The one read of os.environ outside main.py: a secret is resolved where
-        # it is declared, so it never passes through a plain str on the way.
-        if self.env not in os.environ:
-            raise ConfigError(f"environment variable {self.env} is not set")
-        return SecretStr(os.environ[self.env])
+def _not_the_env_form(value: object) -> object:
+    # CFG-28. A PydanticCustomError, because a ValueError's text reaches the
+    # load's line behind "Value error, ".
+    if isinstance(value, Mapping) and "env" in value:
+        raise PydanticCustomError("env_form", ENV_FORM_REFUSAL)
+    return value
 
 
 class BasicAuth(Strict):
     """Credentials for a remote that requires them: a git host, a WebDAV server.
 
-    The username is usually a literal -- GitHub wants ``x-access-token`` -- so
-    it takes one. But a service account's name arrives in the same secret as
-    its password, and writing it out here as well is how the two drift apart
-    the day the account is recreated, so it takes an ``{env:}`` reference too.
+    The password is a reference, ``env://NAME`` or ``file://PATH``, read again
+    at each connect, so the file never holds the secret and a rotated one needs
+    no restart. The username is usually text -- GitHub wants
+    ``x-access-token`` -- so it takes text. But a service account's name
+    arrives in the same secret as its password, and writing it out here as
+    well is how the two drift apart the day the account is recreated, so it
+    takes a reference too.
     """
 
-    username: EnvRef | str
-    password: EnvRef
+    # CFG-25. The load hands a reference over as a secret that reads its env
+    # var or file again at each get_secret_value(), and "optional" holds one
+    # that finds nothing for that read (CFG-27). So nothing here reads one: a
+    # read inside a validator would fail the load.
+    username: str | SecretStr = Item(references="optional")
+    password: SecretStr = Item(references="optional")
 
-    def user(self) -> str:
-        """The username, resolved if it is an ``{env:}`` reference.
+    @field_validator("username", mode="before")
+    @classmethod
+    def _username(cls, value: object) -> object:
+        return _not_the_env_form(value)
 
-        Not a secret, and deliberately a plain ``str``: it is half of a Basic
-        auth pair and every caller hands it straight to a client.
-        """
-        if isinstance(self.username, EnvRef):
-            return self.username.resolve().get_secret_value()
-        return self.username
+    @field_validator("password", mode="before")
+    @classmethod
+    def _password(cls, value: object) -> object:
+        # A reference arrives as a secret; a plain str is a value written in
+        # place (CFG-25). A secret given in code passes.
+        if type(value) is str:
+            raise PydanticCustomError("password_in_place", PASSWORD_REFUSAL)
+        return _not_the_env_form(value)
 
     def pair(self) -> tuple[str, str]:
-        """Both halves, resolved together, for a client that wants the pair.
+        """Both halves, read now, for a client that wants the pair.
 
-        One call because either half may be an ``{env:}`` reference and so
-        either may be unset: a backend turning that into a failure of its own
-        source needs one guard around the resolution, not two.
+        One call because either half may be a reference that finds nothing: a
+        backend turning that into a failure of its own source needs one guard
+        around the read, not two, and it catches kb's ``ConfigError``, never
+        kubed-mcp's (CFG-27).
         """
-        return self.user(), self.password.resolve().get_secret_value()
+        try:
+            username = self.username
+            if isinstance(username, SecretStr):
+                username = username.get_secret_value()
+            return username, self.password.get_secret_value()
+        except ReadFailed as exc:
+            raise ConfigError(str(exc)) from None
 
 
 class SourceConfig(Strict):
@@ -243,7 +259,7 @@ class SourceConfig(Strict):
         # A URL is handed to a client and interpolated into the errors /health
         # publishes, and git saves it verbatim into the clone's config. Whatever
         # the backend, a credential belongs in `auth`, where it stays a
-        # reference to an environment variable rather than a value on disk.
+        # reference rather than a value on disk.
         parts = urlsplit(url)
         if parts.username or parts.password:
             msg = "a source URL must not embed a credential; use auth instead"
@@ -744,19 +760,19 @@ class Config(Strict):
     def secrets(self) -> list[str]:
         """Every credential value the config resolves, for redacting logs.
 
-        A reference whose variable is unset contributes nothing: there is no
-        value it could leak.
+        A reference that finds nothing contributes nothing: there is no value
+        it could leak. A username written as text is not a secret.
         """
         found: list[str] = []
         for source in self.sources:
             if source.auth is None:
                 continue
-            for ref in (source.auth.username, source.auth.password):
-                if not isinstance(ref, EnvRef):
+            for secret in (source.auth.username, source.auth.password):
+                if not isinstance(secret, SecretStr):
                     continue
                 try:
-                    found.append(ref.resolve().get_secret_value())
-                except ConfigError:
+                    found.append(secret.get_secret_value())
+                except ReadFailed:
                     continue
         return [value for value in found if value]
 

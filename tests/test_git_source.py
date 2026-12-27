@@ -27,6 +27,7 @@ import pygit2
 import pytest
 from kubed.mcp import QuickMCP
 from kubed.mcp.plugins import PluginError, PluginLoader
+from pydantic import SecretStr
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
@@ -45,7 +46,7 @@ from kubed.mcp_kb.sources.git import (
     materialise_git,
     resolve,
 )
-from tests.conftest import served
+from tests.conftest import load_lists, served
 from tests.test_skipped import _health
 
 SIGNATURE = pygit2.Signature("Test", "test@example.com", 1700000000, 0)
@@ -91,13 +92,14 @@ def origin(tmp_path_factory):
     )
 
 
-def _config(origin, ref=None, subdir="", auth=None, **plugin):
+def _config(origin, ref=None, subdir="", auth=None, environ=None, **plugin):
     """A one-plugin config over ``origin``.
 
     The source is the repository's parent directory, the way a git host is a
     source and a repository is a path under it; the plugin names the repository
     and carries the subdir and the ref. ``plugin`` is anything else the plugin
-    should say.
+    should say. With ``environ`` the config is loaded as the server loads one,
+    so a reference in ``auth`` is followed in that mapping.
     """
     address = f"lab://{origin.path.name}"
     address += f"//{subdir}" if subdir else ""
@@ -105,19 +107,14 @@ def _config(origin, ref=None, subdir="", auth=None, **plugin):
     source = {"name": "lab", "url": f"git+file://{origin.path.parent}"}
     if auth is not None:
         source["auth"] = auth
-    return Config.model_validate(
-        {
-            "sources": [source],
-            "plugins": [
-                {
-                    "name": "library",
-                    "source": address,
-                    **plugin,
-                }
-            ],
-            "libraries": [{"name": "library", "plugins": ["library"]}],
-        }
-    )
+    lists = {
+        "sources": [source],
+        "plugins": [{"name": "library", "source": address, **plugin}],
+        "libraries": [{"name": "library", "plugins": ["library"]}],
+    }
+    if environ is None:
+        return Config.model_validate(lists)
+    return load_lists(environ, **lists)
 
 
 def _fetch(origin, **kwargs) -> Fetch:
@@ -805,14 +802,11 @@ def test_a_ref_that_vanished_from_the_remote_is_a_source_error(origin, tmp_path)
 
 
 @pytest.mark.unit
-def test_a_token_is_resolved_from_the_environment_and_never_written_down(
-    origin, tmp_path, monkeypatch
-):
+def test_a_token_is_never_written_down(origin, tmp_path):
     """The remote saved in the clone is the URL from the config, credentials apart."""
-    monkeypatch.setenv("GIT_TOKEN", "ghp-not-a-real-token")
     source = _fetch(
         origin,
-        auth={"username": "x-access-token", "password": {"env": "GIT_TOKEN"}},
+        auth={"username": "x-access-token", "password": SecretStr("ghp-not-a-real")},
     )
 
     materialise_git(source, tmp_path)
@@ -822,15 +816,15 @@ def test_a_token_is_resolved_from_the_environment_and_never_written_down(
         for p in (tmp_path / "git" / source.slug).rglob("*")
         if p.is_file()
     ]
-    assert not any(b"ghp-not-a-real-token" in blob for blob in written)
+    assert not any(b"ghp-not-a-real" in blob for blob in written)
 
 
 @pytest.mark.unit
-def test_an_unset_credential_is_a_source_error(origin, tmp_path, monkeypatch):
-    monkeypatch.delenv("GIT_TOKEN", raising=False)
+def test_an_unset_credential_is_a_source_error(origin, tmp_path):
     source = _fetch(
         origin,
-        auth={"username": "x-access-token", "password": {"env": "GIT_TOKEN"}},
+        auth={"username": "x-access-token", "password": "env://GIT_TOKEN"},
+        environ={},
     )
 
     with pytest.raises(SourceError, match="GIT_TOKEN"):
@@ -860,7 +854,8 @@ def test_a_git_source_is_served_without_naming_git_anywhere(origin, tmp_path):
 
 USERNAME = "x-access-token"
 PASSWORD = "s3cret-not-a-real-token"
-CREDENTIAL = {"username": USERNAME, "password": {"env": "GIT_TOKEN"}}
+CREDENTIAL = {"username": USERNAME, "password": SecretStr(PASSWORD)}
+WRONG = {"username": USERNAME, "password": SecretStr("wrong-" + PASSWORD)}
 
 
 def _backend():
@@ -959,14 +954,14 @@ def private(tmp_path_factory):
         server.server_close()
 
 
-def _private(private, ref=None) -> Fetch:
+def _private(private, ref=None, auth=CREDENTIAL) -> Fetch:
     """The fetch for the private remote, through a `private` source that
     carries the credential."""
     host, _, repo = private.url.rpartition("/")
     address = f"private://{repo}" + (f"?ref={ref}" if ref else "")
     config = Config.model_validate(
         {
-            "sources": [{"name": "private", "url": host, "auth": CREDENTIAL}],
+            "sources": [{"name": "private", "url": host, "auth": auth}],
             "plugins": [{"name": "library", "source": address}],
             "libraries": [{"name": "library", "plugins": ["library"]}],
         }
@@ -991,7 +986,7 @@ def _anonymous(private, ref=None) -> Fetch:
 
 @pytest.mark.unit
 def test_a_private_remote_resolves_a_branch_it_has_to_authenticate_for(
-    private, tmp_path, monkeypatch
+    private, tmp_path
 ):
     """The credential has to reach the ref advertisement, not only the clone.
 
@@ -999,7 +994,6 @@ def test_a_private_remote_resolves_a_branch_it_has_to_authenticate_for(
     every check. Drop the credentials there and a private repo builds only when
     it is pinned to a sha, which is the one case that never asks.
     """
-    monkeypatch.setenv("GIT_TOKEN", PASSWORD)
     source = _private(private, ref="main")
 
     root = materialise_git(source, tmp_path)
@@ -1010,8 +1004,7 @@ def test_a_private_remote_resolves_a_branch_it_has_to_authenticate_for(
 
 
 @pytest.mark.unit
-def test_a_private_remote_with_no_ref_resolves_head(private, tmp_path, monkeypatch):
-    monkeypatch.setenv("GIT_TOKEN", PASSWORD)
+def test_a_private_remote_with_no_ref_resolves_head(private, tmp_path):
     source = _private(private)
 
     root = materialise_git(source, tmp_path)
@@ -1020,36 +1013,32 @@ def test_a_private_remote_with_no_ref_resolves_head(private, tmp_path, monkeypat
 
 
 @pytest.mark.unit
-def test_a_wrong_credential_fails_without_naming_the_secret(
-    private, tmp_path, monkeypatch
-):
-    monkeypatch.setenv("GIT_TOKEN", "wrong-" + PASSWORD)
-
+def test_a_wrong_credential_fails_without_naming_the_secret(private, tmp_path):
     with pytest.raises(AccessRefused) as raised:
-        materialise_git(_private(private), tmp_path)
+        materialise_git(_private(private, auth=WRONG), tmp_path)
 
     assert "the credentials were refused" in str(raised.value)
     assert "wrong-" not in str(raised.value)
 
 
 @pytest.mark.unit
-def test_the_loader_carries_its_sources_credential(private, tmp_path, monkeypatch):
+def test_the_loader_carries_its_sources_credential(private, tmp_path):
     """The source handed to the loader is what authenticates, and a refusal
     names no secret."""
     host, _, repo = private.url.rpartition("/")
-    config = Config.model_validate(
-        {
-            "sources": [{"name": "private", "url": host, "auth": CREDENTIAL}],
-            "plugins": [{"name": "library", "source": f"private://{repo}"}],
-            "libraries": [{"name": "library", "plugins": ["library"]}],
-        }
+    environ = {"GIT_TOKEN": PASSWORD}
+    auth = {"username": USERNAME, "password": "env://GIT_TOKEN"}
+    config = load_lists(
+        environ,
+        sources=[{"name": "private", "url": host, "auth": auth}],
+        plugins=[{"name": "library", "source": f"private://{repo}"}],
+        libraries=[{"name": "library", "plugins": ["library"]}],
     )
     loader = loaders(config, tmp_path)["private"]
 
-    monkeypatch.setenv("GIT_TOKEN", PASSWORD)
     assert "second" in _body(loader.materialise(f"private://{repo}?ref=main"))
 
-    monkeypatch.setenv("GIT_TOKEN", "wrong-" + PASSWORD)
+    environ["GIT_TOKEN"] = "wrong-" + PASSWORD
     with pytest.raises(AccessRefused, match="the credentials were refused") as raised:
         loader.materialise(f"private://{repo}?ref=main")
     assert "wrong-" not in str(raised.value)
@@ -1074,11 +1063,10 @@ def test_an_anonymous_refusal_is_a_failed_fetch_not_a_refusal(private, tmp_path)
 @pytest.mark.unit
 @pytest.mark.parametrize("call", ["resolve", "fingerprint"])
 def test_an_anonymous_refusal_after_the_clone_says_what_it_was_doing(
-    call, private, tmp_path, monkeypatch
+    call, private, tmp_path
 ):
     """The fetch of a ref and the ref listing are refused alike, each naming
     what it was doing."""
-    monkeypatch.setenv("GIT_TOKEN", PASSWORD)
     root = materialise_git(_private(private, ref="main"), tmp_path)
     anon = _anonymous(private, ref="main")
 
@@ -1165,11 +1153,9 @@ async def test_an_anonymous_refusal_fails_its_fetch_alone_at_boot(
 
 
 @pytest.mark.unit
-def test_a_remote_is_cloned_bare_and_shallow(private, tmp_path, monkeypatch):
+def test_a_remote_is_cloned_bare_and_shallow(private, tmp_path):
     """Bare and shallow is the whole cost story, and only a real transport shows
     it: libgit2 refuses a shallow fetch over ``file://``."""
-    monkeypatch.setenv("GIT_TOKEN", PASSWORD)
-
     fetch = _private(private)
     materialise_git(fetch, tmp_path)
 
@@ -1180,11 +1166,9 @@ def test_a_remote_is_cloned_bare_and_shallow(private, tmp_path, monkeypatch):
 
 
 @pytest.mark.unit
-def test_a_pin_below_the_shallow_tip_is_fetched_by_sha(private, tmp_path, monkeypatch):
+def test_a_pin_below_the_shallow_tip_is_fetched_by_sha(private, tmp_path):
     """The one commit a depth-1 clone holds is the tip. An older pin is the
     reason ``ref`` is a field and not part of the URL."""
-    monkeypatch.setenv("GIT_TOKEN", PASSWORD)
-
     root = materialise_git(_private(private, ref=private.first), tmp_path)
 
     assert "first" in _body(root)
