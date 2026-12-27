@@ -13,7 +13,10 @@
 > review found the hole D13 is about, and Dr K had it filed as a third sub-issue, "A third party's
 > marketplace entry can fetch a private repository with another source's credential" (#206).
 > #206's plan review found D14's bug, and Dr K had it filed too: "A third party's entry for a
-> private or missing repository stops the server at boot".
+> private or missing repository stops the server at boot" (#208). **Shipped** on `issue-203` in
+> wave 2: #206 in PR #207 ([plan](2026-12-27-source-allowance.md)) and #208 in PR #209
+> ([plan](2026-12-27-anonymous-refusal-fails-alone.md)), side by side, #208 merging second.
+> Every row of waves 1 and 2 is built; #202's are still *(proposed)*.
 
 **Goal:** two things a config lets an operator control close together. A third party's plugin
 can't bring in another marketplace's entry, or fetch through a source's credential, unless the
@@ -27,8 +30,9 @@ make.
 - [plugins-and-libraries.md](../specs/plugins-and-libraries.md): LIB-45 to LIB-49, the new key in
   PLG-1's and LIB-39's tables, and LIB-36's new cause, all built; and #206's LIB-50 and LIB-51,
   with LIB-15 and LIB-44 reworded.
-- [config-and-sources.md](../specs/config-and-sources.md): #206's SRC-58; SRC-59, replacing
-  SRC-15; and CFG-25 to CFG-30, replacing CFG-9, CFG-10, CFG-11 and CFG-18's last sentence.
+- [config-and-sources.md](../specs/config-and-sources.md): #206's SRC-58; #208's SRC-59, in
+  place of the git refusal row it replaces; and CFG-25 to CFG-30, replacing CFG-9, CFG-10, CFG-11
+  and CFG-18's last sentence.
 - [http-and-tools.md](../specs/http-and-tools.md): HTTP-23's outbound credentials.
 
 ## Decisions
@@ -84,9 +88,11 @@ make.
 - **D11. One place in the changelog (Dr K).** Each sub-issue writes its change to an existing
   config as a `**BREAKING:**` line under `[Unreleased]`'s `### Changed`, the two side by side, as
   0.2.0 listed its own.
-- **D12. The wiki pointer (my call, which Dr K let stand).** Each sub-issue commits its wiki edits on a wiki branch of
-  its own and points `wiki` at it. Each sub-issue starts after the one before it has merged, so it
-  branches from the wiki commit `issue-203` points at.
+- **D12. The wiki pointer (my call, which Dr K let stand).** Each sub-issue commits its wiki edits
+  on a wiki branch of its own and points `wiki` at it, branching from the wiki commit `issue-203`
+  points at when it starts. Of two built side by side, the one that merges second merges
+  `issue-203` and the other's wiki commit into its own branches, points `wiki` at that merge, and
+  settles `CHANGELOG.md` the same way (#208 did, after #206).
 - **D13. The operator decides which marketplace's entries may use a credential (Dr K).** A
   `github`, `url` or `git-subdir` entry is fetched through a declared git source (LIB-15, LIB-44):
   the marketplace's own when it fits, else the first that fits. Either way a third party's
@@ -116,7 +122,7 @@ make.
   it says.
 - **D14. Only a refused credential of the operator's stops the boot (Dr K).** libgit2 reports a
   remote that wants credentials it was not sent as it reports one refusing those it was sent, and
-  kb counts both as a refusal (SRC-15), which at boot exits with code 3 (SRC-41). So a third
+  kb counted both as a refusal, which at boot exits with code 3 (SRC-41). So a third
   party's entry for a private or missing repository, fetched through a source without `auth`, stops
   the server once a library holds it; and with #206, so does a private marketplace whose `auth`
   source does not list it, falling back to a token-less one. A refusal is now one only when the
@@ -176,9 +182,9 @@ Nothing holds it: #197 has merged, and nothing here waits for kubed-mcp.
 
 ### Wave 2, beside #206: A third party's entry for a private or missing repository stops the server at boot
 
-Makes true: SRC-59, and takes out SRC-15. Needs nothing #206 builds, and changes other files:
-`sources/git.py` against #206's `plugins/marketplace.py` and `config.py`, and SRC-15's lines,
-well apart from SRC-1, SRC-3 and SRC-58. The second of the two to merge settles the changelog.
+Makes true: SRC-59, and takes out the git refusal row it replaces. Needs nothing #206 builds,
+and changes other files: `sources/git.py` against #206's `plugins/marketplace.py` and
+`config.py`, and that row's lines, well apart from SRC-1, SRC-3 and SRC-58. The second of the two to merge settles the changelog.
 
 - `sources/git.py`: `_failed` gives `AccessRefused` only for a fetch with `auth`, and otherwise a
   `SourceError` whose text is SRC-59's in place of libgit2's; `REFUSED_BY_LIBGIT2`'s comment and
@@ -206,7 +212,9 @@ waits with #202 open.
 - `pyproject.toml`: the kubed-mcp floor moved to that release.
 - `config.py`: `BasicAuth` on kubed-mcp's references, `EnvRef` and its `resolve` gone, CFG-28's
   refusal, and `Config.secrets()` reading the secrets for CFG-12's masking; `sources/git.py` and
-  `sources/webdav.py` read the pair at each connect and fail only their fetch. `config.schema.json`
+  `sources/webdav.py` read the pair at each connect and fail only their fetch. `fetch.auth is
+  None` keeps meaning that the operator configured no credential, since `git.py`'s `_failed`
+  (SRC-59) and `SourceConfig.may_be_used_by` (SRC-58) both read it. `config.schema.json`
   and the generated wiki page regenerated.
 - Tests: every test that builds an `EnvRef` or writes `{env:}` moves to `env://`; a `file://`
   password and a `file://` username each rotated between two connects; a missing password and a
