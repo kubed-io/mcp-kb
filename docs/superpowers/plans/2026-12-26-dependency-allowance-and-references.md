@@ -12,6 +12,8 @@
 > **Shipped** on `issue-203`: #197 in PR #205 ([plan](2026-12-27-dependency-allowance.md)). Its
 > review found the hole D13 is about, and Dr K had it filed as a third sub-issue, "A third party's
 > marketplace entry can fetch a private repository with another source's credential" (#206).
+> #206's plan review found D14's bug, and Dr K had it filed too: "A third party's entry for a
+> private or missing repository stops the server at boot".
 
 **Goal:** two things a config lets an operator control close together. A third party's plugin
 can't bring in another marketplace's entry, or fetch through a source's credential, unless the
@@ -25,8 +27,8 @@ make.
 - [plugins-and-libraries.md](../specs/plugins-and-libraries.md): LIB-45 to LIB-49, the new key in
   PLG-1's and LIB-39's tables, and LIB-36's new cause, all built; and #206's LIB-50 and LIB-51,
   with LIB-15 and LIB-44 reworded.
-- [config-and-sources.md](../specs/config-and-sources.md): #206's SRC-58; and CFG-25 to CFG-30,
-  replacing CFG-9, CFG-10, CFG-11 and CFG-18's last sentence.
+- [config-and-sources.md](../specs/config-and-sources.md): #206's SRC-58; SRC-59, replacing
+  SRC-15; and CFG-25 to CFG-30, replacing CFG-9, CFG-10, CFG-11 and CFG-18's last sentence.
 - [http-and-tools.md](../specs/http-and-tools.md): HTTP-23's outbound credentials.
 
 ## Decisions
@@ -112,6 +114,18 @@ make.
   host the third party itself wrote exists and holds a credential, never which repository or which
   source; the operator needs to tell a refusal from a missing source, and that is worth the little
   it says.
+- **D14. Only a refused credential of the operator's stops the boot (Dr K).** libgit2 reports a
+  remote that wants credentials it was not sent as it reports one refusing those it was sent, and
+  kb counts both as a refusal (SRC-15), which at boot exits with code 3 (SRC-41). So a third
+  party's entry for a private or missing repository, fetched through a source without `auth`, stops
+  the server once a library holds it; and with #206, so does a private marketplace whose `auth`
+  source does not list it, falling back to a token-less one. A refusal is now one only when the
+  fetch's source has `auth`; through one without, it fails that fetch alone, with an error that
+  does not say whether the repository is private or missing (SRC-59). My calls: the rule is by the
+  fetch's source, so a declared plugin or a marketplace's own address on a private repository
+  through a token-less source fails alone too, and is seen on `/health` rather than as an exit;
+  WebDAV changes nothing, since a WebDAV source always has `auth` (SRC-3); and a refresh changes
+  nothing, since a refusal there already only makes a fetch stale (SRC-45).
 
 ## Waves
 
@@ -160,11 +174,31 @@ Nothing holds it: #197 has merged, and nothing here waits for kubed-mcp.
   line beside #197's that says what to add to keep that working.
 - Overtakes no other open issue.
 
+### Wave 2, beside #206: A third party's entry for a private or missing repository stops the server at boot
+
+Makes true: SRC-59, and takes out SRC-15. Needs nothing #206 builds, and changes other files:
+`sources/git.py` against #206's `plugins/marketplace.py` and `config.py`, and SRC-15's lines,
+well apart from SRC-1, SRC-3 and SRC-58. The second of the two to merge settles the changelog.
+
+- `sources/git.py`: `_failed` gives `AccessRefused` only for a fetch with `auth`, and otherwise a
+  `SourceError` whose text is SRC-59's in place of libgit2's; `REFUSED_BY_LIBGIT2`'s comment and
+  `_failed`'s docstring say so, and the comments in `server.py`'s `_cold_start` and
+  `snapshot.py`'s `refusal_is_fatal` say the credentials refused are the operator's. A third
+  party's entry reaches a source with `auth` only once #206's SRC-58 is built, so this one makes
+  no claim about that case.
+- Tests in `tests/test_git_source.py`: a token-less clone the remote refuses is a `SourceError`
+  and not an `AccessRefused`, with SRC-59's words; a refused credential is still an
+  `AccessRefused`; and a boot through `KnowledgeBase` with a held entry on such a repository
+  serves the rest, the fetch `failed` on `/health`.
+- Docs: the wiki's Deployment page ("What stops the server") and Operations; a changelog line
+  under `### Fixed`.
+- Overtakes no other open issue.
+
 ### Wave 3: #202, A source's `auth` takes references, and the `{env:}` type goes
 
 Makes true: CFG-25 to CFG-30, and HTTP-23 as reworded; takes out CFG-9, CFG-10, CFG-11 and
-CFG-18's last sentence. Starts once wave 2 has merged into `issue-203` (both change
-`SourceConfig` and its schema) and a kubed-mcp release or
+CFG-18's last sentence. Starts once both of wave 2 have merged into `issue-203` (#206 changes
+`SourceConfig` and its schema, and the other `sources/git.py`) and a kubed-mcp release or
 release candidate has kubed-io/quick-mcp#272, with a `str | SecretStr` item able to say its
 reference may be missing (D9). Nothing here can make that release, so until it exists the epic
 waits with #202 open.
@@ -190,9 +224,10 @@ waits with #202 open.
 
 ## When it is done
 
-The epic's pull request is marked ready once all three have ended. Then it is checked against D1
-to D13 and the epic's done-when: a dependency across marketplaces is fetched only when allowed; an
-entry fetches through a source with `auth` only when the config allows it; a
+The epic's pull request is marked ready once all four have ended. Then it is checked against D1
+to D14 and the epic's done-when: a dependency across marketplaces is fetched only when allowed; an
+entry fetches through a source with `auth` only when the config allows it; no third party's entry
+stops the boot; a
 username and a password each come from an env var or a file, a password rotated on disk is used at
 the next connect; `{env: NAME}` is refused with what to write; a reference that finds nothing fails
 its source alone; no credential in a log, an error or `/health`; one list of config changes in the
