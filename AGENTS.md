@@ -138,10 +138,11 @@ names with a prefix, and these names are the agent's API.
 - **A new marketplace entry source form** → `plugins/marketplace.py::_where`,
   and it must resolve to a *declared* source. A catalogue does not get to
   introduce a host, because a host is where a credential and a refresh interval
-  are configured. Of the declared sources that fit, the marketplace's own is
-  tried first (LIB-44), so a private marketplace's entries on its host fetch
-  with its credential. An entry this server cannot install is skipped with a
-  reason, never guessed at.
+  are configured. Of the declared sources that fit and that the marketplace
+  may use (SRC-58), its own is tried first (LIB-44), so a private
+  marketplace's entries on its host fetch with its credential once that source
+  lists it under `allowMarketplaces`. An entry this server cannot install is
+  skipped with a reason, never guessed at.
 - **`plugin.json` parity** → `plugins/manifest.py`'s `Components` for what a
   manifest or an entry says a plugin ships, and `snapshot.with_manifest` for
   how the two merge, per kind. The rule is Claude Code's: a plugin means here

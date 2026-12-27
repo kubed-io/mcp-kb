@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **BREAKING:** a dependency on another marketplace's plugin is served only when the depending marketplace, or declared plugin, lists that marketplace under `allowCrossMarketplaceDependenciesOn`. The first start after upgrading refetches every source once.
+- **BREAKING:** a marketplace entry that names a repository fetches through a source with `auth` only when that source lists the marketplace under `allowMarketplaces`; add it there to keep a private marketplace's entries.
 
 ### Fixed
 

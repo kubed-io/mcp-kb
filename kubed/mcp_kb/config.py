@@ -214,6 +214,18 @@ class SourceConfig(Strict):
     auth: BasicAuth | None = None
     cache: Literal["snapshot", "live"] = "snapshot"
     refresh: str | None = Field(default=None, pattern=REFRESH)
+    # Left out of a dump when empty: the key is refused wherever it is written
+    # on a source it means nothing on, so a dump that wrote [] would not load.
+    allow_marketplaces: list[str] = Field(
+        default_factory=list,
+        alias="allowMarketplaces",
+        exclude_if=lambda allowed: not allowed,
+        description=(
+            "On a git source with auth: the marketplaces, by their configured"
+            " name, whose entries may fetch through it. A marketplace not listed"
+            " here has its entries fetch through another source, or not at all."
+        ),
+    )
 
     @field_validator("name")
     @classmethod
@@ -265,6 +277,21 @@ class SourceConfig(Strict):
             msg = f"cache: live needs a webdav source, not {self.backend}"
             raise ValueError(msg)
         return self
+
+    @model_validator(mode="after")
+    def _allowance_needs_a_credential(self) -> SourceConfig:
+        # SRC-3: refused whenever it is written, [] included, so the key has
+        # one meaning: who may fetch with this source's credential (SRC-58).
+        if "allow_marketplaces" in self.model_fields_set and (
+            self.backend != "git" or self.auth is None
+        ):
+            raise ValueError("allowMarketplaces needs a git source with auth")
+        return self
+
+    def may_be_used_by(self, marketplace: str) -> bool:
+        """Whether a marketplace, by its configured name, may use this source
+        (SRC-58)."""
+        return self.auth is None or marketplace in self.allow_marketplaces
 
     @property
     def backend(self) -> str:
@@ -628,16 +655,24 @@ class Config(Strict):
 
     @model_validator(mode="after")
     def _allowances_name_marketplaces(self) -> Config:
-        """Every allowance names a declared marketplace (LIB-49), as LIB-3
-        checks a library's: a typo in one is a dependency quietly refused."""
+        """Every allowance names a declared marketplace (LIB-49, SRC-3), as
+        LIB-3 checks a library's: a typo in one is a marketplace quietly
+        refused."""
         markets = [market.name for market in self.marketplaces]
         names = ", ".join(markets) or "none"
         allowing = [
-            *(("marketplace", m) for m in self.marketplaces),
-            *(("plugin", p) for p in self.plugins),
+            *(
+                ("marketplace", m, m.allow_cross_marketplace_dependencies_on)
+                for m in self.marketplaces
+            ),
+            *(
+                ("plugin", p, p.allow_cross_marketplace_dependencies_on)
+                for p in self.plugins
+            ),
+            *(("source", s, s.allow_marketplaces) for s in self.sources),
         ]
-        for kind, holder in allowing:
-            for allowed in holder.allow_cross_marketplace_dependencies_on:
+        for kind, holder, allowance in allowing:
+            for allowed in allowance:
                 if allowed not in markets:
                     msg = (
                         f"{kind} {holder.name}: no marketplace named "
