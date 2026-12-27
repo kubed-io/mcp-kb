@@ -261,7 +261,7 @@ in `30s`, `5m`, `1h`).
 | `allowMarketplaces` on a source that is not git, or has no `auth` | `allowMarketplaces needs a git source with auth` (SRC-58) |
 | an `allowMarketplaces` item that is no declared marketplace's configured `name` | `source <name>: no marketplace named '<x>' is declared; declared marketplaces: <names>` |
 
-**SRC-58.** *(proposed)* A git source whose `auth` is set may list `allowMarketplaces`: the
+**SRC-58.** A git source whose `auth` is set may list `allowMarketplaces`: the
 configured names (LIB-41) of the marketplaces whose entries may fetch through it (LIB-44). A
 marketplace **may use** a source that has no `auth`, or one whose `allowMarketplaces` lists it.
 The default is `[]`, so no marketplace's entries fetch through a source with `auth`, the entries of

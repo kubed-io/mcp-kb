@@ -659,3 +659,100 @@ def test_an_own_source_that_does_not_fit_falls_back(tmp_path):
     )
 
     assert [p.fetch.key for p in catalog.plugins] == ["pub://org/x"] * 3
+
+
+# -- who may use a source with auth (SRC-58, LIB-50, LIB-51) --------------------
+
+AUTH = {"username": "x-access-token", "password": {"env": "TOKEN"}}
+TALENT = [{"name": "talent", "source": "file:///srv/talent"}]
+REFUSED = "no source for github.com may be used by this marketplace"
+
+
+def _private(name="priv", *allowed):
+    source = {"name": name, "url": "git+https://github.com", "auth": AUTH}
+    return {**source, "allowMarketplaces": list(allowed)} if allowed else source
+
+
+def test_a_source_with_auth_serves_no_entry_by_default(tmp_path):
+    """Whatever the catalogue or an entry says (LIB-50), and the reason names
+    the host alone, never the repository or the source (LIB-51)."""
+    theirs = {"allowMarketplaces": ["talent"]}
+    entries = [{**entry, **theirs} for entry in ENTRIES]
+
+    catalog = read_at(
+        tmp_path,
+        f"file://{tmp_path}",
+        entries,
+        listing=theirs,
+        sources=[_private("github-org")],
+    )
+
+    assert catalog.plugins == ()
+    assert catalog.skipped == tuple(
+        {"plugin": name, "reason": REFUSED} for name in "gus"
+    )
+
+
+def test_a_source_with_auth_serves_the_marketplaces_it_lists(tmp_path):
+    catalog = read_at(
+        tmp_path,
+        f"file://{tmp_path}",
+        ENTRIES,
+        sources=[_private("priv", "talent")],
+        marketplaces=TALENT,
+    )
+
+    assert [p.fetch.key for p in catalog.plugins] == ["priv://org/x"] * 3
+
+
+def test_a_private_marketplace_keeps_its_entries_once_allowed(tmp_path):
+    """Its own source is refused it too, until it lists it; a relative entry
+    shares the marketplace's own fetch either way (LIB-50)."""
+    entries = [*ENTRIES, {"name": "r", "source": "./"}]
+
+    refused = read_at(tmp_path, "priv://org/market", entries, sources=[_private()])
+    allowed = read_at(
+        tmp_path,
+        "priv://org/market",
+        entries,
+        sources=[_private("priv", "talent")],
+        marketplaces=TALENT,
+    )
+
+    assert [p.name for p in refused.plugins] == ["r"]
+    assert only(refused).fetch.key == "priv://org/market"
+    assert [s["reason"] for s in refused.skipped] == [REFUSED] * 3
+    assert [p.fetch.key for p in allowed.plugins] == ["priv://org/x"] * 3 + [
+        "priv://org/market"
+    ]
+
+
+def test_a_refused_own_source_falls_back_to_one_the_marketplace_may_use(tmp_path):
+    catalog = read_at(
+        tmp_path,
+        "priv://org/market",
+        ENTRIES,
+        sources=[_private(), {"name": "pub", "url": "git+https://github.com"}],
+    )
+
+    assert [p.fetch.key for p in catalog.plugins] == ["pub://org/x"] * 3
+
+
+def test_the_fallback_passes_a_refusing_source_to_an_allowed_one(tmp_path):
+    catalog = read_at(
+        tmp_path,
+        f"file://{tmp_path}",
+        ENTRIES,
+        sources=[_private("a", "other"), _private("b", "talent")],
+        marketplaces=[*TALENT, {"name": "other", "source": "file:///srv/other"}],
+    )
+
+    assert [p.fetch.key for p in catalog.plugins] == ["b://org/x"] * 3
+
+
+def test_no_fitting_source_keeps_lib19s_reason(tmp_path):
+    gitlab = {"name": "gl", "url": "git+https://gitlab.example.com", "auth": AUTH}
+
+    catalog = read_at(tmp_path, f"file://{tmp_path}", ENTRIES[:1], sources=[gitlab])
+
+    assert skip_reason(catalog) == "no source for github.com is declared"

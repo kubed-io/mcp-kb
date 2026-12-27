@@ -160,7 +160,12 @@ def _plugin(
     if not isinstance(name, str) or not re.fullmatch(NAME, name):
         raise _Skip(f"{name!r} is not a plugin name")
     where, subdir = _where(
-        raw.get("source"), fetch=fetch, address=address, config=config, own=own
+        raw.get("source"),
+        fetch=fetch,
+        address=address,
+        config=config,
+        own=own,
+        market=marketplace.name,
     )
     entry = _components(raw)
     return Plugin(
@@ -190,16 +195,19 @@ def _where(
     address: Address,
     config: Config,
     own: SourceConfig | None,
+    market: str,
 ) -> tuple[Fetch, str]:
     """The fetch and subdir one entry's ``source`` names.
 
     A relative path shares the marketplace's own fetch -- the common case, and
-    what makes a seven-entry catalog one clone. Every other form names a
-    repository, which has to be one of *our* declared sources: a catalog does
-    not get to introduce a host, because a host is where credentials and a
-    refresh interval are configured. The marketplace's own source, when it fits,
-    is the one chosen (LIB-44), so a private marketplace's entries on its host
-    go through the credential it was read with.
+    what makes a seven-entry catalog one clone -- and is never checked (LIB-50).
+    Every other form names a repository, which has to be one of *our* declared
+    sources: a catalog does not get to introduce a host, because a host is
+    where credentials and a refresh interval are configured. A source with
+    ``auth`` serves the entry only when it lists ``market`` (SRC-58), and of the
+    sources that fit and may be used, the marketplace's own is tried first
+    (LIB-44), so a private marketplace's entries on its host go through the
+    credential it was read with once that source lists it.
     """
     if isinstance(source, str):
         return fetch, _join(address.subdir, source)
@@ -212,18 +220,16 @@ def _where(
         repo = source.get("repo")
         if not isinstance(repo, str) or not repo:
             raise _Skip("a github entry needs a repo")
-        declared = _declared(config, "https://github.com", own)
-        if declared is None:
-            raise _Skip("no source for github.com is declared")
+        fitting = _declared(config, "https://github.com", own)
+        declared = _usable(fitting, "github.com", market)
         return _fetch(config, declared, repo, ref), ""
     if kind in ("url", "git-subdir"):
         url = source.get("url")
         if not isinstance(url, str) or not url:
             raise _Skip(f"a {kind} entry needs a url")
-        found = _under(config, url, own)
-        if found is None:
-            raise _Skip(f"no source for {_host(url)} is declared")
-        declared, path = found
+        under = _under(config, url, own)
+        declared = _usable([s for s, _ in under], _host(url), market)
+        path = next(path for source, path in under if source is declared)
         subdir = ""
         if kind == "git-subdir":
             path_in_repo = source.get("path")
@@ -265,38 +271,54 @@ def _host(url: str) -> str:
     return urlsplit(url).hostname or "that url"
 
 
-def _declared(
-    config: Config, url: str, own: SourceConfig | None
-) -> SourceConfig | None:
-    """The git source that *is* this host, e.g. github.com: the marketplace's
-    own when it does, else the first declared one that does."""
-    for source in _candidates(config, own):
-        if source.backend == "git" and _base(source) == url:
+def _usable(fitting: list[SourceConfig], host: str, market: str) -> SourceConfig:
+    """The first source that fits which ``market`` may use (SRC-58).
+
+    Skipped with LIB-19's reason when none fits, and LIB-51's when none may
+    be used: both name the host alone, never the repository or a source,
+    because a catalogue is somebody else's file and ``/health`` is open.
+    """
+    if not fitting:
+        raise _Skip(f"no source for {host} is declared")
+    for source in fitting:
+        if source.may_be_used_by(market):
             return source
-    return None
+    raise _Skip(f"no source for {host} may be used by this marketplace")
+
+
+def _declared(config: Config, url: str, own: SourceConfig | None) -> list[SourceConfig]:
+    """Every git source that *is* this host, e.g. github.com: the marketplace's
+    own first when it does, then the declared ones in config order."""
+    return [
+        source
+        for source in _candidates(config, own)
+        if source.backend == "git" and _base(source) == url
+    ]
 
 
 def _under(
     config: Config, url: str, own: SourceConfig | None
-) -> tuple[SourceConfig, str] | None:
-    """The declared git source this URL sits under, and the path below it.
+) -> list[tuple[SourceConfig, str]]:
+    """Every declared git source this URL sits under, with the path below it.
 
     A trailing ``.git`` goes: it is a spelling of the same repository, and the
     path is what the fetch key is built from -- so a catalogue writing
     ``https://github.com/o/r.git`` shares its clone with a plugin somebody
     declared as ``github://o/r``, instead of cloning it a second time and
-    reporting a second fetch in ``/health``. The marketplace's own source is
-    tried before the rest.
+    reporting a second fetch in ``/health``. The marketplace's own source
+    comes before the rest.
     """
+    found = []
     for source in _candidates(config, own):
         base = _base(source)
         if source.backend == "git" and url.startswith(f"{base}/"):
-            return source, url[len(base) + 1 :].removesuffix(".git")
-    return None
+            found.append((source, url[len(base) + 1 :].removesuffix(".git")))
+    return found
 
 
 def _candidates(config: Config, own: SourceConfig | None) -> list[SourceConfig]:
-    """The sources an entry may go through: the marketplace's own, then config order."""
+    """The sources an entry may go through, in LIB-44's order: the
+    marketplace's own, then config order. Who may use one is ``_usable``'s."""
     return [own, *config.sources] if own is not None else list(config.sources)
 
 
