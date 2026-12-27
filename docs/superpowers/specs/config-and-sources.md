@@ -236,8 +236,9 @@ changes only them rebuilds no fetch. Who gets in is HTTP-23's and HTTP-54's.
 
 ## Sources
 
-**SRC-1.** A source is `name`, `url`, and optionally `auth`, `cache` (`snapshot`, the default, or
-`live`) and `refresh` (matching `^[1-9]\d*[smh]$`, as in `30s`, `5m`, `1h`).
+**SRC-1.** A source is `name`, `url`, and optionally `auth`, *(proposed)* `allowMarketplaces`
+(SRC-58), `cache` (`snapshot`, the default, or `live`) and `refresh` (matching `^[1-9]\d*[smh]$`, as
+in `30s`, `5m`, `1h`).
 
 **SRC-2.** The `url` scheme alone picks the backend:
 
@@ -257,6 +258,29 @@ changes only them rebuilds no fetch. Who gets in is HTTP-23's and HTTP-54's.
 | named `file` | `file://` is built in and could never address it |
 | webdav with no `auth` | |
 | `cache: live` on git or file | |
+| *(proposed)* `allowMarketplaces` on a source that is not git, or has no `auth` | `allowMarketplaces needs a git source with auth` (SRC-58) |
+| *(proposed)* an `allowMarketplaces` item that is no declared marketplace's configured `name` | `source <name>: no marketplace named '<x>' is declared; declared marketplaces: <names>` |
+
+**SRC-58.** *(proposed)* A git source whose `auth` is set may list `allowMarketplaces`: the
+configured names (LIB-41) of the marketplaces whose entries may fetch through it (LIB-44). A
+marketplace **may use** a source that has no `auth`, or one whose `allowMarketplaces` lists it.
+The default is `[]`, so no marketplace's entries fetch through a source with `auth`, the entries of
+the marketplace read through that source included. Only the config allows (LIB-50).
+
+```yaml
+sources:
+- name: github
+  url: git+https://github.com
+- name: github-org
+  url: git+https://github.com
+  auth:
+    username: x-access-token
+    password: {env: GITHUB_TOKEN}
+  allowMarketplaces: [internal]
+marketplaces:
+- name: internal
+  source: github-org://example/marketplace
+```
 
 ## Addresses and fetches
 
