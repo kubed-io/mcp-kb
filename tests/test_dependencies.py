@@ -1,4 +1,5 @@
-"""LIB-34 to LIB-38 and LIB-41: which plugins a library pulls in, and why one did not resolve."""
+"""LIB-34 to LIB-38, LIB-41 and LIB-45 to LIB-48: which plugins a library pulls in,
+and why one did not resolve."""
 
 import json
 from collections import Counter
@@ -33,15 +34,20 @@ from tests.test_assembly import (
 )
 
 
-def _plugin(tmp_path, name, marketplace="m", needs=()):
+def _plugin(tmp_path, name, marketplace="m", needs=(), allows=()):
     """A plugin of `marketplace` (None: declared) needing `needs`, each a
-    name or a (name, marketplace) pair."""
+    name or a (name, marketplace) pair, and allowed to cross to `allows`."""
     deps = tuple(
         Dependency(*n) if isinstance(n, tuple) else Dependency(n) for n in needs
     )
     pid = name if marketplace is None else f"{name}@{marketplace}"
     return pid, fake_plugin(
-        name, tmp_path, id=pid, marketplace=marketplace, dependencies=deps
+        name,
+        tmp_path,
+        id=pid,
+        marketplace=marketplace,
+        dependencies=deps,
+        allows=tuple(allows),
     )
 
 
@@ -143,8 +149,8 @@ def test_a_declared_plugins_bare_name_is_a_declared_plugin(tmp_path):
 def test_a_marketplace_is_named_by_its_configured_or_its_catalogue_name(tmp_path):
     plugins = _index(
         tmp_path,
-        ("a", "m", [("x", "ts")]),
-        ("b", "m", [("x", "talent-show")]),
+        ("a", "m", [("x", "ts")], ["ts"]),
+        ("b", "m", [("x", "talent-show")], ["ts"]),
         ("x", "ts"),
     )
     states = [
@@ -159,7 +165,9 @@ def test_a_marketplace_is_named_by_its_configured_or_its_catalogue_name(tmp_path
 
 
 def test_a_configured_name_never_answers_for_another_catalogue(tmp_path):
-    plugins = _index(tmp_path, ("a", "m", [("x", "m2")]), ("x", "m1"), ("x", "m2"))
+    plugins = _index(
+        tmp_path, ("a", "m", [("x", "m2")], ["m2"]), ("x", "m1"), ("x", "m2")
+    )
     states = [
         MarketplaceState(name="m1", fetch="m1", catalogue_name="m2"),
         MarketplaceState(name="m2", fetch="m2"),
@@ -169,7 +177,9 @@ def test_a_configured_name_never_answers_for_another_catalogue(tmp_path):
 
 
 def test_two_catalogues_sharing_a_name_answer_in_marketplace_order(tmp_path):
-    plugins = _index(tmp_path, ("p", "m", [("x", "shared")]), ("x", "a"), ("x", "b"))
+    plugins = _index(
+        tmp_path, ("p", "m", [("x", "shared")], ["a"]), ("x", "a"), ("x", "b")
+    )
     states = [
         MarketplaceState(name="a", fetch="a", catalogue_name="shared"),
         MarketplaceState(name="b", fetch="b", catalogue_name="shared"),
@@ -185,6 +195,7 @@ def test_each_unresolved_reason(tmp_path):
             "e",
             "m",
             ["gone", ("x", "nowhere"), ("y", "broken"), ("z", "ok")],
+            ["broken", "ok"],
         ),
         ("d", None, ["ghost"]),
     )
@@ -247,6 +258,190 @@ def test_resolve_dependencies_defaults_on():
         {"marketplaces": [{"name": "m", "source": "file:///tmp/m", "library": True}]}
     )
     assert config.served_libraries[0].resolve_dependencies is True
+
+
+# -- which marketplaces a dependency may cross to (LIB-45 to LIB-48) -----------
+
+
+def _refused(asker, dependency, reason):
+    return {"plugin": asker, "dependency": dependency, "reason": reason}
+
+
+def test_a_crossing_needs_an_allowance(tmp_path):
+    states = _states("m", "n")
+    refused = _pull(
+        _pick("a@m"), _index(tmp_path, ("a", "m", [("x", "n")]), ("x", "n")), states
+    )
+    allowed = _pull(
+        _pick("a@m"),
+        _index(tmp_path, ("a", "m", [("x", "n")], ["n"]), ("x", "n")),
+        states,
+    )
+
+    assert refused.plugins == ("a@m",)
+    assert refused.dependencies == {}
+    assert refused.unresolved == (
+        _refused("a@m", "x@n", "marketplace m does not allow dependencies on n"),
+    )
+    assert allowed.plugins == ("a@m", "x@n")
+    assert allowed.unresolved == ()
+
+
+def test_a_pulled_in_plugin_asks_as_itself(tmp_path):
+    """x@n is held to n's allowance, not to m's, which pulled it in (LIB-46)."""
+    states = _states("m", "n", "o")
+
+    def index(n_allows):
+        return _index(
+            tmp_path,
+            ("a", "m", [("x", "n")], ["n", "o"]),
+            ("x", "n", [("y", "o")], n_allows),
+            ("y", "o"),
+        )
+
+    refused = _pull(_pick("a@m"), index(()), states)
+    allowed = _pull(_pick("a@m"), index(["o"]), states)
+
+    assert refused.plugins == ("a@m", "x@n")
+    assert refused.unresolved == (
+        _refused("x@n", "y@o", "marketplace n does not allow dependencies on o"),
+    )
+    assert allowed.plugins == ("a@m", "x@n", "y@o")
+
+
+def test_a_refused_dependency_is_met_by_an_own_pick(tmp_path):
+    plugins = _index(tmp_path, ("a", "m", [("x", "n")]), ("x", "n"))
+
+    pulled = _pull(_pick("a@m", "x@n"), plugins, _states("m", "n"))
+
+    assert pulled.plugins == ("a@m", "x@n")
+    assert pulled.dependencies == {}
+    assert pulled.unresolved == ()
+
+
+@pytest.mark.parametrize("own", [("a@m", "b@l"), ("b@l", "a@m")])
+def test_a_refused_dependency_is_met_by_a_pull_found_before_or_after_it(tmp_path, own):
+    """The same answer in whichever order the two edges are walked (LIB-48)."""
+    plugins = _index(
+        tmp_path,
+        ("a", "m", [("x", "n")]),
+        ("b", "l", [("x", "n")], ["n"]),
+        ("x", "n"),
+    )
+
+    pulled = _pull(_pick(*own), plugins, _states("m", "l", "n"))
+
+    assert pulled.plugins == (*own, "x@n")
+    assert pulled.dependencies == {"x@n": ("b@l",)}
+    assert pulled.unresolved == ()
+
+
+def test_a_declared_plugin_crosses_with_its_own_allowance(tmp_path):
+    """Its bare name on a declared plugin needs none (LIB-45)."""
+    states = _states("m", "n")
+
+    def index(allows):
+        return _index(
+            tmp_path,
+            ("kit", None, ["core", ("x", "n")], allows),
+            ("core", None),
+            ("x", "n"),
+        )
+
+    refused = _pull(_pick("kit"), index(()), states)
+    allowed = _pull(_pick("kit"), index(["n"]), states)
+
+    assert refused.plugins == ("kit", "core")
+    assert refused.unresolved == (
+        _refused("kit", "x@n", "plugin kit does not allow dependencies on n"),
+    )
+    assert allowed.plugins == ("kit", "core", "x@n")
+    assert allowed.unresolved == ()
+
+
+def test_a_pulled_in_declared_plugin_asks_with_its_own_declaration(tmp_path):
+    plugins = _index(
+        tmp_path,
+        ("kit", None, ["core"], ["n"]),
+        ("core", None, [("x", "n")]),
+        ("x", "n"),
+    )
+
+    pulled = _pull(_pick("kit"), plugins, _states("m", "n"))
+
+    assert pulled.plugins == ("kit", "core")
+    assert pulled.unresolved == (
+        _refused("core", "x@n", "plugin core does not allow dependencies on n"),
+    )
+
+
+def test_meeting_is_decided_per_library(tmp_path):
+    plugins = _index(tmp_path, ("a", "m", [("x", "n")]), ("x", "n"))
+    both = Pick(
+        LibraryConfig(name="lib1", plugins=["a@m", "x@n"]), ("a@m", "x@n"), (), None
+    )
+    alone = Pick(LibraryConfig(name="lib2", plugins=["a@m"]), ("a@m",), (), None)
+
+    lib1, lib2 = pull_dependencies([both, alone], plugins, _states("m", "n"))
+
+    assert lib1.unresolved == ()
+    assert lib2.unresolved == (
+        _refused("a@m", "x@n", "marketplace m does not allow dependencies on n"),
+    )
+
+
+def test_the_allowance_reads_the_configured_name_whatever_the_dependency_used(
+    tmp_path,
+):
+    states = [
+        MarketplaceState(name="m", fetch="m"),
+        MarketplaceState(name="n", fetch="n", catalogue_name="talent-show"),
+    ]
+
+    def index(allows):
+        return _index(tmp_path, ("a", "m", [("x", "talent-show")], allows), ("x", "n"))
+
+    refused = _pull(_pick("a@m"), index(()), states)
+    allowed = _pull(_pick("a@m"), index(["n"]), states)
+
+    assert refused.unresolved == (
+        _refused(
+            "a@m", "x@talent-show", "marketplace m does not allow dependencies on n"
+        ),
+    )
+    assert allowed.plugins == ("a@m", "x@n")
+
+
+def test_a_refusal_says_nothing_of_the_marketplace(tmp_path):
+    """Not whether it was read, nor whether it lists the entry (LIB-47)."""
+    plugins = _index(tmp_path, ("a", "m", [("y", "broken"), ("z", "ok")]))
+    states = [
+        MarketplaceState(name="m", fetch="m"),
+        MarketplaceState(name="broken", fetch="broken", error="no catalogue"),
+        MarketplaceState(name="ok", fetch="ok"),
+    ]
+
+    pulled = _pull(_pick("a@m"), plugins, states)
+
+    assert pulled.unresolved == (
+        _refused(
+            "a@m", "y@broken", "marketplace m does not allow dependencies on broken"
+        ),
+        _refused("a@m", "z@ok", "marketplace m does not allow dependencies on ok"),
+    )
+
+
+def test_an_allowance_naming_its_own_marketplace_changes_nothing(tmp_path):
+    plugins = _index(
+        tmp_path, ("a", "m", ["b", ("x", "n")], ["m"]), ("b", "m"), ("x", "n")
+    )
+
+    pulled = _pull(_pick("a@m"), plugins, _states("m", "n"))
+
+    assert pulled.plugins == ("a@m", "b@m")
+    assert pulled.unresolved == (
+        _refused("a@m", "x@n", "marketplace m does not allow dependencies on n"),
+    )
 
 
 # -- the assembly follows them (LIB-2, LIB-4, LIB-42, LIB-44) -------------------
@@ -685,3 +880,53 @@ async def test_the_cap_keeps_own_picks_first(talent):
         "skill://diagrams/other/other-skill/SKILL.md",
         "skill://diagrams/other/other-two/SKILL.md",
     ]
+
+
+# -- a crossing, at boot and after a refresh (LIB-47) ---------------------------
+
+
+def _far(talent, allows=()):
+    """`ts` and a second marketplace `far`, whose one entry, modeling, is on its
+    own repository (so its fetch is `lab://modeling`); drawio needs
+    `modeling@far`, and `ts` allows `allows`."""
+    tmp_path = talent.parent
+    _skill(tmp_path / "modeling", "skills/modeling-skill", "modeling-skill")
+    commit_all(tmp_path / "modeling")
+    _catalog(tmp_path / "far", _elsewhere("modeling", tmp_path))
+    _catalog(talent, _entry("drawio"), _entry("other"))
+    _manifest(talent / "drawio", "drawio", ["modeling@far"])
+    ts = {"name": "ts", "source": f"file://{talent}"}
+    if allows:
+        ts["allowCrossMarketplaceDependenciesOn"] = list(allows)
+    return _config(
+        tmp_path,
+        marketplaces=[ts, {"name": "far", "source": f"file://{tmp_path / 'far'}"}],
+        libraries=[_diagrams()],
+    )
+
+
+async def test_a_refused_dependency_is_never_fetched(talent, monkeypatch):
+    keys = _recording(monkeypatch)
+    kb = KnowledgeBase(_far(talent), talent.parent / "cache")
+
+    assert "lab://modeling" not in keys
+    assert kb.status["plugins"]["modeling@far"]["status"] == "listed"
+    assert await _skills(kb) == [DRAWIO]
+    assert (await _health(kb))["libraries"]["diagrams"]["unresolved"] == [
+        {
+            "plugin": "drawio@ts",
+            "dependency": "modeling@far",
+            "reason": "marketplace ts does not allow dependencies on far",
+        }
+    ]
+    assert "lab://modeling" not in kb.refresh(force=True)
+    assert "lab://modeling" not in keys
+
+
+async def test_an_allowed_dependency_resolves_as_before(talent):
+    kb = KnowledgeBase(_far(talent, ["far"]), talent.parent / "cache")
+
+    library = (await _health(kb))["libraries"]["diagrams"]
+    assert library["dependencies"] == {"modeling@far": ["drawio@ts"]}
+    assert "unresolved" not in library
+    assert await _skills(kb) == [DRAWIO, MODELING]

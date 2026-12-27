@@ -395,7 +395,7 @@ marketplace whose configured `name` is `<m>`, else of the one whose catalogue `n
 **LIB-36.** kb never declares, fetches or reads a marketplace for a dependency. A
 dependency naming a marketplace the config does not declare, an entry its marketplace does not
 list (one whose catalogue could not be read lists none, LIB-12), or a name no declared plugin
-answers to, *(proposed)* or one that crosses marketplaces without being allowed and that LIB-48 does not
+answers to, or one that crosses marketplaces without being allowed and that LIB-48 does not
 meet (LIB-47), is
 **unresolved**: a row `{plugin, dependency, reason}` under the library's
 `unresolved` in `/health`. The plugin that needs it serves. A dependency that fails (PLG-19) is still placed, and
@@ -408,7 +408,7 @@ asked for it, in the order found. A plugin the library picked itself is not list
 **LIB-38.** With `resolveDependencies: false`, dependencies change nothing but what PLG-28
 writes: its notes, and the failure or skip of a value that is not a list.
 
-**LIB-45.** *(proposed)* A dependency **crosses** when the entry it names (LIB-35) belongs to a
+**LIB-45.** A dependency **crosses** when the entry it names (LIB-35) belongs to a
 marketplace other than the asking plugin's own. A marketplace entry's dependency on another
 marketplace's entry crosses, and so does any dependency of a plugin declared under `plugins:` that
 names a marketplace entry. One that crosses is **allowed** only when the asker's marketplace, or
@@ -416,12 +416,12 @@ for a declared plugin its declaration, lists that marketplace's configured `name
 `allowCrossMarketplaceDependenciesOn`, whichever name the dependency used. A dependency that does
 not cross needs no allowance.
 
-**LIB-46.** *(proposed)* A plugin pulled in asks as itself: an entry with its own marketplace's
+**LIB-46.** A plugin pulled in asks as itself: an entry with its own marketplace's
 allowance, a declared plugin with its own declaration's. So each dependency is held to the
 allowance of the plugin that declares it, never to that of the plugin the library picked at the
 start of the chain.
 
-**LIB-47.** *(proposed)* kb never fetches or reads a plugin for a dependency that crosses and is
+**LIB-47.** kb never fetches or reads a plugin for a dependency that crosses and is
 not allowed. That dependency is unresolved (LIB-36), with the reason `marketplace <asker's> does
 not allow dependencies on <m>`, or `plugin <asker> does not allow dependencies on <m>` for a
 declared plugin, both names being configured ones. That reason is given whatever `<m>` lists and
@@ -429,7 +429,7 @@ whether or not its catalogue could be read, so `/health` never tells whether a m
 asker may not use lists an entry. The plugin that asked serves. LIB-48 says when it is not
 unresolved.
 
-**LIB-48.** *(proposed)* A dependency that crosses and is not allowed is met, and is no
+**LIB-48.** A dependency that crosses and is not allowed is met, and is no
 `unresolved` row in that library, when that library holds the plugin it names anyway: one it picked itself (LIB-4),
 or one an allowed dependency pulled in. The answer is the same in whatever order the two are
 found. Meeting it adds nothing to the library's `dependencies` (LIB-37), and the plugin keeps its
