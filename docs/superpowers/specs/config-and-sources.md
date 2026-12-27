@@ -323,15 +323,12 @@ it, is left out of the export. An entry that is not one plain name on every plat
 dots and spaces, holding `/`, `\` or NUL, or starting with a drive such as `C:`) fails the fetch with
 `the tree holds an entry named '<name>'`.
 
-**SRC-15.** *(to go: SRC-59 replaces it)* A git error reporting an authentication replay or an
-authentication requirement is an access refusal ([SRC-41](#startup)).
-
-**SRC-59.** *(proposed)* A git error reporting an authentication replay or an authentication
-requirement is an access refusal ([SRC-41](#startup)) only when the fetch's source has `auth`.
-Through a source without `auth` it is a failed fetch like any other (SRC-39, SRC-45), with the
-error `<fetch>: <doing>: the repository needs credentials the source does not have`, which never
-says whether the repository is private or missing, in place of libgit2's text. So a fetch through
-a source without `auth` never stops the boot, whoever named its repository; only a credential the
+**SRC-59.** A git error reporting an authentication replay or an authentication requirement is an
+access refusal ([SRC-41](#startup)) only when the fetch's source has `auth`. Through a source
+without `auth` it is a failed fetch like any other (SRC-39, SRC-45), with the error
+`<fetch>: <doing>: the repository needs credentials the source does not have`, which never says
+whether the repository is private or missing, in place of libgit2's text. So a fetch through a
+source without `auth` never stops the boot, whoever named its repository; only a credential the
 operator configured, refused, does.
 
 ## webdav

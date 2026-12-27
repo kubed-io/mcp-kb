@@ -352,9 +352,9 @@ def build_fetch(
     between the materialise and the fingerprint is exactly as much "a failed
     fetch is a record, not an exception" as a bad URL is.
 
-    With ``refusal_is_fatal``, a fetch whose server refuses its credentials is
-    the one exception, and ``AccessRefused`` escapes. The cold start asks for
-    that: see ``KnowledgeBase._cold_start``.
+    With ``refusal_is_fatal``, a fetch whose server refuses the credentials its
+    source was configured with is the one exception, and ``AccessRefused``
+    escapes. The cold start asks for that: see ``KnowledgeBase._cold_start``.
     """
     try:
         root = loader.materialise(fetch.key)
