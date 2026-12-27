@@ -693,18 +693,6 @@ def test_a_source_with_auth_serves_no_entry_by_default(tmp_path):
     )
 
 
-def test_a_source_with_auth_serves_the_marketplaces_it_lists(tmp_path):
-    catalog = read_at(
-        tmp_path,
-        f"file://{tmp_path}",
-        ENTRIES,
-        sources=[_private("priv", "talent")],
-        marketplaces=TALENT,
-    )
-
-    assert [p.fetch.key for p in catalog.plugins] == ["priv://org/x"] * 3
-
-
 def test_a_private_marketplace_keeps_its_entries_once_allowed(tmp_path):
     """Its own source is refused it too, until it lists it; a relative entry
     shares the marketplace's own fetch either way (LIB-50)."""

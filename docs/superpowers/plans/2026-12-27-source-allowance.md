@@ -44,9 +44,10 @@ entry before any `Fetch` exists. Nothing above `read_marketplace` changes: a ref
   from `_host` (or `github.com`), never from the entry's path.
 - **Nothing else is checked.** A string `source` keeps the marketplace's own fetch;
   `read_marketplace`'s own address and `plugin_from_config` are untouched (LIB-50).
-- **`config_hash` moves once.** The new field is dumped with its default, so an index written
-  before it is discarded at the first start, which #197's changelog line already says. No test
-  pins the hash's bytes (`tests/test_index.py` compares two hashes), so none changes.
+- **`config_hash` does not move.** The new field is left out of a dump while it is empty
+  (`exclude_if`), so a dumped config reloads and an index written before it is still this config's.
+  Nothing in it can serve a refused entry: a marketplace's plugins are re-read from its
+  `marketplace.json` at every assemble, and a fetch record nothing needs is dropped.
 
 **Tech Stack:** Python ≥3.11, pydantic, pygit2, pytest, ruff.
 

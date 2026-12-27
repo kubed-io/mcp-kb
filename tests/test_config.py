@@ -610,20 +610,6 @@ AUTH = {"username": "x-access-token", "password": {"env": "TOKEN"}}
 PRIVATE = {"name": "org", "url": "git+https://github.com", "auth": AUTH}
 
 
-def test_allow_marketplaces_defaults_to_none():
-    config = Config.model_validate({"sources": [PRIVATE]})
-
-    assert config.sources[0].allow_marketplaces == []
-
-
-def test_allow_marketplaces_names_declared_marketplaces():
-    config = Config.model_validate(
-        {"sources": [{**PRIVATE, ALLOW_MARKETS: ["m"]}], "marketplaces": [MARKET]}
-    )
-
-    assert config.sources[0].allow_marketplaces == ["m"]
-
-
 @pytest.mark.parametrize(
     ("source", "allowed"),
     [
