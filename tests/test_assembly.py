@@ -1514,3 +1514,71 @@ def test_a_change_in_rules_alone_logs_the_library_line(caplog):
             "library x is serving 1 skill, 0 prompts, 0 files, 1 agent and 2 rules",
         )
     ]
+
+
+# -- a source with auth serves only the marketplaces it lists (SRC-58, LIB-51) --
+
+LAB_AUTH = {"username": "x-access-token", "password": {"env": "LAB_TOKEN"}}
+
+
+def _lab(tmp_path):
+    """`lab` with `auth`: libgit2's local transport never asks for it."""
+    return [{"name": "lab", "url": f"git+file://{tmp_path}", "auth": LAB_AUTH}]
+
+
+@pytest.fixture
+def elsewhere(market, tmp_path, monkeypatch):
+    """`obs` lists `lgtm`, relative, and `other`, on another repository."""
+    monkeypatch.setenv("LAB_TOKEN", "unused")
+    _repos(tmp_path, "other")
+    _catalog(
+        market, {"name": "lgtm", "source": "./lgtm"}, _elsewhere("other", tmp_path)
+    )
+    commit_all(market, "other elsewhere")
+    return market
+
+
+REFUSED_OTHER = [
+    {
+        "plugin": "other",
+        "reason": "no source for that url may be used by this marketplace",
+    }
+]
+
+
+async def test_a_refused_entry_is_never_fetched(elsewhere, tmp_path, monkeypatch):
+    """Not at the boot, nor at a refresh; the marketplace's own address and its
+    relative entry are the operator's, and fetch through `lab` (LIB-50)."""
+    keys = _recording(monkeypatch)
+    kb = KnowledgeBase(
+        _config(tmp_path, sources=_lab(tmp_path), **OBS), tmp_path / "cache"
+    )
+    health = await _health(kb)
+
+    assert keys == ["lab://market"]
+    assert health["plugins"]["lgtm@obs"]["status"] == "ok"
+    assert health["marketplaces"]["obs"]["skipped"] == REFUSED_OTHER
+    kb.refresh(force=True)
+    assert "lab://other" not in keys
+
+
+async def test_a_refused_entry_does_not_ride_a_declared_plugins_fetch(
+    elsewhere, tmp_path, monkeypatch
+):
+    """The declared plugin's `source` is never checked (LIB-50); the entry on
+    the same repository is skipped all the same (LIB-51)."""
+    config = _config(
+        tmp_path,
+        sources=_lab(tmp_path),
+        marketplaces=OBS["marketplaces"],
+        plugins=[{"name": "mine", "source": "lab://other"}],
+        libraries=[*OBS["libraries"], {"name": "own", "plugins": ["mine"]}],
+    )
+    keys = _recording(monkeypatch)
+    kb = KnowledgeBase(config, tmp_path / "cache")
+    health = await _health(kb)
+
+    assert keys.count("lab://other") == 1
+    assert health["plugins"]["mine"]["status"] == "ok"
+    assert "other@obs" not in health["plugins"]
+    assert health["marketplaces"]["obs"]["skipped"] == REFUSED_OTHER

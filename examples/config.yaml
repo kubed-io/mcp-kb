@@ -21,6 +21,11 @@ sources:
   # auth:
   #   username: x-access-token
   #   password: {env: GITHUB_TOKEN}
+  #
+  # A marketplace's entries that name a repository then fetch with that
+  # credential only when the marketplace is listed here:
+  #
+  # allowMarketplaces: [grafana]
 
 marketplaces:
 - name: n8n
