@@ -54,7 +54,7 @@ installer's, against whatever image tag it chooses.
 | `kubed/mcp_kb/main.py` | the `mcp-kb` console script: the `serve`/`schema` word, `--help` read off the schema, the `CONFIG` guard, and the run. It parses no item itself |
 | `kubed/mcp_kb/routes.py` | the plain-HTTP surface kb owns: `/reindex`, a `mcp.route` kubed-mcp checks whenever sign-in is set, and its own `/openapi.yaml`, a `custom_route` it never checks (kubed-mcp serves `/health`, `/started` and `/ready`, and answers `/openapi.yaml` with its own document only with `server.openapi` on, when kb registers none) |
 | `kubed/mcp_kb/health.py` | `report()`, the catalogue report, and `CatalogueHealth`, the component that serves it under `components.catalogue` on `/health`. It has no `ready()`: the first snapshot is built before the server exists |
-| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `MarketplaceConfig`, `PluginConfig`, `LibraryConfig`, `Selector`, `BasicAuth` and `EnvRef`, and `Config.served_libraries`, the libraries written out then one per `library: true` marketplace, which every reader of the resolved libraries reads; `Server` and `Telemetry`, kubed-mcp's `server` and `telemetry` sections with kb's defaults and guard; `SECTIONS`; `components()`, a fresh `TokenAuth`, `OidcAuth` and `CatalogueHealth` for each load, the first two bringing kubed-mcp's `auth` and `oidc` sections; `load()`, which hands `SECTIONS` and `components()` to kubed-mcp's `load_config` and refuses a `transport` other than `stdio` or `http`, and `schema()`, which composes `SECTIONS` with the sections `components()` brings |
+| `kubed/mcp_kb/config.py` | the config's sections and `load` — the root `Config` and its `SourceConfig`, `MarketplaceConfig`, `PluginConfig`, `LibraryConfig`, `Selector` and `BasicAuth`, and `Config.served_libraries`, the libraries written out then one per `library: true` marketplace, which every reader of the resolved libraries reads; `Server` and `Telemetry`, kubed-mcp's `server` and `telemetry` sections with kb's defaults and guard; `SECTIONS`; `components()`, a fresh `TokenAuth`, `OidcAuth` and `CatalogueHealth` for each load, the first two bringing kubed-mcp's `auth` and `oidc` sections; `load()`, which hands `SECTIONS` and `components()` to kubed-mcp's `load_config` and refuses a `transport` other than `stdio` or `http`, and `schema()`, which composes `SECTIONS` with the sections `components()` brings |
 | `kubed/mcp_kb/plugins/` | what the config declares and a marketplace publishes, resolved |
 | ⤷ `address.py` | `<source>://<path>[//<subdir>][?ref=]` — `Address`, and the fetch key that makes two plugins one clone |
 | ⤷ `__init__.py` | `Fetch`, `Globs`, `Plugin`, and the resolution of a declared plugin. Imports no FastMCP |
@@ -184,9 +184,10 @@ names with a prefix, and these names are the agent's API.
   derived. The file, its env var and its flag then all set it, and `--help`, the
   schema and the wiki read it off the schema. kubed-mcp's loader reads the
   environment for every item; `main.py` loads, and reads `os.environ` for the
-  `CONFIG` guard alone. `EnvRef.resolve` in `config.py` is still the one other
-  reader — and it resolves a credential where it is declared so it never travels
-  as a plain `str`.
+  `CONFIG` guard alone. No other kb code reads it: a source's credential is one
+  of kubed-mcp's references (`env://NAME`, `file://PATH`), read through
+  `BasicAuth.pair()` at each connect and never in a validator, where a read
+  would fail the load for a reference that may be missing (CFG-27).
 - **A telemetry setting** → kubed-io/quick-mcp's `TelemetrySettings`, never a
   field of kb's. `Telemetry` subclasses kubed-mcp's section for kb's `profiles`
   guard alone, `QuickMCP` reads it off the loaded config, and `config_hash`
@@ -567,8 +568,8 @@ which generation is being served, and has a refresh picked up an edit yet.
   be a supply-chain hole, and "just this one trusted catalogue" is how that
   starts.
 - **A credential never reaches a log, an error, a path on disk, the index,
-  `/health` or a served body.** That holds for the `{env:}` references a
-  source resolves and the sign-in token (CFG-22) alike. A backend is
+  `/health` or a served body.** That holds for the references a source reads
+  and the sign-in token (CFG-22) alike. A backend is
   config-only: no cache path, clone path, WebDAV URL or backend name in a
   served URI, a listing row, a prompt name or a body. A source URL carrying
   its own `user:token@` is refused, and the refusal does not quote it back.

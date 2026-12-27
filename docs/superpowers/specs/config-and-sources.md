@@ -260,7 +260,7 @@ sources:
   url: git+https://github.com
   auth:
     username: x-access-token
-    password: {env: GITHUB_TOKEN}
+    password: env://GITHUB_TOKEN
   allowMarketplaces: [internal]
 marketplaces:
 - name: internal
