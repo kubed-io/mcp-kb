@@ -1,7 +1,10 @@
 """The config file schema: sources, plugins, libraries, and what gets refused."""
 
 import json
+import os
 import re
+import subprocess
+import sys
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -845,12 +848,38 @@ def test_the_env_form_is_refused_with_what_to_write(tmp_path, item):
     assert SECRET not in str(refused.value)
 
 
-def test_a_password_with_another_scheme_is_refused(tmp_path):
-    with pytest.raises(ConfigError) as refused:
-        load_file(write(tmp_path, _auth("me", "vault://x")))
+def test_a_password_with_another_scheme_refuses_the_start(tmp_path):
+    """CFG-25: kubed-mcp refuses it at the start, with exit code 1."""
+    kit = tmp_path / "tree" / "kit" / "skills" / "alpha"
+    kit.mkdir(parents=True)
+    (kit / "SKILL.md").write_text("---\nname: alpha\ndescription: A.\n---\nbody\n")
+    text = (
+        f"sources:\n- name: local\n  url: file://{tmp_path / 'tree'}\n"
+        "- name: bad\n  url: git+https://127.0.0.1:9\n"
+        "  auth:\n    username: me\n    password: vault://pass-text\n"
+        "plugins:\n- name: good\n  source: local://kit\n"
+        "- name: other\n  source: bad://org/repo\n"
+        "libraries:\n- name: lab\n  plugins: [good, other]\n"
+    )
+    cache = tmp_path / "cache"
+    command = [sys.executable, "-m", "kubed.mcp_kb.main", "serve"]
+    command += ["--config-file", str(write(tmp_path, text)), "--cache-dir", str(cache)]
+    environ = {k: v for k, v in os.environ.items() if k != "CONFIG"}
 
-    assert "sources[0].auth.password" in str(refused.value)
-    assert "vault://x" not in str(refused.value)
+    started = subprocess.run(
+        command,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        env=environ,
+        timeout=60,
+    )
+
+    assert started.returncode == 1, started.stderr
+    assert "sources[1].auth.password" in started.stderr
+    assert "pass-text" not in started.stdout + started.stderr
+    cached = [p.read_bytes() for p in cache.rglob("*") if p.is_file()]
+    assert not any(b"pass-text" in body for body in cached)
 
 
 def test_a_username_with_another_scheme_is_its_text(tmp_path):

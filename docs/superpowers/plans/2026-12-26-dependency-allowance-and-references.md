@@ -35,8 +35,8 @@ make.
   PLG-1's and LIB-39's tables, and LIB-36's new cause, all built; and #206's LIB-50 and LIB-51,
   with LIB-15 and LIB-44 reworded.
 - [config-and-sources.md](../specs/config-and-sources.md): #206's SRC-58; #208's SRC-59, in
-  place of the git refusal row it replaces; and CFG-25 to CFG-30, replacing CFG-9, CFG-10, CFG-11
-  and CFG-18's last sentence.
+  place of the git refusal row it replaces; and CFG-25 to CFG-30, replacing the
+  three rows of the `{env: NAME}` type, now gone, and CFG-18's last sentence.
 - [http-and-tools.md](../specs/http-and-tools.md): HTTP-23's outbound credentials.
 
 ## Decisions
@@ -72,14 +72,18 @@ make.
 - **D7. Credentials are kubed-mcp's references (Dr K, #202).** `env://NAME` and `file://PATH`, as
   quick-mcp defines them; kb's `EnvRef`, its `resolve` and `{env: NAME}` go (CFG-25). `{env:
   NAME}` is refused at load with an error that says what to write and quotes nothing it was given
-  (CFG-28, CFG-8). A source's `url` follows nothing (CFG-29).
+  (CFG-28, CFG-8). A source's `url` follows nothing (CFG-29). A password with a scheme no
+  connection reads, such as `vault://…`, loads, and kubed-mcp refuses it when the server starts,
+  before anything is served, with exit code 1, naming the item and never the text (Dr K, on
+  0.18.1; CFG-25). kb does not translate that to 2: the refusal is kubed-mcp's, and #211 brings
+  the connections that read such schemes.
 - **D8. The password stays a reference (Dr K).** Today it MUST be
   `{env:}`, so the config holds no secret; CFG-25 keeps that, and refuses a password written in
   place. kubed-mcp would take one as a secret's text, so kb checks it itself.
 - **D9. A username through a reference is a secret, read at each connect (Dr K).** This replaces
   what #202 says of it. #202 and quick-mcp's design made it a plain item that follows
   references, which quick-mcp reads once at load: a missing env var would then stop the load
-  (today it fails only its fetch, CFG-11), and a rotated one would need a restart. A
+  (it then failed only its fetch), and a rotated one would need a restart. A
   plain-or-secret item, kubed-mcp's third kind, keeps text as written and reads a reference at
   each connect like the password (CFG-25, CFG-26). For a missing one to fail only its source
   (D10), that item has to be able to say its reference may be missing; quick-mcp's CFG-28 first
@@ -227,8 +231,8 @@ and changes other files: `sources/git.py` against #206's `plugins/marketplace.py
 ### Wave 3: #202, A source's `auth` takes references, and the `{env:}` type goes
 
 Makes true: CFG-25 to CFG-30, CFG-27 with a Mismatch line for a file blank at load (D16), and
-HTTP-23 as reworded; takes out CFG-9, CFG-10, CFG-11 and
-CFG-18's last sentence. Starts once both of wave 2 have merged into `issue-203` (#206 changes
+HTTP-23 as reworded; takes out the three rows of the
+`{env: NAME}` type and CFG-18's last sentence. Starts once both of wave 2 have merged into `issue-203` (#206 changes
 `SourceConfig` and its schema, and the other `sources/git.py`) and a kubed-mcp release or
 release candidate has kubed-io/quick-mcp#272, with a `str | SecretStr` item able to say its
 reference may be missing (D9). That is kubed-mcp 0.18.0rc1, which Dr K published for it, and #202
@@ -246,7 +250,7 @@ kubed-io/quick-mcp#274, the quick-mcp epic that made references, with a test tha
   password and a `file://` username each rotated between two connects; a missing password and a
   missing username each failing their fetch alone, at boot and at a refresh, and a blank env var,
   or a file that goes blank after the load, the same; a file blank at load as a strict `xfail`
-  naming kubed-io/quick-mcp#274 (D16); a password written in place, or with another scheme, refused at load; a
+  naming kubed-io/quick-mcp#274 (D16); a password written in place refused at load, and one with another scheme refusing the start with exit code 1 (D7); a
   `file://` source `url` served as a folder, not read as a reference; `{env: NAME}` refused with
   CFG-28's words; no credential in a log line, an error or `/health`.
 - Docs: `AGENTS.md` (the `config.py` layout row, "A new config item" and the credential house

@@ -109,8 +109,9 @@ holding `*`, `?` or `[` with `skills item '<item>' is a folder, not a glob` (PLG
 **CFG-25.** A source's `auth` is `{username, password}`, and either may be written as
 one of kubed-mcp's references: `env://NAME`, the text of the env var `NAME`, or `file://PATH`, the
 trimmed text of the file at `PATH`. `password` MUST be a reference, and is a secret: loading the
-config refuses one written in place, or one with any other scheme, naming the item and never the
-text. `username` is the text as written unless it is an `env://` or a `file://` reference, and a
+config refuses one written in place, naming the item and never the text. A password with a scheme
+no connection reads, such as `vault://…`, is refused when the server starts, before anything is
+served, naming the item and never the text. `username` is the text as written unless it is an `env://` or a `file://` reference, and a
 username read through a reference is a secret too.
 
 ```yaml
@@ -512,6 +513,7 @@ SRC-30's warning covers an index that cannot be written later.
 | Exit code | Cause |
 |---|---|
 | 0 | `mcp-kb schema`, or a normal stop |
+| 1 | a reference with a scheme no connection reads, refused by kubed-mcp at the start ([CFG-25](#credentials)) |
 | 2 | the config is unreadable, not YAML or invalid; or a bad command-line argument, or `CONFIG` is set; or the cache folder of a git or WebDAV source cannot be written ([SRC-55](#startup)) |
 | 3 | a fetch built at boot had its credentials refused |
 
