@@ -438,10 +438,10 @@ inside a skill's address returns what the `_index.md` beside it returns (SKL-17,
 scope admits that `_index.md`. `read_resource` returns the same (TOOL-10). The same holds for the
 folders kubed-mcp serves at `prompt://`, `agent://` and `rule://`. An address with no `_index.md`
 in scope, such as a library that serves only library files (SKL-19) or a folder of library files,
-still fails as SKL-34 says, and an absent or out-of-scope one as SKL-35 says. An address SKL-34
-gives no hint for (one holding `%2F`, or whose `..` climbs past the library), one ending in `/`
-and one with a query read as nothing. `resources/directory/read` is unchanged (SKL-51), and no
-listing gains a row.
+still fails as SKL-34 says, and an absent or out-of-scope one as SKL-35 says. A dotted address
+whose resolved address has an `_index.md` in scope reads that index (SKL-13); one holding `%2F`,
+one ending in `/` and one with a query read as nothing. `resources/directory/read` is unchanged (SKL-51), and no listing gains a
+row.
 
 **SKL-35.** A hint is worked out from the caller's scope. An out-of-scope address, directory or
 not, fails exactly as an absent one does. A read that fails for any other reason keeps its error.

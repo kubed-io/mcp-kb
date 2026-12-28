@@ -362,8 +362,7 @@ rows `resources/list` returns for the same request, each as it is on the wire. I
 descriptions are kubed-mcp's (DLV-6): they teach neither kb's URI grammar nor its scope
 settings.
 
-Unsettled: once kubed-mcp lets a server set the two tools' descriptions, or writes a server's
-instructions into them itself, whether kb sets its own and what they say.
+Unsettled: whether kb sets descriptions of its own on the two tools, and what they say.
 
 **TOOL-10.** `read_resource` takes one argument, `uri`, and reads it through `resources/read`, so
 the same middleware, scope and addressing apply. Text comes back as text, a `text/*` or SVG blob
