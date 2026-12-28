@@ -454,7 +454,10 @@ async def _served(url):
             a: len((await plain.read_resource(a))[0].text)
             for a in ("skill://fruit/_index.md", "skill://tools/_index.md")
         }
-    async with http_client(url, headers={"Kb-Resources": "off"}) as off:
+    async with Client(
+        StreamableHttpTransport(url, headers={"Kb-Resources": "off"}),
+        client_info=types.Implementation(name="Gemini", version="0"),
+    ) as off:
         tools = sum(
             len(t.description)
             for t in await off.list_tools()
