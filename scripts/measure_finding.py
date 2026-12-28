@@ -5,14 +5,29 @@ files that answer it. This module loads the tasks and checks that kb serves ever
 answer, over kb's own MCP URL (never a gateway's):
 
     python scripts/measure_finding.py --url http://127.0.0.1:8000/mcp
+
+Without ``--url`` it starts kb on ``--config`` (``examples/config.yaml``) and stops
+it after. ``--task`` and ``--way`` (each repeatable) pick what runs, ``--repeat``
+how often, ``--model`` the Claude, and ``--json FILE`` keeps the record.
 """
 
 from __future__ import annotations
 
+import argparse
+import asyncio
 import contextlib
+import json
+import os
 import re
-from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+import socket
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from collections.abc import Awaitable, Callable, Iterator, Sequence
+from dataclasses import asdict, dataclass
 from functools import partial
 from pathlib import Path
 from typing import Protocol
@@ -22,7 +37,8 @@ from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
 from kubed.mcp.protocol import MCPError
 
-TASKS = Path(__file__).resolve().parent / "finding" / "tasks.yaml"
+_HERE = Path(__file__).resolve().parent
+TASKS = _HERE / "finding" / "tasks.yaml"
 ANSWER = re.compile(r"skill://.+/SKILL\.md")
 
 WAYS = ("listed", "indexes", "tools")
@@ -153,13 +169,18 @@ def _line(uri: str, name: str, description: str) -> str:
     return f"{uri}: {name} — {' '.join(description.split())}"
 
 
+def _listing(shown: Shown) -> str:
+    """The list ``listed`` puts after the instructions: one line per skill row."""
+    return "\n".join(_line(*row) for row in shown.rows)
+
+
 def handover(way: str, task: Task, shown: Shown) -> Handover:
     """What the model is given in ``way``: a system prompt, the task's text, tools."""
     if way == "tools":
         return Handover(BASE_PROMPT, task.text, shown.tools)
     parts = [BASE_PROMPT, shown.instructions]
     if way == "listed":
-        parts.append("\n".join(_line(*row) for row in shown.rows))
+        parts.append(_listing(shown))
     elif way != "indexes":
         raise ValueError(f"unknown way {way!r}")
     return Handover(PART_SEPARATOR.join(parts), task.text, (READ_TOOL,))
@@ -371,3 +392,245 @@ async def measure(
                         )
                     )
     return runs
+
+
+class _Refused(Exception):
+    """A reason to stop before or during the measure: printed, then exit 2."""
+
+
+_SHOWS = {
+    "listed": ("instructions", "list"),
+    "indexes": ("instructions",),
+    "tools": ("tools",),
+}
+_COUNT = "{} runs: {} tasks × {} ways × {} repeats, model {}"  # noqa: RUF001 - a product
+_STARTUP_SECONDS = 300
+_POLL_SECONDS = 0.2
+_LOG_LINES = 20
+
+
+def _options() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
+    parser.add_argument("--url", help="kb's own MCP URL; without it, kb is started")
+    parser.add_argument(
+        "--config",
+        type=Path,
+        default=_HERE.parent / "examples" / "config.yaml",
+        help="the config kb is started on when there is no --url",
+    )
+    parser.add_argument("--tasks", type=Path, default=TASKS)
+    parser.add_argument("--task", action="append", help="a task's id; repeatable")
+    parser.add_argument("--way", action="append", help=f"one of {', '.join(WAYS)}")
+    parser.add_argument("--repeat", type=int, default=3)
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--json", type=Path, metavar="FILE", help="write the record")
+    return parser
+
+
+def _chosen(args: argparse.Namespace) -> tuple[list[Task], list[str]]:
+    """The tasks and ways ``--task`` and ``--way`` pick, or every one of each."""
+    try:
+        tasks = load_tasks(args.tasks)
+    except SystemExit as error:
+        raise _Refused(str(error)) from None
+    except OSError as error:
+        raise _Refused(
+            f"cannot read the tasks file {args.tasks}: {error.strerror}"
+        ) from None
+    by_id = {t.id: t for t in tasks}
+    for asked, known, kind in (
+        (args.task or [], list(by_id), "task"),
+        (args.way or [], list(WAYS), "way"),
+    ):
+        for name in asked:
+            if name not in known:
+                raise _Refused(
+                    f"unknown {kind} {name}; the {kind}s are {', '.join(known)}"
+                )
+    if args.task:
+        tasks = [by_id[name] for name in dict.fromkeys(args.task)]
+    return tasks, list(dict.fromkeys(args.way or WAYS))
+
+
+def _writable(record: Path) -> None:
+    """Refuse a ``--json`` path whose folder is missing or cannot be written."""
+    folder = record.parent
+    if not folder.is_dir() or not os.access(folder, os.W_OK):
+        raise _Refused(f"cannot write --json {record}: {folder} is no writable folder")
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _tail(log: Path) -> str:
+    return "\n".join(log.read_text(errors="replace").splitlines()[-_LOG_LINES:])
+
+
+@contextlib.contextmanager
+def _started(config: Path) -> Iterator[str]:
+    """kb started on ``config`` in a temporary cache; yields its MCP URL."""
+    with tempfile.TemporaryDirectory(prefix="measure-finding-") as tmp:
+        port = _free_port()
+        log = Path(tmp) / "kb.log"
+        with log.open("wb") as out:
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "kubed.mcp_kb",
+                    "--config-file",
+                    str(config),
+                    "--cache-dir",
+                    str(Path(tmp) / "cache"),
+                    "--transport",
+                    "http",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    str(port),
+                ],
+                stdout=out,
+                stderr=subprocess.STDOUT,
+            )
+            try:
+                out.close()  # kb holds its own copy
+                base = f"http://127.0.0.1:{port}"
+                print(f"started kb at {base}/mcp", file=sys.stderr)
+                deadline = time.monotonic() + _STARTUP_SECONDS
+                while True:
+                    if process.poll() is not None:
+                        raise _Refused(
+                            f"kb exited ({process.returncode}) before it answered; "
+                            f"its log ends:\n{_tail(log)}"
+                        )
+                    try:
+                        with urllib.request.urlopen(f"{base}/health", timeout=2):
+                            break
+                    except OSError:
+                        pass
+                    if time.monotonic() > deadline:
+                        raise _Refused(
+                            f"kb did not answer in {_STARTUP_SECONDS} s; "
+                            f"its log ends:\n{_tail(log)}"
+                        )
+                    time.sleep(_POLL_SECONDS)
+                yield f"{base}/mcp"
+            finally:
+                process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+
+def _lengths(shown: Shown) -> dict:
+    return {
+        "instructions": len(shown.instructions),
+        "list": len(_listing(shown)),
+        "tools": sum(len(t.description) for t in shown.tools),
+        "indexes": shown.indexes,
+    }
+
+
+def _report(ways: list[str], runs: list[Run], lengths: dict) -> None:
+    for way in ways:
+        mine = [r for r in runs if r.way == way]
+        steps = [r.steps for r in mine if r.passed]
+        median = f"{statistics.median(steps):g}" if steps else "-"
+        print(f"{way}: {len(steps)}/{len(mine)} passed, median {median} steps")
+        for part in _SHOWS[way]:
+            print(f"  {part} {lengths[part]} chars")
+    print("library indexes:")
+    for address, length in lengths["indexes"].items():
+        print(f"  {address} {length} chars")
+    print("runs:")
+    for run in runs:
+        outcome = f"passed in {run.steps}" if run.passed else "failed"
+        read = f": {' '.join(run.read)}" if run.read else ""
+        print(f"  {run.task} {run.way} #{run.repeat}: {outcome}{read}")
+
+
+def _commit() -> str | None:
+    """This checkout's commit, or None outside one or without git."""
+    try:
+        done = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=_HERE,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+async def _measure_at(
+    url: str, tasks: list[Task], ways: list[str], repeat: int, model: Model
+) -> tuple[Shown, list[Run]]:
+    try:
+        shown = await fetch_shown(url)
+    except SystemExit as error:
+        raise _Refused(str(error)) from None
+    except RuntimeError as error:
+        # fastmcp's Client raises this for a connection that never came up.
+        raise _Refused(f"nothing answers at {url}: {error}") from None
+    missing = await unserved(url, tasks)
+    if missing:
+        raise _Refused(f"kb at {url} does not serve {' '.join(missing)}")
+    try:
+        runs = await measure(url, tasks, ways, repeat, model, shown)
+    except NoSignIn:
+        raise _Refused(
+            "this machine has no Claude sign-in: sign in to Claude Code, then run "
+            "the measure again"
+        ) from None
+    return shown, runs
+
+
+def main(argv: list[str] | None = None, model: Model | None = None) -> int:
+    """Measure the tasks in the ways; print the report, and write ``--json``."""
+    parser = _options()
+    args = parser.parse_args(argv)
+    try:
+        if args.repeat < 1:
+            raise _Refused(f"--repeat is {args.repeat}; it must be at least 1")
+        tasks, ways = _chosen(args)
+        if args.json:
+            _writable(args.json)
+        if model is None:
+            model = ClaudeModel(args.model)
+        sizes = (len(tasks), len(ways), args.repeat)
+        print(
+            _COUNT.format(sizes[0] * sizes[1] * sizes[2], *sizes, model.id), flush=True
+        )
+        with (
+            contextlib.nullcontext(args.url) if args.url else _started(args.config)
+        ) as url:
+            shown, runs = asyncio.run(_measure_at(url, tasks, ways, args.repeat, model))
+    except _Refused as refusal:
+        print(refusal, file=sys.stderr)
+        return 2
+    lengths = _lengths(shown)
+    _report(ways, runs, lengths)
+    if args.json:
+        record = {
+            "model": model.id,
+            "sdk_version": model.version,
+            "kb_version": shown.version,
+            "commit": _commit(),
+            "repeat": args.repeat,
+            "ways": ways,
+            "lengths": lengths,
+            "runs": [asdict(run) for run in runs],
+        }
+        args.json.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

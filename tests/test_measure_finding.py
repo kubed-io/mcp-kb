@@ -1,6 +1,9 @@
-"""scripts/measure_finding.py: the tasks file and the check that each answer is served."""
+"""scripts/measure_finding.py: the tasks, what each way shows, the runs and the command."""
 
 import asyncio
+import json
+import re
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -12,7 +15,7 @@ from fastmcp.client.transports import StreamableHttpTransport
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
-from tests.conftest import serve_http
+from tests.conftest import http_client, serve_http
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import measure_finding
@@ -38,23 +41,25 @@ def _plugin(base: Path, name: str, skills: list[str]) -> dict:
 
 
 @pytest.fixture(scope="module")
-def kb_url(tmp_path_factory):
+def kb_config(tmp_path_factory):
     """Two libraries: ``fruit`` of two plugins and ``tools`` of one."""
     base = tmp_path_factory.mktemp("plugins")
-    plugins = [
-        _plugin(base, "orchard", ["apple", "pear"]),
-        _plugin(base, "grove", ["fig"]),
-        _plugin(base, "shed", ["spade", "rake"]),
-    ]
-    config = Config.model_validate(
-        {
-            "plugins": plugins,
-            "libraries": [
-                {"name": "fruit", "plugins": ["orchard", "grove"]},
-                {"name": "tools", "plugins": ["shed"]},
-            ],
-        }
-    )
+    return {
+        "plugins": [
+            _plugin(base, "orchard", ["apple", "pear"]),
+            _plugin(base, "grove", ["fig"]),
+            _plugin(base, "shed", ["spade", "rake"]),
+        ],
+        "libraries": [
+            {"name": "fruit", "plugins": ["orchard", "grove"]},
+            {"name": "tools", "plugins": ["shed"]},
+        ],
+    }
+
+
+@pytest.fixture(scope="module")
+def kb_url(tmp_path_factory, kb_config):
+    config = Config.model_validate(kb_config)
     kb = KnowledgeBase(config, tmp_path_factory.mktemp("cache"))
     with serve_http(kb) as url:
         yield url
@@ -367,3 +372,170 @@ def test_importing_the_script_does_not_import_the_sdk():
         [sys.executable, "-c", code], capture_output=True, text=True, check=False
     )
     assert done.returncode == 0, done.stderr
+
+
+_AB = [
+    {"id": "a", "text": "Find apples.", "answers": [_APPLE]},
+    {"id": "b", "text": "Find pears.", "answers": [_PEAR]},
+]
+
+
+def _closed_url() -> str:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    return f"http://127.0.0.1:{port}/mcp"
+
+
+def _main(tmp_path, *argv, model=None, tasks=_AB):
+    """``main`` on a tasks file of ``tasks``, with a stand-in that reads the apple."""
+    return measure_finding.main(
+        ["--tasks", str(_tasks_file(tmp_path, tasks)), *argv],
+        model=model or Scripted([_read(_APPLE)]),
+    )
+
+
+def test_the_first_line_is_the_count_and_the_model(tmp_path, capsys):
+    argv = ["--url", _closed_url(), "--task", "a", "--way", "tools", "--repeat", "2"]
+    assert _main(tmp_path, *argv) == 2
+    assert capsys.readouterr().out == (
+        "2 runs: 1 tasks × 1 ways × 2 repeats, model scripted\n"  # noqa: RUF001
+    )
+
+
+def test_an_unserved_answer_stops_before_any_call(tmp_path, kb_url, capsys):
+    ghost = "skill://fruit/orchard/ghost/SKILL.md"
+    model = Scripted([_read(_APPLE)])
+    tasks = [{"id": "a", "text": "Find it.", "answers": [_APPLE, ghost]}]
+    assert _main(tmp_path, "--url", kb_url, model=model, tasks=tasks) == 2
+    assert capsys.readouterr().err == f"kb at {kb_url} does not serve {ghost}\n"
+    assert model.sessions == []
+
+
+@pytest.mark.parametrize(
+    ("option", "refusal"),
+    [
+        ("--task", "unknown task zz; the tasks are a, b\n"),
+        ("--way", "unknown way zz; the ways are listed, indexes, tools\n"),
+    ],
+    ids=["task", "way"],
+)
+def test_an_unknown_task_or_way_stops_naming_the_known(
+    tmp_path, capsys, option, refusal
+):
+    assert _main(tmp_path, "--url", _closed_url(), option, "zz") == 2
+    assert capsys.readouterr() == ("", refusal)
+
+
+def test_a_url_nothing_answers_on_stops_cleanly(tmp_path, capsys):
+    url = _closed_url()
+    assert _main(tmp_path, "--url", url) == 2
+    [line] = capsys.readouterr().err.splitlines()
+    assert line.startswith(f"nothing answers at {url}: ")
+
+
+def test_no_sign_in_stops_and_says_so(tmp_path, kb_url, capsys):
+    class SignedOut(Scripted):
+        async def run(self, handover, session):
+            raise measure_finding.NoSignIn("Claude Code is not signed in")
+
+    record = tmp_path / "record.json"
+    argv = ["--url", kb_url, "--json", str(record)]
+    assert _main(tmp_path, *argv, model=SignedOut([])) == 2
+    assert "this machine has no Claude sign-in" in capsys.readouterr().err
+    assert not record.exists()
+
+
+async def _served(url):
+    """kb's text the measure does not own, read by a client of the test's own."""
+    async with http_client(url) as plain:
+        instructions = len(plain.instructions)
+        indexes = {
+            a: len((await plain.read_resource(a))[0].text)
+            for a in ("skill://fruit/_index.md", "skill://tools/_index.md")
+        }
+    async with http_client(url, headers={"Kb-Resources": "off"}) as off:
+        tools = sum(
+            len(t.description)
+            for t in await off.list_tools()
+            if t.name in ("list_resources", "read_resource")
+        )
+    return instructions, tools, indexes
+
+
+def test_the_report_and_the_record(tmp_path, kb_url, capsys):
+    instructions, tools, indexes = asyncio.run(_served(kb_url))
+    listing = len("\n".join(_FIXTURE_LINES))
+    fruit, shed = indexes.values()
+    record = tmp_path / "record.json"
+    model = Scripted([("list_resources", {}), _read(_APPLE)])
+    argv = ["--url", kb_url, "--repeat", "1", "--json", str(record)]
+    assert _main(tmp_path, *argv, model=model) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "6 runs: 2 tasks × 3 ways × 1 repeats, model scripted",  # noqa: RUF001
+        "listed: 1/2 passed, median 2 steps",
+        f"  instructions {instructions} chars",
+        f"  list {listing} chars",
+        "indexes: 1/2 passed, median 2 steps",
+        f"  instructions {instructions} chars",
+        "tools: 1/2 passed, median 2 steps",
+        f"  tools {tools} chars",
+        "library indexes:",
+        f"  skill://fruit/_index.md {fruit} chars",
+        f"  skill://tools/_index.md {shed} chars",
+        "runs:",
+        f"  a listed #1: passed in 2: {_APPLE}",
+        f"  a indexes #1: passed in 2: {_APPLE}",
+        f"  a tools #1: passed in 2: {_APPLE}",
+        f"  b listed #1: failed: {_APPLE}",
+        f"  b indexes #1: failed: {_APPLE}",
+        f"  b tools #1: failed: {_APPLE}",
+    ]
+    data = json.loads(record.read_text())
+    assert isinstance(data.pop("kb_version"), str)
+    assert isinstance(data.pop("commit"), str | None)
+    runs = data.pop("runs")
+    assert data == {
+        "model": "scripted",
+        "sdk_version": None,
+        "repeat": 1,
+        "ways": ["listed", "indexes", "tools"],
+        "lengths": {
+            "instructions": instructions,
+            "list": listing,
+            "tools": tools,
+            "indexes": indexes,
+        },
+    }
+    assert runs[0] == {
+        "task": "a",
+        "way": "listed",
+        "repeat": 1,
+        "calls": [
+            {"name": "list_resources", "arguments": {}, "refused": False},
+            {"name": "read_resource", "arguments": {"uri": _APPLE}, "refused": False},
+        ],
+        "read": [_APPLE],
+        "passed": True,
+        "steps": 2,
+    }
+    assert [(r["task"], r["way"], r["passed"]) for r in runs[1:]] == [
+        ("a", "indexes", True),
+        ("a", "tools", True),
+        ("b", "listed", False),
+        ("b", "indexes", False),
+        ("b", "tools", False),
+    ]
+
+
+def test_config_starts_kb_and_stops_it(tmp_path, kb_config, capsys):
+    config = tmp_path / "config.yaml"
+    config.write_text(yaml.safe_dump(kb_config))
+    argv = ["--config", str(config), "--task", "b", "--way", "tools", "--repeat", "1"]
+    code = _main(tmp_path, *argv)
+    out, err = capsys.readouterr()
+    assert code == 0, err
+    assert "tools: 0/1 passed, median - steps" in out.splitlines()
+    port = int(re.search(r"started kb at http://127\.0\.0\.1:(\d+)/mcp", err)[1])
+    with pytest.raises(ConnectionRefusedError):
+        socket.create_connection(("127.0.0.1", port), timeout=1)
