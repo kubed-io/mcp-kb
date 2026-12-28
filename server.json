@@ -8,12 +8,12 @@
     "url": "https://github.com/kubed-io/mcp-kb",
     "source": "github"
   },
-  "version": "0.4.0",
+  "version": "0.5.0",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "kubed-mcp-kb",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
@@ -37,7 +37,7 @@
     },
     {
       "registryType": "oci",
-      "identifier": "docker.io/kubed/mcp-kb:v0.4.0",
+      "identifier": "docker.io/kubed/mcp-kb:v0.5.0",
       "transport": {
         "type": "stdio"
       },
