@@ -230,8 +230,8 @@ async def test_a_folder_kb_indexes_reads_under_its_index_pattern(
 
 @pytest.mark.xfail(
     strict=True,
-    reason="kubed-mcp 0.19's read observer labels a skill's own address, read as"
-    " its index, by that address",
+    reason="kubed-io/quick-mcp#289: kubed-mcp 0.19's read observer labels a skill's"
+    " own address, read as its index, by that address",
 )
 async def test_a_skills_own_address_is_never_a_label(knowledge_base, reader):
     app = _APPS[knowledge_base]
