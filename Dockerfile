@@ -21,6 +21,8 @@
 # pyproject.toml rather than on every commit. .git is in the build context
 # because setuptools_scm needs it, so `COPY . .` in front of the install
 # invalidated the dependency layer even for a docs-only push.
+# The context also keeps every tracked file, or setuptools_scm reads the tree
+# as edited (.dockerignore says why).
 #
 # The layer cache that makes the ordering pay off is `type=gha`, configured in
 # kubed-io/actions' build-image, which image.yml already calls. It had never
@@ -73,6 +75,10 @@ git config --global --add safe.directory /app
 # layer above and installs only this project. It self-heals if the two ever
 # drift, which `--no-deps` would instead ship as an ImportError.
 pip install --no-cache-dir .
+# On a commit a release tag points at, fail unless this installed that tag's
+# version (HTTP-61). It runs before pip is removed, because it may borrow pip's
+# `packaging`.
+python scripts/check_version.py
 # pip is a build tool, and /opt/venv is copied into the runner WHOLE — so
 # leaving it here ships it, at whatever version happened to be latest that day,
 # into a production image with no use for it. Removing it is also what keeps
