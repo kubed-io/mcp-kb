@@ -452,7 +452,9 @@ def tools_page() -> str:
         _, param, header = reveals[tool.name]
         listed = f"`?{param}=off` or `{header_name(header)}: off`"
         if tool.name in tools_module.RESOURCE_TOOLS:
-            listed += ", or one kubed-mcp knows as VS Code"
+            listed += (
+                ", or one kubed-mcp knows as VS Code, claude.ai or Gemini on the web"
+            )
         sections.append(
             f"""## `{tool.name}`
 

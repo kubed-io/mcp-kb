@@ -137,6 +137,42 @@ def test_a_skill_root_is_a_directory_not_its_instructions(catalogue):
     assert "First skill." in served(catalogue, "skill://flatsource/alpha/SKILL.md")
 
 
+FILES_HINT = (
+    "It is {what}, not a file: read skill://deepsource/_files.md for the files in it."
+)
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "uri",
+    [
+        "skill://flatsource",
+        "skill://deepsource",
+        "skill://deepsource/plugin-a",
+        "skill://flatsource/alpha",
+        "skill://deepsource/plugin-a/gamma",
+    ],
+)
+def test_a_directory_with_an_index_is_hinted_nothing(catalogue, uri):
+    """Its index answers the read (SKL-70), so no miss is left to hint (SKL-34)."""
+    assert catalogue.hint(uri) is None
+
+
+@pytest.mark.unit
+def test_a_folder_of_library_files_names_files_md(catalogue):
+    assert catalogue.hint("skill://deepsource/shared") == FILES_HINT.format(
+        what="a folder"
+    )
+    assert catalogue.hint("skill://deepsource/shared", _tags({"flat"})) is None
+
+
+@pytest.mark.unit
+def test_a_library_of_library_files_alone_names_files_md(skills_dir):
+    files_only = Catalogue(SkillIndex([]), build_library_files(skills_dir))
+    assert files_only.hint("skill://deepsource") == FILES_HINT.format(what="a library")
+    assert files_only.hint("skill://deepsource", Scope("flatsource")) is None
+
+
 def _skill_at(catalogue, address):
     return next(s for s in catalogue.visible_skills() if s.address == address)
 
@@ -364,14 +400,13 @@ def _catalogue_of(skills_dir):
 
 
 def _named(catalogue, uri="skill://flatsource/alpha"):
-    """Whether ``catalogue``'s index, directory and hint name the skill at ``uri``."""
+    """Whether ``catalogue``'s index and directory name the skill at ``uri``."""
     library = uri.rsplit("/", 1)[0]
     index = catalogue.read(f"{library}/_index.md") or ""
     rows = [e.uri for e in catalogue.directory(library) or []]
     return (
         f"{uri}/SKILL.md" in index,
         uri in rows,
-        catalogue.hint(uri) is not None,
     )
 
 
@@ -381,9 +416,9 @@ def test_under_a_prefix_a_skill_past_the_limit_is_in_no_index(skills_dir):
     _describe(skills_dir, "flatsource/alpha", "skill://flatsource " + "x" * 1003)
     catalogue = _catalogue_of(skills_dir)
 
-    assert _named(catalogue) == (True, True, True)
-    assert _named(catalogue.under(*KB)) == (False, False, False)
-    assert _named(catalogue.under(*A)) == (True, True, True)
+    assert _named(catalogue) == (True, True)
+    assert _named(catalogue.under(*KB)) == (False, False)
+    assert _named(catalogue.under(*A)) == (True, True)
 
 
 @pytest.mark.unit
@@ -412,7 +447,7 @@ def test_the_limit_measures_the_description_as_written(skills_dir):
     )
     catalogue = _catalogue_of(skills_dir)
 
-    assert _named(catalogue.under(*KB)) == (False, False, False)
+    assert _named(catalogue.under(*KB)) == (False, False)
 
 
 @pytest.mark.unit

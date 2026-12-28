@@ -180,7 +180,9 @@ def test_the_pygit2_floor_has_the_api_the_git_source_calls():
 def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
     """The floor is the oldest kubed-mcp with what kb counts on, the ceiling a break.
 
-    0.18.0 is the release whose config reads an `env://` or `file://` reference, which a
+    0.19.0 reads a folder's own address as its `_index.md` (SKL-70), which kb's hint
+    is narrowed against, and knows claude.ai and Gemini on the web. 0.18.0 is the
+    release whose config reads an `env://` or `file://` reference, which a
     source's `auth` is written against, and counts a file blank at load as missing (CFG-27).
     0.17.0 is the sign-in, `auth.token` and `oidc`, which kb loads and which close
     `/mcp` and `/reindex`. 0.16.0 is the release that serves a body line that is only an `@` include as the
@@ -204,16 +206,15 @@ def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
     profiles with the image's source and writes .pyroscope.yaml, 0.7.1 keeps a cold
     pod answering while it builds, and 0.7.0 lists one way per Via. 0.5.2 is the
     first release that leaves a skill's hidden files (a `.env`) out, which kb no
-    longer guards itself. Pre-1.0, a minor is a break: 0.19 waits for its owner.
+    longer guards itself. Pre-1.0, a minor is a break: 0.20 waits for its owner.
     """
     data = tomllib.loads(PYPROJECT.read_text())
     pin = next(
         d for d in data["project"]["dependencies"] if d.startswith("kubed-mcp>=")
     )
     floor, ceiling = pin.removeprefix("kubed-mcp>=").split(",")
-    assert _version(floor) >= (0, 18, 0)
-    assert _version(floor) >= (0, 5, 2)
-    assert _version(ceiling.removeprefix("<")) == (0, 19)
+    assert _version(floor) >= (0, 19, 0)
+    assert _version(ceiling.removeprefix("<")) == (0, 20)
     extras = data["project"]["optional-dependencies"]
     assert extras["telemetry"] == ["kubed-mcp[telemetry]"]
     assert "kubed-mcp[telemetry]" in extras["test"]

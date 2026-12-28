@@ -126,7 +126,8 @@ way. Nothing in a prompt file is ever run.
 A skill is something an agent reads, so mcp-kb serves skills as MCP resources, and a client that
 reads resources sees no tools at all. Plenty of clients only call tools, [n8n][]'s MCP Client Tool
 among them. Add `?resources=off` and they get two tools that mirror the resource calls,
-`list_resources` and `read_resource`. [VS Code][] gets them without asking.
+`list_resources` and `read_resource`. [VS Code][], claude.ai and Gemini on the web get them
+without asking.
 
 ```text
 http://localhost:8000/mcp?resources=off
