@@ -179,6 +179,10 @@ draft runs none of them.
 
 The image isn't built on a pull request; the merge build makes it.
 
+A build of a commit a `v*` release tag points at fails unless it installs that tag's version, so a
+local `docker buildx bake` of a tagged commit with uncommitted edits fails. Commit or stash them, or
+build another commit.
+
 When a quality gate is wrong and you aren't, add a rule exclusion with its reason in
 [`.github/zizmor.yml`](.github/zizmor.yml) or `.hadolint.yaml`, never a bare ignore. There is no
 `Makefile`: everything is [`pyproject.toml`](pyproject.toml) plus the scripts in

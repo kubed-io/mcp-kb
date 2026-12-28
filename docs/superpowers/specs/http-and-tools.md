@@ -291,12 +291,12 @@ without that signal.
 `SERVICE_GIT_REF` to the commit it was built from. A build given no commit sets `SERVICE_GIT_REF`
 empty, which is no label. Both are set after the image's last `RUN`.
 
-**HTTP-60.** *(proposed)* An image built from a commit that a release tag `v<version>` points at
+**HTTP-60.** An image built from a commit that a release tag `v<version>` points at
 reports that tag's version, as setuptools_scm reads a tag (`v0.4.0` is `0.4.0`): in `/health`'s `version`, in
 `info.version` (HTTP-20) and in the `serverInfo` its clients get (HTTP-41). The final image holds
 neither `.git` nor `.github/`.
 
-**HTTP-61.** *(proposed)* The image build fails when the commit it builds is one a release tag
+**HTTP-61.** The image build fails when the commit it builds is one a release tag
 `v<version>` points at and the version it installed is not that tag's. A build of any other commit
 checks nothing.
 

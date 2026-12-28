@@ -1,5 +1,11 @@
 # .git is deliberately NOT ignored: setuptools_scm derives the version from it,
 # and the build fails without it.
+#
+# Nor is any other tracked file, .github/ included: setuptools_scm reads a
+# tracked file missing from the context as an edit, and a release build then
+# reports .devN and a date (HTTP-60). .github/ is in the builder's context and
+# never reaches the image, since the runner copies only /opt/venv and the
+# example config. tests/test_packaging.py fails if a line here drops one again.
 .venv/
 venv/
 __pycache__/
@@ -10,5 +16,4 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
-.github/
 *.log
