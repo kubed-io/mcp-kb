@@ -9,6 +9,10 @@ answer, over kb's own MCP URL (never a gateway's):
 Without ``--url`` it starts kb on ``--config`` (``examples/config.yaml``) and stops
 it after. ``--task`` and ``--way`` (each repeatable) pick what runs, ``--repeat``
 how often, ``--model`` the Claude, and ``--json FILE`` keeps the record.
+
+The ways are ``listed``, ``indexes`` and ``tools``. In ``tools`` the client names
+itself ``Gemini`` (``GEMINI``) under ``Kb-Resources: off``; the other two keep
+FastMCP's default name.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import importlib.metadata
 import json
 import os
 import re
@@ -35,13 +40,15 @@ from typing import Protocol
 import yaml
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
-from kubed.mcp.protocol import MCPError
+from kubed.mcp.protocol import MCPError, types
 
 _HERE = Path(__file__).resolve().parent
 TASKS = _HERE / "finding" / "tasks.yaml"
 ANSWER = re.compile(r"skill://.+/SKILL\.md")
 
 WAYS = ("listed", "indexes", "tools")
+# In ``tools`` the client names itself as Gemini on the web does (M7).
+GEMINI = types.Implementation(name="Gemini", version="0")
 BASE_PROMPT = (
     "You are helping a person with the task in their message. A knowledge base of "
     "skills is there for you to read through your tools: find the skill that fits "
@@ -143,7 +150,8 @@ async def fetch_shown(url: str) -> Shown:
             address = f"skill://{library}/_index.md"
             indexes[address] = len((await client.read_resource(address))[0].text)
     async with Client(
-        StreamableHttpTransport(url, headers={"Kb-Resources": "off"})
+        StreamableHttpTransport(url, headers={"Kb-Resources": "off"}),
+        client_info=GEMINI,
     ) as client:
         listed = {t.name: t for t in await client.list_tools()}
     for name in KB_TOOLS:
@@ -365,7 +373,10 @@ async def measure(
     runs: list[Run] = []
     async with (
         Client(StreamableHttpTransport(url)) as plain,
-        Client(StreamableHttpTransport(url, headers={"Kb-Resources": "off"})) as off,
+        Client(
+            StreamableHttpTransport(url, headers={"Kb-Resources": "off"}),
+            client_info=GEMINI,
+        ) as off,
     ):
         sends: dict[str, Send] = {}
         for way in ways:
@@ -620,6 +631,11 @@ def main(argv: list[str] | None = None, model: Model | None = None) -> int:
     if args.json:
         record = {
             "model": model.id,
+            # Not reported over MCP by kubed-mcp 0.18: the one installed beside the
+            # kb this run started, which uses this interpreter.
+            "kubed_mcp_version": None
+            if args.url
+            else importlib.metadata.version("kubed-mcp"),
             "sdk_version": model.version,
             "kb_version": shown.version,
             "commit": _commit(),

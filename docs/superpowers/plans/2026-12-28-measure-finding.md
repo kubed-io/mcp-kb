@@ -5,7 +5,8 @@
 > ([2026-12-28-finding-the-right-skill.md](2026-12-28-finding-the-right-skill.md)) and #218's
 > body. M1 to M6 below are this plan's calls. The epic's agent approved M2 to M5 and the
 > SDK's options on 2026-12-28, and asked that each task list every skill that fits it as
-> well; M1 is that check. Nothing has shipped yet.
+> well; M1 is that check. On 2026-12-28, after Task 5, the epic's agent moved D3: in `tools`
+> the client names itself `Gemini` (M7), and Tasks 2, 3, 5 and 6 below say so.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or skill://ultrapowers/superpowers/executing-plans/SKILL.md to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -67,6 +68,14 @@ check has nothing to run on.
   answer. A listing could leave out a skill the cap cuts (SKL-64), but a read would still find
   it. The model's prompt is the task's text, and its system prompt is the same for every task
   of a way. That way the base text can never hold an answer.
+- **M7. In `tools` the client is `Gemini` (D3, from the epic's agent).** Both the client that
+  fetches `tools/list` and the one that sends `tools/call` give `clientInfo` name `Gemini`
+  (`GEMINI = types.Implementation(name="Gemini", version="0")`), still with `Kb-Resources: off`.
+  The model gets the descriptions that client is given: kubed-mcp's alone on 0.18, and kb's
+  instructions after `read_resource`'s from 0.19 (DLV-26). `listed` and `indexes` keep FastMCP's
+  default name, so resources stay on and Via is `mcp`. kubed-mcp 0.18 does not say its version
+  over MCP, so the record's `kubed_mcp_version` is the one installed beside the kb the measure
+  starts (`importlib.metadata`), and null with `--url`.
 
 ## Global constraints
 
@@ -159,7 +168,7 @@ lives in the test file. It makes its calls in order, the last `together` of them
   - `READ_TOOL = Tool("read_resource", "Read a resource of the knowledge base by its URI.", {"type": "object", "properties": {"uri": {"type": "string"}}, "required": ["uri"]})`.
   - `@dataclass(frozen=True) class Shown: instructions: str; rows: tuple[tuple[str, str, str], ...]; tools: tuple[Tool, ...]; indexes: dict[str, int]; version: str`.
     `rows` holds the skill rows of `resources/list` (uri, name, description). `tools` holds kb's
-    two tools under `Kb-Resources: off`. `indexes` maps each library's `_index.md` address to its
+    two tools under `Kb-Resources: off`, as a client named `Gemini` is given them (M7). `indexes` maps each library's `_index.md` address to its
     length in characters. `version` is kb's `serverInfo.version`.
   - `async def fetch_shown(url: str) -> Shown`.
   - `BASE_PROMPT: str`, exactly: `You are helping a person with the task in their message. A
@@ -174,7 +183,7 @@ tests catch a way that shows the model the wrong thing.
 - [ ] Test `test_tools_way_has_kbs_two_tools_and_no_instructions`: the system prompt is
   `BASE_PROMPT` alone. The tools are `list_resources` and `read_resource`, with descriptions and
   schemas equal to what `tools/list` returns under `Kb-Resources: off`, fetched in the test by
-  its own client.
+  its own client, named `Gemini` as well (M7).
 - [ ] Test `test_listed_and_indexes_differ_by_the_list_alone`: both start with `BASE_PROMPT`
   then the `initialize` instructions, and both have `(READ_TOOL,)`. `listed`'s system prompt is
   `indexes`'s plus one M5 line per skill row, in kb's order.
@@ -184,7 +193,8 @@ tests catch a way that shows the model the wrong thing.
 - [ ] Test `test_shown_measures_each_library_index`: `indexes` has one entry per library of the
   fixture, each the length of that `_index.md` as read.
 - [ ] Implement. `fetch_shown` uses two clients: one with no headers (instructions,
-  `resources/list`, the index reads) and one with `Kb-Resources: off` (`tools/list`). It keeps
+  `resources/list`, the index reads) and one with `Kb-Resources: off` and `clientInfo` name
+  `Gemini` (`tools/list`, M7). It keeps
   rows whose URI starts `skill://` and ends `/SKILL.md`, and refuses with a `SystemExit` if
   `tools/list` lacks either tool. A connection error propagates, for `main` to report.
 - [ ] Run the task's checks.
@@ -229,7 +239,8 @@ tests catch a way that shows the model the wrong thing.
   error result included, a refused call and `list_resources` left out. A run passes on the first
   read of an answer that kb answered without error, and `steps` is that call's place among the
   calls that reached kb. A call in `tools`
-  goes to kb's `tools/call` under `Kb-Resources: off`. `read_resource` in `listed` and
+  goes to kb's `tools/call` under `Kb-Resources: off`, from a client named `Gemini` (M7).
+  `read_resource` in `listed` and
   `indexes` goes to `resources/read`. kb's error text comes back as `(text, True)`.
 - [ ] Run the task's checks.
 
@@ -311,7 +322,8 @@ reads and what the record holds. One test also uses `--config` on a `file://` fi
     instructions in `listed` and `indexes`, the list in `listed`, and the two tools' descriptions
     in `tools`. Each `_index.md`'s length is printed once, since every way reads the same one.
   - for each run, stdout has its task, way, repeat and addresses read, in order.
-  - the `--json` file holds `model`, `sdk_version`, `kb_version`, `commit`, `repeat`, `ways`,
+  - the `--json` file holds `model`, `kubed_mcp_version` (M7), `sdk_version`, `kb_version`,
+    `commit`, `repeat`, `ways`,
     `lengths` and `runs`. `lengths` is `{"instructions": n, "list": n, "tools": n, "indexes":
     {<_index.md address>: n}}`. Each run has `task`, `way`, `repeat`, `calls` (`name`,
     `arguments`, `refused`), `read`, `passed` and `steps`.
@@ -344,8 +356,8 @@ reads and what the record holds. One test also uses `--config` on a `file://` fi
     subscription's or a key's, and the measure stops without one.
   - `python scripts/measure_finding.py` with its options, and that `--url` is kb's own URL.
   - The cost: the count it prints first, each run up to 8 calls, on a shared allowance.
-  - The three ways (D3). The tools reach the model as `mcp__kb__<name>`, where Gemini on the
-    web shows them bare.
+  - The three ways (D3). In `tools` the measure names its client as Gemini on the web does
+    (M7), so the tools reach the model as Gemini's would, under `mcp__kb__<name>`.
   - How to read the numbers, and D6's thresholds. Before and after compare only with the same
     model and repeats (D8).
   - Where the baseline lives.

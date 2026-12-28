@@ -152,7 +152,8 @@ async def test_tools_way_has_kbs_two_tools_and_no_instructions(kb_url):
     shown = await measure_finding.fetch_shown(kb_url)
     handover = measure_finding.handover("tools", _task(), shown)
     async with Client(
-        StreamableHttpTransport(kb_url, headers={"Kb-Resources": "off"})
+        StreamableHttpTransport(kb_url, headers={"Kb-Resources": "off"}),
+        client_info=measure_finding.GEMINI,
     ) as client:
         listed = await client.list_tools()
     assert handover.system_prompt == measure_finding.BASE_PROMPT
@@ -497,6 +498,7 @@ def test_the_report_and_the_record(tmp_path, kb_url, capsys):
     runs = data.pop("runs")
     assert data == {
         "model": "scripted",
+        "kubed_mcp_version": None,
         "sdk_version": None,
         "repeat": 1,
         "ways": ["listed", "indexes", "tools"],
@@ -531,11 +533,14 @@ def test_the_report_and_the_record(tmp_path, kb_url, capsys):
 def test_config_starts_kb_and_stops_it(tmp_path, kb_config, capsys):
     config = tmp_path / "config.yaml"
     config.write_text(yaml.safe_dump(kb_config))
+    record = tmp_path / "record.json"
     argv = ["--config", str(config), "--task", "b", "--way", "tools", "--repeat", "1"]
+    argv += ["--json", str(record)]
     code = _main(tmp_path, *argv)
     out, err = capsys.readouterr()
     assert code == 0, err
     assert "tools: 0/1 passed, median - steps" in out.splitlines()
+    assert isinstance(json.loads(record.read_text())["kubed_mcp_version"], str)
     port = int(re.search(r"started kb at http://127\.0\.0\.1:(\d+)/mcp", err)[1])
     with pytest.raises(ConnectionRefusedError):
         socket.create_connection(("127.0.0.1", port), timeout=1)
