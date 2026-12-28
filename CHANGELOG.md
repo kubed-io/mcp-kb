@@ -25,6 +25,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- `/health` says the catalogue is `degraded` when a library lacks a plugin it should serve.
+- A plugin left out for a conflict is no longer in the library's `plugins`, only its `conflicts`.
+- An `unserved` row in `/health` says its `kind`, `agent` or `prompt`.
+
+### Fixed
+
+- Two plugins of a library with a prompt of one name both serve: the later is `<name>@<plugin>`.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added

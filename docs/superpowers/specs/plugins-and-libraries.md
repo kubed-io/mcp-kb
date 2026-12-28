@@ -376,19 +376,20 @@ later plugin **conflicts** with the claims when:
 
 - one of its skill URIs is, lies inside, or contains a claimed skill URI or library file URI;
 - one of its library file URIs (`skill://<library>/<path>`) is, lies inside, or contains a claimed
-  library file URI or skill URI;
-- one of its prompt names is a claimed prompt name. That one is the plugin layer's refusal
-  (LIB-29), not kb's claim.
+  library file URI or skill URI.
+
+A prompt or an agent whose name is claimed is no conflict: it is renamed (PRM-44, AGT-8).
 
 **LIB-29.** A conflicting plugin serves nothing in that library. The earlier plugin keeps serving,
 and the library's `conflicts` in `/health` maps the later plugin's id to
-`conflict: <uri or prompt name> is already served by plugin '<owner>'`. The same plugin serves
+`conflict: <uri> is already served by plugin '<owner>'`. The library's `plugins` leaves that id
+out, and the catalogue's `status` is `degraded` (HTTP-8). The plugin's own entry keeps its `status`
+and names the library in its `libraries`, which are the ones that hold it. The same plugin serves
 normally in every other library. A failed plugin (PLG-19) claims nothing. A plugin that kubed-mcp's
 plugin layer refuses to add (SKL-58), such as one whose namespace lies inside another plugin's
 skill, or one whose files make a file and a folder at one address (`conflict: folder
 prompt://lib/x.md is a file of plugin lib`), is reported the same way, as `conflict: <reason>`, the
-reason naming no cache path and no credential. A prompt name a plugin earlier in the library serves
-is one such refusal: `conflict: prompt <name> is already served by plugin <owner>`. Its skills,
+reason naming no cache path and no credential. Its skills,
 agents and prompts then read as absent in that library, and the library's `skills`, `agents` and
 `prompts` counts leave them out; its library files still serve.
 

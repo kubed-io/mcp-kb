@@ -218,9 +218,22 @@ with `prompt name 'lib_a b' is not a usable name`, the reason quoting the full n
 PLG-25 gives. Each later one is skipped with the reason `prompt <name> is already served by
 <path>`, quoting the full name: `prompt lib_debug is already served by prompts/debug.md`.
 
-**PRM-44.** Two plugins of one library that yield the same prompt name are a conflict between
-plugins: the plugin layer refuses the later plugin (PLUG-18), reported as LIB-29 says in
-[plugins-and-libraries.md](plugins-and-libraries.md).
+**PRM-44.** A prompt name is unique within a library, as an agent's is (AGT-8 in
+[agents.md](agents.md)). The plugin layer claims names in the order kb adds plugins: library by
+library in config order, and each library's plugins in order (LIB-4), its dependencies last
+(LIB-34). A clash never costs a plugin its other prompts, its skills or its agents (kubed-mcp's
+PLUG-88):
+
+- The first plugin to claim `<name>` keeps it.
+- A later plugin's prompt with that name is served as `<name>@<plugin name>`, at
+  `prompt://<namespace>/<name>@<plugin name>.md`. It is counted, listed, rendered and re-read as any
+  other prompt, and an error that names it uses the served name.
+- The library's `renamed` in `/health` maps `prompt:<name>@<plugin name>` to `<name> is already
+  served by plugin '<owner>'`, `<owner>` being the first claimant's plugin id. The `prompt:` tells
+  it from an agent of the same name, whose key is the served name alone (AGT-8). No served name
+  holds a `:`.
+- When `<name>@<plugin name>` is taken too, or another plugin serves the prompt's address, that
+  prompt alone is not served in that library, and the library's `unserved` lists it (AGT-8).
 
 ## As a resource
 

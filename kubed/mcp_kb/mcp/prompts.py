@@ -17,6 +17,7 @@ base class as ``MCPFilePrompt``, which is what the reader hands the layer.
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from kubed.mcp import Prompt, PromptArgument, ValidationError
@@ -84,7 +85,9 @@ class MCPFilePrompt(Prompt):
                 raise _refused(again) from again
 
     def _filled(self, arguments: dict[str, object] | None) -> str:
-        return self.file.render(arguments)
+        # As served: the file keeps the name it was read with, and a missing
+        # argument's error names the prompt (PRM-44).
+        return replace(self.file, name=self.name).render(arguments)
 
     def _ask(self, exc: MissingArguments) -> InputRequiredPromptResult | None:
         """The missing arguments as one form, or None when nobody can fill it.

@@ -968,19 +968,24 @@ async def test_a_plugin_in_two_libraries_points_at_each_namespace(tmp_path, mode
 def test_a_refused_plugin_adds_no_folder(tmp_path):
     config = market(
         tmp_path,
-        [{"name": "a", "source": "./a"}, {"name": "c", "source": "./c"}],
+        [
+            {"name": "lib", "source": "./main"},
+            {"name": "a", "source": "./a"},
+            {"name": "c", "source": "./c"},
+        ],
         {
+            "main/skills/c/SKILL.md": _skill("c"),
             "a/skills/sa/SKILL.md": _skill("sa"),
             "a/commands/hello.md": CMD,
             "c/skills/sc/SKILL.md": _skill("sc"),
-            "c/commands/hello.md": CMD,
+            "c/commands/other.md": CMD,
         },
     )
     kb = KnowledgeBase(config, tmp_path / "cache")
     server_of(kb)
-    # Both name lib_hello: "c" is refused (LIB-29, PRM-44), so serves no folder.
+    # The folder of "c" is a skill of the main plugin: it serves nothing (LIB-29).
     conflict = kb.status["libraries"]["lib"]["conflicts"]["c@lib"]
-    assert conflict.startswith("conflict: prompt lib_hello is already served by plugin")
+    assert conflict.startswith("conflict: skill://lib/c/sc/SKILL.md is already served")
     assert kb.snapshot.folders()["lib"].prompts == ("lib/a",)
 
 

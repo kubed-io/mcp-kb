@@ -77,8 +77,8 @@ SKIPPED = {
         "an unusable name, a blank description, a name an earlier file of this "
         "plugin already serves, bytes that are not UTF-8), or that kb cannot "
         "read. One row per path; the server's own reason first. A clash with "
-        "another plugin is not listed here: it fails the later plugin in that "
-        "library instead, under the library's `conflicts`."
+        "another plugin is not listed here but under the library: `renamed` or "
+        "`unserved` for a prompt or an agent, `conflicts` for a skill or a file."
     ),
     "items": {
         "type": "object",
@@ -256,7 +256,10 @@ PLUGIN_STATUS = {
         "libraries": {
             "type": "array",
             "items": {"type": "string"},
-            "description": "The libraries that serve this plugin, in config order.",
+            "description": (
+                "The libraries that hold this plugin, in config order. One whose "
+                "`conflicts` names it leaves it out."
+            ),
         },
         "skills": _field(
             "integer",
@@ -327,7 +330,8 @@ LIBRARY_STATUS = {
             "description": (
                 "The plugin ids this library resolved to: its marketplace's "
                 "entries, then its `plugins:`, then its selector's matches, then "
-                "the plugins those depend on."
+                "the plugins those depend on. One left out for a conflict is under "
+                "`conflicts` instead."
             ),
         },
         "categories": {
@@ -355,10 +359,11 @@ LIBRARY_STATUS = {
             "type": "object",
             "additionalProperties": {"type": "string"},
             "description": (
-                "Present when a plugin of this library would serve an address "
-                "or a prompt name an earlier plugin of it already serves. Keyed "
-                "by plugin id; that plugin is not served in this library, and "
-                "serves normally in any other."
+                "Present when a plugin of this library would serve a skill's or a "
+                "file's address an earlier plugin of it already serves, or when "
+                "the plugin layer refuses it. Keyed by plugin id; that plugin is "
+                "not under `plugins`, is not served in this library, and serves "
+                "normally in any other."
             ),
         },
         "dependencies": {
@@ -391,25 +396,29 @@ LIBRARY_STATUS = {
             "type": "object",
             "additionalProperties": {"type": "string"},
             "description": (
-                "Present when a later plugin's agent took "
-                "`<name>@<plugin>`: keyed by the served name, the value says "
-                "who has the short one"
+                "Present when a later plugin's agent or prompt took "
+                "`<name>@<plugin>`: keyed by the served name for an agent and by "
+                "`prompt:` and the served name for a prompt, the value says who "
+                "has the short one."
             ),
         },
         "unserved": {
             "type": "array",
             "description": (
-                "Present when not empty: agents this library does not serve, "
-                "because their renamed name is taken too."
+                "Present when not empty: agents and prompts this library does not "
+                "serve, because their renamed name or their address is taken too."
             ),
             "items": {
                 "type": "object",
-                "required": ["plugin", "path", "reason"],
+                "required": ["plugin", "kind", "path", "reason"],
                 "properties": {
                     "plugin": _field("string", "The plugin id."),
-                    "path": _field(
-                        "string", "The agent file, relative to the plugin root."
-                    ),
+                    "kind": {
+                        "type": "string",
+                        "enum": ["agent", "prompt"],
+                        "description": "What the file is.",
+                    },
+                    "path": _field("string", "The file, relative to the plugin root."),
                     "reason": _field("string", "Why it is not served."),
                 },
             },
@@ -487,7 +496,15 @@ HEALTH = {
         "fetches",
     ],
     "properties": {
-        "status": {"type": "string", "const": "ok"},
+        "status": {
+            "type": "string",
+            "enum": ["ok", "degraded"],
+            "description": (
+                "`degraded` when a library lacks a plugin it should serve: it has "
+                "`conflicts` or an `error`, or a plugin of it is `failed`. The "
+                "answer is 200 either way, and the rest serves."
+            ),
+        },
         "generation": _field(
             "integer", "Rebuilds served since the process started, from 0."
         ),

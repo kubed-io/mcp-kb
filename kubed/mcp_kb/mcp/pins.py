@@ -143,9 +143,9 @@ def _up(snapshot: Snapshot, library: str) -> bool:
     """
     entry = snapshot.status.get("libraries", {}).get(library, {})
     plugins = snapshot.status.get("plugins", {})
-    return any(
-        plugins.get(pid, {}).get("status") == "ok" for pid in entry.get("plugins", ())
-    )
+    # One in conflict loaded, and is in ``conflicts`` instead of ``plugins``.
+    held = (*entry.get("plugins", ()), *entry.get("conflicts", ()))
+    return any(plugins.get(pid, {}).get("status") == "ok" for pid in held)
 
 
 def _serving(snapshot: Snapshot, scope: Scope) -> bool:

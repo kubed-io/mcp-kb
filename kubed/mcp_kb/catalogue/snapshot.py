@@ -1111,6 +1111,7 @@ def _serve_library(
         entry["error"] = lib.error
     if conflicts:
         entry["conflicts"] = conflicts
+        entry["plugins"] = [pid for pid in lib.plugins if pid not in conflicts]
     if lib.dependencies:
         entry["dependencies"] = {k: list(v) for k, v in lib.dependencies.items()}
     if lib.unresolved:
@@ -1228,9 +1229,10 @@ def log_changes(before: dict[str, dict], after: dict[str, dict]) -> None:
     once, with its reason, when it happens -- at boot, where ``before`` is
     empty, and on every rebuild after -- and says nothing while it stays as it
     was. A library says what it serves whenever that count or its error
-    changes, and once each agent it renames or leaves unserved; a plugin says
-    once what it skips and once why it failed; a marketplace says once why its
-    catalogue could not be read (HTTP-53), and nothing of what it skips.
+    changes, and once each agent or prompt it renames or leaves unserved; a
+    plugin says once what it skips and once why it failed; a marketplace says
+    once why its catalogue could not be read (HTTP-53), and nothing of what it
+    skips.
     """
     for key, now_ in after.get("fetches", {}).items():
         was = before.get("fetches", {}).get(key, {})
@@ -1303,16 +1305,19 @@ def log_changes(before: dict[str, dict], after: dict[str, dict]) -> None:
         for pid, message in now_.get("conflicts", {}).items():
             if message != was.get("conflicts", {}).get(pid):
                 log.error("library %s: plugin %s: %s", name, pid, message)
-        for agent, message in now_.get("renamed", {}).items():
-            if message != was.get("renamed", {}).get(agent):
-                log.info("library %s serves agent %s: %s", name, agent, message)
+        for key, message in now_.get("renamed", {}).items():
+            if message != was.get("renamed", {}).get(key):
+                prompt = key.removeprefix("prompt:")
+                kind = "agent" if prompt == key else "prompt"
+                log.info("library %s serves %s %s: %s", name, kind, prompt, message)
         unserved = was.get("unserved", ())
         for row in now_.get("unserved", ()):
             if row not in unserved:
                 log.warning(
-                    "library %s: plugin %s: agent %s is not served: %s",
+                    "library %s: plugin %s: %s %s is not served: %s",
                     name,
                     row["plugin"],
+                    row["kind"],
                     row["path"],
                     row["reason"],
                 )

@@ -407,6 +407,7 @@ async def test_a_real_health_response_matches_the_documented_fields(every_status
         "failed",
         "listed",
     }
+    assert body["status"] == "degraded"
     assert body["plugins"]["deepsource"]["skipped"]
     assert body["plugins"]["clash"]["version"] == "1"
     # I4: `clash` is declared `skills: []`, so the plugin layer never adds it.
@@ -546,7 +547,12 @@ async def test_health_counts_the_agents_and_validates(tmp_path):
 
 
 def test_an_unserved_agent_validates_against_the_library_schema():
-    row = {"plugin": "extra@drawio", "path": "agents/a.md", "reason": "taken"}
+    row = {
+        "plugin": "extra@drawio",
+        "kind": "agent",
+        "path": "agents/a.md",
+        "reason": "taken",
+    }
     library = {
         "description": "d",
         "categories": [],

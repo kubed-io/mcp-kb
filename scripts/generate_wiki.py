@@ -537,7 +537,7 @@ def _schema_fields(spec: dict, model: dict) -> str:
     required = set(model.get("required") or [])
     rows = []
     for name, field in props.items():
-        # A `const` is the type: `status` is the string "ok", not "a string".
+        # A `const` is the type: `status` is the string "error", not "a string".
         fixed = field.get("const")
         kind = f"`{fixed}`" if fixed is not None else type_of(field, link=True)
         mark = "**yes**" if name in required else "no"

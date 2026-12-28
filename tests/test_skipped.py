@@ -11,8 +11,9 @@ visible rather than silently shadowed:
   directory, or whose address a skill before it already has;
 - a prompt whose name a prompt before it already has.
 
-Across two plugins of one library the rule is the one in ``test_conflicts.py``:
-the later plugin fails in that library.
+Across two plugins of one library the rules are the ones in ``test_conflicts.py``
+and ``test_renamed_prompts.py``: a skill or a file fails the later plugin in that
+library, and a prompt is renamed.
 """
 
 import json
@@ -462,21 +463,21 @@ async def test_a_nested_skill_is_no_row_and_no_note(tmp_path, caplog):
 
 
 async def test_a_refused_plugin_counts_no_skills_prompts_or_agents(tmp_path):
-    """I4: a plugin the layer refuses (LIB-29) serves nothing, so counts none."""
+    """I4: a plugin left out for a conflict (LIB-29) serves nothing, so counts none."""
     kb = _plugins(
         tmp_path,
-        {"first": _greeter("a"), "second": _greeter("b")},
-        {"lib": ["first", "second"]},
+        {"lib": _greeter("second"), "second": _greeter("b")},
+        {"lib": ["lib", "second"]},
     )
     health = await _health(kb)
     conflict = health["libraries"]["lib"]["conflicts"]["second"]
-    assert conflict.startswith("conflict: prompt lib_hello")
+    assert conflict.startswith("conflict: skill://lib/second/b/SKILL.md")
     assert _counts(health["plugins"]["second"]) == {
         "skills": 0,
         "prompts": 0,
         "agents": 0,
     }
-    assert _counts(health["plugins"]["first"]) == {
+    assert _counts(health["plugins"]["lib"]) == {
         "skills": 1,
         "prompts": 1,
         "agents": 0,
@@ -505,8 +506,8 @@ async def test_a_plugin_refused_in_one_library_counts_what_another_serves(tmp_pa
     so its counts are what ``solo`` serves of it."""
     kb = _plugins(
         tmp_path,
-        {"first": _greeter("a"), "second": _greeter("b")},
-        {"lib": ["first", "second"], "solo": ["second"]},
+        {"lib": _greeter("second"), "second": _greeter("b")},
+        {"lib": ["lib", "second"], "solo": ["second"]},
     )
     health = await _health(kb)
     assert "second" in health["libraries"]["lib"]["conflicts"]
