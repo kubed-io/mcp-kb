@@ -3,15 +3,17 @@
 > **History.** Proposed for the epic #215, on its branch `issue-215`, read against `main` at
 > kubed-mcp 0.18 (`>=0.18.0,<0.19`), after v0.4.0. The design is the epic's, as Dr K wrote it,
 > with its two filed sub-issues #213 and #214; the calls marked *my call* are this plan's. Each
-> sub-issue writes its own step plan; this one holds the decisions and the order. Nothing has
-> shipped yet.
+> sub-issue writes its own step plan; this one holds the decisions and the order. **Shipped** on
+> `issue-215`: #213 in PR #217 ([plan](2026-12-28-released-image-version.md)), which made
+> HTTP-60 and HTTP-61 true. kubed-mcp 0.19.0 (quick-mcp v0.19.0, holding kubed-io/quick-mcp#283
+> and #284) came out on 2026-12-28, so #214 moved ahead of the mend (D1, D14).
 
 **Goal:** a chat in Claude Code, claude.ai, Antigravity or Gemini on the web gets from a task to
 the right skill in a few reads, and a measure says how many. The image reports its own version.
 
-**Spec:** the *(proposed)* rows in [http-and-tools.md](../specs/http-and-tools.md) (HTTP-60,
-HTTP-61, and the Unsettled note under TOOL-8) and [skills.md](../specs/skills.md) (SKL-70, which
-replaces SKL-34 for every address with an `_index.md`). The mend's rows are written by its sub-issue once the measure has numbers, since
+**Spec:** [http-and-tools.md](../specs/http-and-tools.md) (HTTP-60 and HTTP-61, built by #213,
+and the Unsettled note under TOOL-8, the mend's) and the *(proposed)* SKL-70 in
+[skills.md](../specs/skills.md), which replaces SKL-34 for every address with an `_index.md`. The mend's rows are written by its sub-issue once the measure has numbers, since
 the epic leaves what to change to them.
 
 ## What is known
@@ -32,8 +34,9 @@ not; it decides nothing here.
 
 ## Decisions
 
-- **D1. The order is the epic's (Dr K).** The version fix and the measure first, side by side;
-  then the mend, which needs the measure's numbers; then #214, which waits for quick-mcp.
+- **D1. The order (Dr K's, changed by D14).** The version fix and the measure first, side by
+  side; then #214, built while the measure is, merged once the baseline is in; then the mend,
+  which needs the baseline, and kubed-mcp 0.19 for the tools' words.
 - **D2. The measure is a tool for people, not a check (Dr K).** It calls a model, so it spends a
   shared allowance and its numbers move, and CI runs no model. *My call:* it is `scripts/measure_finding.py`,
   run by one command, and its dependencies are an extra of their own (`measure`) that the image
@@ -49,6 +52,12 @@ not; it decides nothing here.
   - `tools`: no instructions. The model's tools are `list_resources` and `read_resource` as
     `tools/list` gives them with `Kb-Resources: off`, descriptions whole, called through
     `tools/call`, as Gemini on the web has them.
+
+  In `tools` the client's `clientInfo` name is `Gemini`, as Gemini on the web's is, and the model
+  is handed the descriptions `tools/list` gives that client: kubed-mcp's alone on 0.18, with kb's
+  instructions after `read_resource`'s from 0.19 (DLV-26). `listed` and `indexes` keep the
+  client's default name, which kubed-mcp knows as no client, so resources stay on and Via is
+  `mcp`.
 - **D4. The catalogue is the example's (my call).** `examples/config.yaml` pins every
   marketplace to a commit, so a task's answer stays true while the pins do. The script starts kb
   itself on that config, on a free port with a cache of its own, or measures a running server
@@ -86,23 +95,24 @@ not; it decides nothing here.
   `scripts/finding/baseline.json`. A turn with no sign-in to run it leaves both out and says so in
   the pull request; Dr K runs it and commits `baseline.json` on `issue-215` (Dr K), and that
   commit's numbers are the baseline. Before and after are compared only when the model id and the
-  repeats match. The mend's pull request and #214's each give their before and
-  after, run with the same model and repeats. The epic's pull request sums them.
+  repeats match; the record's kubed-mcp version may differ, and for #214 it is meant to. The
+  mend's pull request and #214's each give their before and after, run with the same model and
+  repeats. The epic's pull request sums them.
 - **D9. What the mend may change (Dr K).** kb's instructions (INS-8 to INS-24), the lines and the
   text of kb's indexes and `_files.md` (SKL-17 to SKL-20, and the fixed texts in `uris.py`), and
-  descriptions of kb's own: the libraries' in `examples/config.yaml`, and the instructions'
-  footers. An upstream skill's text, a marketplace's and a plugin's descriptions stay as they
+  descriptions of kb's own: the libraries' in `examples/config.yaml`, the instructions'
+  footers, and kb's own words on the two tools (D14). An upstream skill's text, a marketplace's and a plugin's descriptions stay as they
   are; kb may show a plugin's description where it shows none today. The instructions and the
   indexes get no longer than today unless the numbers show what the added words buy, and the
   mend's pull request gives the lengths beside the scores.
 - **D10. Done means (Dr K):** no way of being shown scores lower than the baseline, and, with
-  #214, `tools` scores clearly higher, as D6 counts them. `tools` need not rise before #214, which alone lets kb
-  word the two tools: it is measured after #214, and that criterion leaves the epic with #214 if
-  #214 leaves (Dr K).
-- **D11. #214 waits (Dr K).** It starts when a quick-mcp release holds kubed-io/quick-mcp#283
-  (a server's own words on the two tools) and kubed-io/quick-mcp#284 (a folder reads as its
-  index); both are open, and v0.18.2 is the latest release. If only #214 is left and that release
-  is not out, the epic's pull request goes to review without it, and #214 leaves the epic.
+  #214, `tools` scores clearly higher, as D6 counts them. `tools` need not rise before #214, whose
+  kubed-mcp 0.19 is what lets the two tools carry kb's words at all: it is measured after #214 and
+  again after the mend, against the baseline taken before #214 merged.
+- **D11. #214 waited for quick-mcp (Dr K).** It could start once a quick-mcp release held
+  kubed-io/quick-mcp#283 (a server's own words on the two tools, DLV-25, and its instructions in
+  `read_resource`'s description for a client known to show none, DLV-26) and kubed-io/quick-mcp#284
+  (a folder reads as its index, `ReadTheIndex`). v0.19.0 holds both.
 - **D12. The version comes from the commit (my call, #213's to settle).** The likeliest fix needs
   no workflow change: `.dockerignore` stops leaving out `.github/`, so git in the builder stage
   sees a clean tree (only `/opt/venv` reaches the runner, so the final image still has no
@@ -114,6 +124,16 @@ not; it decides nothing here.
   on a wiki branch of its own and points `wiki` at it. A pull request that finds the pointer moved
   by a sibling merges the commit `issue-215` points at into its own wiki branch, inside `wiki/`,
   and points `wiki` at that merge.
+- **D14. #214 takes kubed-mcp's words on the two tools; the mend writes kb's (my call, on #214's
+  question).** #214 pins `kubed-mcp>=0.19.0,<0.20` and sets no words of kb's, so the tools keep
+  kubed-mcp's descriptions and Gemini on the web gets kb's instructions in `read_resource`'s
+  (DLV-26). Whether kb sets its own through `mcp.describe_resource_tools` (DLV-25), and what they
+  say, is the mend's, from the numbers, which settles TOOL-8's Unsettled note. #214 is built now,
+  beside the measure, and merged only once `baseline.json` is on `issue-215`, so the baseline
+  is kubed-mcp 0.18's. 0.19 also knows claude.ai (`clientInfo` name `Anthropic/ClaudeAI`, client
+  `claude-ai`) and Gemini on the web (`Gemini`, client `gemini-web`), each with resources off by
+  default, as VS Code is; #214 writes TOOL-2, the tool table's "Listed when" column, INS-1 and
+  INS-15's row for them, with the exact names kubed-mcp matches.
 
 ## Waves
 
@@ -155,43 +175,53 @@ its contract is `CONTRIBUTING.md`'s new section, how to run it and read its numb
 - The `no changelog` label.
 - Overtakes no other open issue.
 
-### Wave 2: Mend what the finding measure shows
+### Wave 2: #214, Take the next quick-mcp
 
-Starts once the measure has merged into `issue-215` and `scripts/finding/baseline.json` is there,
-from the measure's own pull request or from Dr K's commit (D8). Makes true the INS and SKL
-rows it rewords, which it writes first and sends here for approval with the numbers that call for
-them.
+Built now, beside the measure (D14); approved and merged only once `scripts/finding/baseline.json`
+is on `issue-215`. Makes true: SKL-70, and the rows below.
+
+- `pyproject.toml`: `kubed-mcp>=0.19.0,<0.20`. `mcp/resources.py`: kb's own
+  `mcp.add_middleware(NameTheIndex())` goes, since the plugin layer adds `ReadTheIndex` itself,
+  and so does every use of `FolderNotFound`.
+- `NameTheFileToRead` stays outermost and sees only what is still a miss, so `Catalogue.hint`
+  keeps only the `_files.md` cases (a library or a folder of library files with no index), and
+  the skill-directory, library-with-skills and folder-of-skills hints go. SKL-34 and TOOL-12 are
+  reworded to those cases.
+- TOOL-2, the tool table's "Listed when" column, INS-1 and INS-15's row for `claude-ai` and
+  `gemini-web`; TOOL-8 for DLV-26, with its Unsettled note left for the mend (D14).
+- `AGENTS.md`'s "serves nothing" sentence in *The surface*, `catalogue/uris.py`'s module docstring
+  and `NameTheFileToRead`'s; the wiki's `How-It-Works.md` line on a skill's own directory, and the
+  VS Code lines of `Installing.md` and the generated `Tools.md`.
+- Tests: each kind of folder read, plain and behind a prefix, through `resources/read` and
+  `read_resource`; an out-of-scope folder still a plain miss; `resources/directory/read`
+  unchanged; a `Gemini` and an `Anthropic/ClaudeAI` handshake.
+- Its pull request: the measure's `tools` way after, against the baseline (D8, D10), or, with no
+  sign-in in the turn, a line saying Dr K runs it.
+- Renovate's dependency dashboard (#101) may open the same kubed-mcp bump; that pull request is
+  closed in favour of this one, by Dr K.
+- Overtakes no other open issue.
+
+### Wave 3: Mend what the finding measure shows
+
+Starts once #214 and the measure have merged into `issue-215` and `scripts/finding/baseline.json`
+is there, from the measure's own pull request or from Dr K's commit (D8). Makes true the INS, SKL
+and TOOL rows it rewords, which it writes first and sends here for approval with the numbers that
+call for them.
 
 - Likely files: `catalogue/instructions.py`, `catalogue/uris.py` (`_index_body`,
-  `_library_files_body`, `hint`), `examples/config.yaml`'s library descriptions, and the tests that
-  pin their text: `tests/test_instructions.py`, `tests/test_uris.py`, `tests/test_address_space.py`,
-  `tests/test_served_golden.py` with its fixture, and the others that quote an index line.
+  `_library_files_body`), `examples/config.yaml`'s library descriptions, `mcp/tools.py` or a module
+  of its own for kb's words on the two tools if the numbers call for them (D14), and the tests
+  that pin their text: `tests/test_instructions.py`, `tests/test_uris.py`,
+  `tests/test_address_space.py`, `tests/test_served_golden.py` with its fixture, and the others
+  that quote an index line.
 - The wiki pages that quote the instructions or an index; a changelog line for what a person sees
   differently.
 - Its pull request: before and after for each way, and the lengths (D8, D9).
 - Overtakes no other open issue.
 
-### Wave 3: #214, Take the next quick-mcp
-
-Starts when the quick-mcp release D11 names is out; until then it waits, and the epic's pull
-request does not wait for it. Makes true: SKL-70, and settles TOOL-8's Unsettled note.
-
-- `pyproject.toml`: the kubed-mcp range of that release. `mcp/resources.py`: `FolderNotFound` and
-  `NameTheIndex` as quick-mcp renames or removes them, and the middleware kb now adds itself.
-- The two tools' descriptions, if kb sets its own: from the measure's `tools` numbers, before and
-  after (D10).
-- SKL-34 and TOOL-12 reworded to what still fails, and `Catalogue.hint` cut to those cases
-  (a library or a folder of library files alone); `AGENTS.md`'s "serves nothing" sentence in
-  *The surface*, `catalogue/uris.py`'s module docstring and `NameTheFileToRead`'s, and
-  `wiki/How-It-Works.md`'s line on a skill's own directory.
-- Renovate's dependency dashboard (#101) may open the same kubed-mcp bump; that pull request is
-  closed in favour of this one, by Dr K.
-- Overtakes no other open issue.
-
 ## When it is done
 
-The epic's pull request is marked ready once every filed sub-issue has ended; #214 may still be
-waiting then (D11). It is checked against the epic's done-when: an image built from a release tag
+The epic's pull request is marked ready once every filed sub-issue has ended. It is checked against the epic's done-when: an image built from a release tag
 reports that tag's version; the measure runs by one command and its numbers before and after are
 in the pull request; no way scores lower, and with #214 `tools` clearly higher (D10); the instructions and
 the indexes no longer than today unless the numbers say why; and, with #214, a folder's own
@@ -206,3 +236,6 @@ None open.
 - 2026-12-28: proposed, with HTTP-60, HTTP-61 and SKL-70.
 - 2026-12-28: Dr K kept D1 to D13; D7 is Claude through the Agent SDK, on whatever sign-in is
   there; `tools` rises with #214, not before (D10). #213 started; the measure offered.
+- 2026-12-28: #213 shipped in PR #217. kubed-mcp 0.19.0 came out; D14 put #214 before the mend.
+  SKL-70 no longer says a dotted address reads as nothing: it reads as its resolved one does
+  (SKL-13).
