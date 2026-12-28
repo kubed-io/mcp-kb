@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 import yaml
+from fastmcp import Client
+from fastmcp.client.transports import StreamableHttpTransport
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
@@ -124,3 +126,68 @@ async def test_unserved_names_each_missing_answer(tmp_path, kb_url):
         "skill://fruit/orchard/ghost/SKILL.md",
         "skill://tools/grove/fig/SKILL.md",
     ]
+
+
+_FIXTURE_LINES = [
+    "skill://fruit/orchard/apple/SKILL.md: fruit/orchard/apple/SKILL.md — The apple skill.",
+    "skill://fruit/orchard/pear/SKILL.md: fruit/orchard/pear/SKILL.md — The pear skill.",
+    "skill://fruit/grove/fig/SKILL.md: fruit/grove/fig/SKILL.md — The fig skill.",
+    "skill://tools/shed/rake/SKILL.md: tools/shed/rake/SKILL.md — The rake skill.",
+    "skill://tools/shed/spade/SKILL.md: tools/shed/spade/SKILL.md — The spade skill.",
+]
+
+
+def _task(text: str = "Find the skill for pears.") -> "measure_finding.Task":
+    return measure_finding.Task("t", text, ("skill://fruit/orchard/pear/SKILL.md",))
+
+
+async def test_tools_way_has_kbs_two_tools_and_no_instructions(kb_url):
+    shown = await measure_finding.fetch_shown(kb_url)
+    handover = measure_finding.handover("tools", _task(), shown)
+    async with Client(
+        StreamableHttpTransport(kb_url, headers={"Kb-Resources": "off"})
+    ) as client:
+        listed = await client.list_tools()
+    assert handover.system_prompt == measure_finding.BASE_PROMPT
+    assert [t.name for t in handover.tools] == ["list_resources", "read_resource"]
+    assert handover.tools == tuple(
+        measure_finding.Tool(t.name, t.description, t.input_schema) for t in listed
+    )
+
+
+async def test_listed_and_indexes_differ_by_the_list_alone(kb_url):
+    shown = await measure_finding.fetch_shown(kb_url)
+    listed = measure_finding.handover("listed", _task(), shown)
+    indexes = measure_finding.handover("indexes", _task(), shown)
+    head = measure_finding.BASE_PROMPT + "\n\n" + shown.instructions
+    assert shown.instructions.startswith("[fruit]\nSkills: skill://fruit/_index.md")
+    assert indexes.system_prompt == head
+    assert listed.system_prompt == head + "\n\n" + "\n".join(_FIXTURE_LINES)
+    assert listed.tools == indexes.tools == (measure_finding.READ_TOOL,)
+
+
+async def test_the_prompt_is_the_task_and_the_base_holds_no_answer(kb_url):
+    shown = await measure_finding.fetch_shown(kb_url)
+    task = _task()
+    answer = task.answers[0]
+    assert "pear" not in measure_finding.BASE_PROMPT
+    assert "skill://" not in measure_finding.BASE_PROMPT
+    for way in measure_finding.WAYS:
+        handover = measure_finding.handover(way, task, shown)
+        assert handover.prompt == task.text
+    for way in ("indexes", "tools"):
+        handover = measure_finding.handover(way, task, shown)
+        everything = handover.system_prompt + repr(handover.tools)
+        assert answer not in everything
+        assert "pear" not in everything
+
+
+async def test_shown_measures_each_library_index(kb_url):
+    shown = await measure_finding.fetch_shown(kb_url)
+    async with Client(StreamableHttpTransport(kb_url)) as client:
+        fruit = (await client.read_resource("skill://fruit/_index.md"))[0].text
+        tools = (await client.read_resource("skill://tools/_index.md"))[0].text
+    assert shown.indexes == {
+        "skill://fruit/_index.md": len(fruit),
+        "skill://tools/_index.md": len(tools),
+    }
