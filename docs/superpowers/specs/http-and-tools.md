@@ -330,11 +330,13 @@ kubed-mcp names its client one that reads no resources (DLV-15): `vscode`, `clau
 `gemini-web`. It names it by `Kb-Client`, `X-MCP-Client` or `?client=`, in that order; else by a
 `clientInfo.name` starting `Visual Studio Code` (`vscode`), `Anthropic/ClaudeAI` (`claude-ai`) or
 `Gemini` (`gemini-web`), matched with case, the longest prefix winning, so
-`gemini-cli-mcp-client` is no `Gemini`; else, with no `clientInfo`, by a `User-Agent` whose first
-product is `Claude-User` (`claude-ai`), or, as a last guess, `Google` (`gemini-web`), matched
-without case. That client is taken to declare resources off, and sees the resource pair. A client
-that names itself otherwise (`?client=foo`) is not, whatever its `clientInfo`. A resources setting
-the request sends beats the known client, in TOOL-4's order.
+`gemini-cli-mcp-client` is no `Gemini`; else, when its `clientInfo` matches no client kubed-mcp
+knows or it sends none, by a `User-Agent` whose first product is `Claude-User` (`claude-ai`);
+else, only when it sends no `clientInfo`, by one whose first product is `Google` (`gemini-web`),
+a last guess. Products are matched without case, and a gateway's own `clientInfo` (a name starting
+`agentgateway`) counts as none. That client is taken to declare resources off, and sees the
+resource pair. A client that names itself otherwise (`?client=foo`) is not, whatever its
+`clientInfo`. A resources setting the request sends beats the known client, in TOOL-4's order.
 
 **TOOL-3.** `off`, `false`, `0`, `no` and `none` declare resources off, and `on`, `true`, `1` and
 `yes` on, ignoring case and surrounding space. Any other value is passed over for the next source

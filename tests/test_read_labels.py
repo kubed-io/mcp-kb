@@ -88,6 +88,15 @@ KINDS = [
     ),
 ]
 
+# Strict, so the release that fixes it turns this red until the marker is gone.
+FOLDER_LABEL_FAULT = pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="kubed-io/quick-mcp#289: kubed-mcp 0.19 labels a folder's own address,"
+    " read as its index, by that address. Fixed by kubed-io/quick-mcp#290, not yet"
+    " released: when kb's floor is raised to that release, remove this marker",
+)
+
 
 @pytest.fixture(scope="session")
 def reader():
@@ -107,9 +116,17 @@ def reader():
 @pytest.fixture
 def knowledge_base(skills_dir, tmp_path, reader):
     """A knowledge base whose app has ``telemetry.otel`` on, as ``server_of`` returns it."""
-    loaded = load_config(
-        sections=SECTIONS, config=[make_config(skills_dir), Telemetry(otel=True)]
-    )
+    yield from _telemetered(make_config(skills_dir), tmp_path)
+
+
+@pytest.fixture
+def prompted(skills_dir, prompts_dir, tmp_path, reader):
+    """``knowledge_base`` with the libraries' prompts too."""
+    yield from _telemetered(make_config(skills_dir, prompts_dir), tmp_path)
+
+
+def _telemetered(config, tmp_path):
+    loaded = load_config(sections=SECTIONS, config=[config, Telemetry(otel=True)])
     kb = KnowledgeBase(loaded.config, tmp_path / "cache")
     _APPS[kb] = create_app(kb, loaded=loaded)
     yield kb
@@ -228,11 +245,7 @@ async def test_a_folder_kb_indexes_reads_under_its_index_pattern(
     assert await _labels(reader, reads) == {LIBRARY_INDEX: 1, FOLDER_INDEX: 1}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="kubed-io/quick-mcp#289: kubed-mcp 0.19's read observer labels a skill's"
-    " own address, read as its index, by that address",
-)
+@FOLDER_LABEL_FAULT
 async def test_a_skills_own_address_is_never_a_label(knowledge_base, reader):
     app = _APPS[knowledge_base]
 
@@ -241,6 +254,17 @@ async def test_a_skills_own_address_is_never_a_label(knowledge_base, reader):
             assert (await client.read_resource("skill://flatsource/alpha"))[0].text
 
     assert "skill://flatsource/alpha" not in await _labels(reader, reads)
+
+
+@FOLDER_LABEL_FAULT
+async def test_a_prompt_folders_address_is_never_a_label(prompted, reader):
+    app = _APPS[prompted]
+
+    async def reads():
+        async with Client(app.server) as client:
+            assert (await client.read_resource("prompt://flatsource"))[0].text
+
+    assert "prompt://flatsource" not in await _labels(reader, reads)
 
 
 async def test_a_read_after_a_miss_is_labelled_by_its_own_kind(knowledge_base, reader):

@@ -626,6 +626,7 @@ async def test_vs_code_can_turn_the_resource_pair_off(server_url):
 GEMINI = types.Implementation(name="Gemini", version="1")
 CLAUDE_AI = types.Implementation(name="Anthropic/ClaudeAI", version="1")
 GEMINI_CLI = types.Implementation(name="gemini-cli-mcp-client", version="1")
+UNKNOWN = types.Implementation(name="t", version="1")
 READ_SENTENCE = "Read one resource by its URI, as resources/read does."
 TOOLS_FOOTER = "Read these with read_resource."
 RESOURCES_FOOTER = (
@@ -671,8 +672,19 @@ async def test_under_local_gemini_on_the_web_gets_the_bare_description(server_ur
 
 
 @pytest.mark.integration
-async def test_claude_ai_gets_the_pair_and_the_tools_footer(server_url):
-    instructions, tools = await _seen(server_url, PIN, CLAUDE_AI)
+@pytest.mark.parametrize(
+    ("headers", "client_info"),
+    [
+        (PIN, CLAUDE_AI),
+        # TOOL-2: the User-Agent answers when the clientInfo is not a known one.
+        ({**PIN, "User-Agent": "Claude-User/1.0"}, UNKNOWN),
+    ],
+    ids=["client-info", "user-agent"],
+)
+async def test_claude_ai_gets_the_pair_and_the_tools_footer(
+    server_url, headers, client_info
+):
+    instructions, tools = await _seen(server_url, headers, client_info)
     assert sorted(tools) == ["list_resources", "read_resource"]
     assert instructions.endswith(TOOLS_FOOTER)
     assert tools["read_resource"] == READ_SENTENCE
