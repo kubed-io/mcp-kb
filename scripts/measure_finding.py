@@ -10,9 +10,11 @@ answer, over kb's own MCP URL (never a gateway's):
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
+from typing import Protocol
 
 import yaml
 from fastmcp import Client
@@ -160,3 +162,139 @@ def handover(way: str, task: Task, shown: Shown) -> Handover:
     elif way != "indexes":
         raise ValueError(f"unknown way {way!r}")
     return Handover(PART_SEPARATOR.join(parts), task.text, (READ_TOOL,))
+
+
+CAP = 8
+Send = Callable[[str, dict], Awaitable[tuple[str, bool]]]
+
+
+@dataclass(frozen=True)
+class Call:
+    name: str
+    arguments: dict
+    refused: bool = False
+
+
+class Session:
+    """One run's route to kb, and the record of its calls. The cap is kept here."""
+
+    def __init__(self, send: Send):
+        self._send = send
+        self.calls: list[Call] = []
+        self._errors: list[bool] = []
+        self.done = False
+
+    async def call(self, name: str, arguments: dict) -> tuple[str, bool]:
+        # Decided and recorded before any await: calls made together cannot pass it.
+        if sum(not c.refused for c in self.calls) >= CAP:
+            self.done = True
+            self.calls.append(Call(name, arguments, refused=True))
+            self._errors.append(True)
+            return f"The cap of {CAP} calls is reached; no more calls are made.", True
+        index = len(self.calls)
+        self.calls.append(Call(name, arguments))
+        self._errors.append(True)  # an error until send returns
+        text, is_error = await self._send(name, arguments)
+        self._errors[index] = is_error
+        return text, is_error
+
+
+class Model(Protocol):
+    id: str
+    version: str | None
+
+    async def run(self, handover: Handover, session: Session) -> None: ...
+
+
+@dataclass
+class Run:
+    task: str
+    way: str
+    repeat: int
+    calls: list[Call]
+    read: list[str]
+    passed: bool
+    steps: int | None
+
+
+def _score(task: Task, session: Session) -> tuple[list[str], bool, int | None]:
+    read: list[str] = []
+    passed, steps = False, None
+    made = [
+        (c, e)
+        for c, e in zip(session.calls, session._errors, strict=True)
+        if not c.refused
+    ]
+    for place, (call, is_error) in enumerate(made, 1):
+        if call.name != "read_resource":
+            continue
+        uri = call.arguments.get("uri")
+        read.append(uri)
+        if steps is None and not is_error and uri in task.answers:
+            passed, steps = True, place
+    return read, passed, steps
+
+
+def _text(result) -> str:
+    return "\n".join(getattr(item, "text", "") for item in result.content)
+
+
+async def _tools_send(client: Client, offered: set[str], name: str, arguments: dict):
+    if name not in offered:
+        return f"Unknown tool {name!r}.", True
+    try:
+        result = await client.call_tool(name, arguments, raise_on_error=False)
+    except MCPError as error:
+        return str(error), True
+    return _text(result), bool(result.is_error)
+
+
+async def _resources_send(client: Client, name: str, arguments: dict):
+    if name != "read_resource":
+        return f"Unknown tool {name!r}.", True
+    try:
+        contents = await client.read_resource(arguments.get("uri", ""))
+    except (MCPError, ValueError) as error:
+        return str(error), True
+    return "\n".join(getattr(c, "text", "") for c in contents), False
+
+
+async def measure(
+    url: str,
+    tasks: list[Task],
+    ways: list[str],
+    repeat: int,
+    model: Model,
+    shown: Shown,
+) -> list[Run]:
+    """Run ``model`` ``repeat`` times on each task in each way, and score each run."""
+    runs: list[Run] = []
+    async with (
+        Client(StreamableHttpTransport(url)) as plain,
+        Client(StreamableHttpTransport(url, headers={"Kb-Resources": "off"})) as off,
+    ):
+        sends: dict[str, Send] = {}
+        for way in ways:
+            if way == "tools":
+                offered = {t.name for t in shown.tools}
+                sends[way] = partial(_tools_send, off, offered)
+            else:
+                sends[way] = partial(_resources_send, plain)
+        for task in tasks:
+            for way in ways:
+                for repeat_number in range(1, repeat + 1):
+                    session = Session(sends[way])
+                    await model.run(handover(way, task, shown), session)
+                    read, passed, steps = _score(task, session)
+                    runs.append(
+                        Run(
+                            task.id,
+                            way,
+                            repeat_number,
+                            session.calls,
+                            read,
+                            passed,
+                            steps,
+                        )
+                    )
+    return runs

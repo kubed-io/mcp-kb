@@ -1,5 +1,6 @@
 """scripts/measure_finding.py: the tasks file and the check that each answer is served."""
 
+import asyncio
 import sys
 from pathlib import Path
 
@@ -191,3 +192,119 @@ async def test_shown_measures_each_library_index(kb_url):
         "skill://fruit/_index.md": len(fruit),
         "skill://tools/_index.md": len(tools),
     }
+
+
+class Scripted:
+    """The plan's stand-in for a model: makes its calls, the last ``together`` at once."""
+
+    id = "scripted"
+    version = None
+
+    def __init__(self, calls, together=0):
+        self.calls = calls
+        self.together = together
+        self.sessions = []
+        self.results = []
+
+    async def _call(self, session, name, arguments):
+        self.results.append(await session.call(name, arguments))
+
+    async def run(self, handover, session):
+        self.sessions.append(session)
+        split = len(self.calls) - self.together
+        for name, arguments in self.calls[:split]:
+            if session.done:
+                return
+            await self._call(session, name, arguments)
+        if not session.done:
+            await asyncio.gather(
+                *(self._call(session, n, a) for n, a in self.calls[split:])
+            )
+
+
+_APPLE = "skill://fruit/orchard/apple/SKILL.md"
+_PEAR = "skill://fruit/orchard/pear/SKILL.md"
+
+
+def _read(uri):
+    return ("read_resource", {"uri": uri})
+
+
+async def _measure(kb_url, model, ways=("tools",), repeat=1, tasks=None):
+    shown = await measure_finding.fetch_shown(kb_url)
+    tasks = tasks or [measure_finding.Task("t", "Find apples.", (_APPLE,))]
+    return await measure_finding.measure(
+        kb_url, tasks, list(ways), repeat, model, shown
+    )
+
+
+async def test_reading_the_answer_on_the_second_call_passes_in_two(kb_url):
+    model = Scripted([("list_resources", {}), _read(_APPLE)])
+    [run] = await _measure(kb_url, model)
+    assert run.passed
+    assert run.steps == 2
+    assert run.read == [_APPLE]
+
+
+async def test_never_reading_it_fails_at_the_cap(kb_url):
+    model = Scripted([_read(_PEAR)] * 10, together=2)
+    [run] = await _measure(kb_url, model, ways=("listed",))
+    assert [c.refused for c in run.calls] == [False] * 8 + [True] * 2
+    assert run.read == [_PEAR] * 8
+    assert not run.passed
+    assert run.steps is None
+    assert model.sessions[0].done
+
+
+async def test_calls_made_together_past_the_cap_are_refused(kb_url):
+    model = Scripted([_read(_PEAR)] * 10, together=3)
+    [run] = await _measure(kb_url, model, ways=("indexes",))
+    assert run.read == [_PEAR] * 8
+    assert [c.refused for c in run.calls].count(True) == 2
+
+
+@pytest.mark.parametrize("way", ["tools", "indexes"])
+@pytest.mark.parametrize(
+    "mistyped",
+    ["skill://fruit/orchard/aple/SKILL.md", "fruit/orchard/apple/SKILL.md"],
+    ids=["misspelt-skill", "no-scheme"],
+)
+async def test_a_read_kb_refuses_is_an_error_and_the_run_goes_on(kb_url, way, mistyped):
+    model = Scripted([_read(mistyped), _read(_APPLE)])
+    [run] = await _measure(kb_url, model, ways=(way,))
+    assert run.read == [mistyped, _APPLE]
+    assert run.passed
+    assert run.steps == 2
+    text, is_error = model.results[0]
+    assert is_error
+    assert mistyped in text
+    assert model.results[1][1] is False
+
+
+async def test_another_file_of_the_skill_does_not_pass(kb_url):
+    manifest = "skill://fruit/orchard/apple/_manifest"
+    model = Scripted([_read(manifest)])
+    [run] = await _measure(kb_url, model)
+    assert run.read == [manifest]
+    assert not run.passed
+    assert run.steps is None
+
+
+async def test_each_task_runs_repeat_times_in_each_way(kb_url):
+    tasks = [
+        measure_finding.Task("a", "Find apples.", (_APPLE,)),
+        measure_finding.Task("b", "Find pears.", (_PEAR,)),
+    ]
+    model = Scripted([_read(_APPLE)])
+    runs = await _measure(
+        kb_url, model, ways=("listed", "tools"), repeat=3, tasks=tasks
+    )
+    assert len(runs) == 12
+    assert len({id(s) for s in model.sessions}) == 12
+    assert [(r.task, r.way, r.repeat) for r in runs][:4] == [
+        ("a", "listed", 1),
+        ("a", "listed", 2),
+        ("a", "listed", 3),
+        ("a", "tools", 1),
+    ]
+    assert [r.passed for r in runs] == [True] * 3 + [True] * 3 + [False] * 6
