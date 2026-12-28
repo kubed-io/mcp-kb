@@ -249,7 +249,7 @@ async def test_a_file_at_a_skill_folders_address_fails_the_later_plugin(
 ):
     """A library file `guides` and the plugin `guides`'s skills claim
     overlapping addresses: `skill://lib/guides` would serve the file where the
-    plugin's folder is a directory that serves nothing. One plugin cannot hold
+    plugin's folder is a directory. One plugin cannot hold
     both -- its folder is its name -- so only two plugins can, and the later
     one fails.
     """

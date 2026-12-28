@@ -188,7 +188,7 @@ tool is labelled the same. A read kb misses carries no label, as before, and an 
 is labelled as an absent one is. These patterns are labels only: `resources/templates/list` still
 lists the one row `skill://{library}/{+path}`, and a miss is never read through a template, the
 lookup FastMCP makes before its middleware included. A skill's own files are labelled by
-kubed-mcp.
+kubed-mcp. A folder's own address, read as its index (SKL-70), is labelled as that index is.
 
 ## Delivery
 

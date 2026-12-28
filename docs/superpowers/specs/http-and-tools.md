@@ -291,6 +291,15 @@ without that signal.
 `SERVICE_GIT_REF` to the commit it was built from. A build given no commit sets `SERVICE_GIT_REF`
 empty, which is no label. Both are set after the image's last `RUN`.
 
+**HTTP-60.** An image built from a commit that a release tag `v<version>` points at
+reports that tag's version, as setuptools_scm reads a tag (`v0.4.0` is `0.4.0`): in `/health`'s `version`, in
+`info.version` (HTTP-20) and in the `serverInfo` its clients get (HTTP-41). The final image holds
+neither `.git` nor `.github/`.
+
+**HTTP-61.** The image build fails when the commit it builds is one a release tag
+`v<version>` points at and the version it installed is not that tag's. A build of any other commit
+checks nothing.
+
 **HTTP-38.** The process writes only under the cache directory, so the root filesystem MAY be
 read-only when the cache directory is a writable mount.
 
@@ -313,15 +322,21 @@ file or a rule file, and listed by the request's resources setting (DLV-2).
 
 | Tool | Mirrors | Listed when the request says |
 |---|---|---|
-| `list_resources` | `resources/list` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code (TOOL-2), or Show names it (TOOL-14) |
-| `read_resource` | `resources/read` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code (TOOL-2), or Show names it (TOOL-14) |
+| `list_resources` | `resources/list` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code, claude.ai or Gemini on the web (TOOL-2), or Show names it (TOOL-14) |
+| `read_resource` | `resources/read` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code, claude.ai or Gemini on the web (TOOL-2), or Show names it (TOOL-14) |
 
-**TOOL-2.** A request that declares nothing sees no tools in `tools/list`, unless kubed-mcp names
-its client `vscode` (DLV-15). It names it by `Kb-Client`, `X-MCP-Client` or `?client=`, in that
-order, or else by a `clientInfo.name` starting `Visual Studio Code`. That client is taken to declare
-resources off, and sees the resource pair. A client that names itself otherwise (`?client=foo`) is
-not, whatever its `clientInfo`. A resources setting the request sends beats the known client, in
-TOOL-4's order.
+**TOOL-2.** A request that declares nothing sees no tools in `tools/list`, unless
+kubed-mcp names its client one that reads no resources (DLV-15): `vscode`, `claude-ai` or
+`gemini-web`. It names it by `Kb-Client`, `X-MCP-Client` or `?client=`, in that order; else by a
+`clientInfo.name` starting `Visual Studio Code` (`vscode`), `Anthropic/ClaudeAI` (`claude-ai`) or
+`Gemini` (`gemini-web`), matched with case, the longest prefix winning, so
+`gemini-cli-mcp-client` is no `Gemini`; else, when its `clientInfo` matches no client kubed-mcp
+knows or it sends none, by a `User-Agent` whose first product is `Claude-User` (`claude-ai`);
+else, only when it sends no `clientInfo`, by one whose first product is `Google` (`gemini-web`),
+a last guess. Products are matched without case, and a gateway's own `clientInfo` (a name starting
+`agentgateway`, in any case) counts as none. That client is taken to declare resources off, and
+sees the resource pair. A client that names itself otherwise (`?client=foo`) is not, whatever its
+`clientInfo`. A resources setting the request sends beats the known client, in TOOL-4's order.
 
 **TOOL-3.** `off`, `false`, `0`, `no` and `none` declare resources off, and `on`, `true`, `1` and
 `yes` on, ignoring case and surrounding space. Any other value is passed over for the next source
@@ -348,10 +363,12 @@ scope that names nothing refuses a tool call like any other request
 
 ## `list_resources` and `read_resource`
 
-**TOOL-8.** `list_resources` takes no arguments and returns a JSON object whose `resources` is the
-rows `resources/list` returns for the same request, each as it is on the wire. Its result shape and both tools'
-descriptions are kubed-mcp's (DLV-6): they teach neither kb's URI grammar nor its scope
-settings.
+**TOOL-8.** `list_resources` takes no arguments and returns a JSON object whose
+`resources` is the rows `resources/list` returns for the same request, each as it is on the wire.
+Its result shape and both tools' descriptions are kubed-mcp's (DLV-6): kb sets no words of its own
+(DLV-25), so they teach neither kb's URI grammar nor its scope settings. For a client kubed-mcp
+names `gemini-web`, `read_resource`'s description in `tools/list` is kubed-mcp's, a blank line,
+then the instructions INS-1 builds for that `tools/list` request (DLV-26).
 
 **TOOL-10.** `read_resource` takes one argument, `uri`, and reads it through `resources/read`, so
 the same middleware, scope and addressing apply. Text comes back as text, a `text/*` or SVG blob
@@ -362,10 +379,11 @@ saying it is not returned as text (DLV-6).
 row's `uri` (GW-5); `read_resource` returns what `resources/read` returns, its prefix included
 (SKL-41), and taking the prefix off its `uri` is GW-4's. Addressing is in [skills.md](skills.md).
 
-**TOOL-12.** A `read_resource` that finds nothing is an error result (`isError: true`) carrying the
-message `resources/read` fails with, hint included, as kubed-mcp hands it on: `Resource not found:
-'<uri>'. <hint>` when the URI is a directory in the caller's scope (SKL-34), and `Resource not
-found: '<uri>'` otherwise. Behind a prefix, kubed-mcp writes the error's text in the gateway
+**TOOL-12.** A `read_resource` that finds nothing is an error result (`isError: true`)
+carrying the message `resources/read` fails with, hint included, as kubed-mcp hands it on:
+`Resource not found: '<uri>'. <hint>` when the URI is a library or a folder of library files with
+no `_index.md` in the caller's scope (SKL-34), and `Resource not found: '<uri>'` otherwise. A
+directory with an `_index.md` in scope reads as it (SKL-70). Behind a prefix, kubed-mcp writes the error's text in the gateway
 form, as it writes a result (GW-17), so `<uri>` is quoted as `skill://kb/…` whichever form was
 sent.
 

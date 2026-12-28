@@ -12,7 +12,7 @@ import pytest
 import uvicorn
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
-from kubed.mcp.protocol import MCPError
+from kubed.mcp.protocol import types
 
 from kubed.mcp_kb import KnowledgeBase
 from tests.conftest import VIA_EXTENSION, make_config, server_of
@@ -42,7 +42,7 @@ def server_url(skills_dir_module, prompts_dir_module):
         "See skill://flatsource/beta/SKILL.md.\n"
     )
     (alpha / "notes.md").write_text("Also skill://flatsource/alpha/SKILL.md.\n")
-    # A folder inside a skill, whose read hint is kubed-mcp's (FolderNotFound).
+    # A folder inside a skill, whose index is kubed-mcp's (SKL-57).
     (alpha / "refs").mkdir()
     (alpha / "refs" / "x.md").write_text("See skill://flatsource/beta/SKILL.md.\n")
     (skills_dir_module / "flatsource" / "beta" / "already.md").write_text(
@@ -146,28 +146,6 @@ async def test_invalid_prefix_is_ignored(server_url):
     assert bad == await read(server_url, "skill://flatsource/_index.md")
 
 
-@pytest.mark.integration
-async def test_directory_hint_is_translated(server_url):
-    with pytest.raises(
-        Exception, match=re.escape("skill://kb/flatsource/alpha/SKILL.md")
-    ):
-        await read(server_url, "skill://flatsource/alpha", BOTH)
-
-
-@pytest.mark.integration
-async def test_prefixed_directory_hint_names_the_prefixed_file(server_url):
-    want = "skill://kb/flatsource/alpha/SKILL.md"
-    with pytest.raises(Exception, match=re.escape(want)):
-        await read(server_url, "kb+skill://flatsource/alpha", BOTH)
-    with pytest.raises(Exception, match=re.escape(want)):
-        await tool(
-            server_url,
-            "read_resource",
-            {"uri": "kb+skill://flatsource/alpha"},
-            {**BOTH, "X-MCP-Resources": "off"},
-        )
-
-
 # A library, a folder, a skill's root and a folder inside a skill.
 DIRECTORIES = (
     "skill://flatsource",
@@ -177,6 +155,13 @@ DIRECTORIES = (
 )
 # The files a hint names: an index, a skill's SKILL.md or _manifest, _files.md.
 _HINTED = re.compile(r"\S*skill://\S*?(?:_index\.md|SKILL\.md|_manifest|_files\.md)")
+# How a directory is sent: with no prefix, and behind kb+ in the gateway and the
+# pre-1.8 form.
+SENT = {
+    "unprefixed": (lambda d: d, {}),
+    "gateway": (lambda d: d.replace("skill://", "skill://kb/"), PREFIX),
+    "pre-1.8": (lambda d: f"kb+{d}", PREFIX),
+}
 
 
 async def _missed(url, uri, headers, tools):
@@ -191,71 +176,99 @@ async def _missed(url, uri, headers, tools):
 
 @pytest.mark.integration
 @pytest.mark.parametrize("tools", [False, True], ids=["resources", "tools"])
-@pytest.mark.parametrize("sent", ["prefixed", "plain"])
+@pytest.mark.parametrize("sent", SENT.values(), ids=SENT.keys())
 @pytest.mark.parametrize("directory", DIRECTORIES)
-async def test_a_directory_hint_is_prefixed_once(server_url, directory, sent, tools):
-    # I1: the prefix is written into a hint once, whichever form the client sent.
-    headers = {**PREFIX, **({"Kb-Resources": "off"} if tools else {})}
-    uri = f"kb+{directory}" if sent == "prefixed" else directory
-    message = await _missed(server_url, uri, headers, tools)
-    assert "kb+kb+" not in message
-    hinted = _HINTED.findall(message)
-    assert hinted, message
-    for address in hinted:
-        assert address.startswith("skill://kb/"), message
-        if tools:
-            assert await tool(server_url, "read_resource", {"uri": address}, headers)
-        else:
-            assert await read(server_url, address, headers)
+async def test_a_directory_reads_as_its_index(server_url, directory, sent, tools):
+    # SKL-70: the index beside it, under the URI as sent, its addresses
+    # prefixed once (SKL-41); read_resource returns the same (TOOL-10).
+    form, headers = sent
+    uri, prefixed = form(directory), bool(headers)
+    if tools:
+        headers = {**headers, "Kb-Resources": "off"}
+        body = await tool(server_url, "read_resource", {"uri": uri}, headers)
+        index = await tool(
+            server_url, "read_resource", {"uri": f"{uri}/_index.md"}, headers
+        )
+    else:
+        async with _client(server_url, headers) as client:
+            (contents,) = await client.read_resource(uri)
+            (index,) = await client.read_resource(f"{uri}/_index.md")
+        assert str(contents.uri) == uri
+        assert contents.mime_type == "text/markdown"
+        body, index = contents.text, index.text
+    assert body == index
+    assert f"{directory}/".replace("skill://", "") in body
+    if prefixed:
+        assert "skill://kb/" in body and "kb+kb+" not in body
+        assert "skill://kb/kb/" not in body
+    else:
+        assert "skill://kb/" not in body
+
+
+@pytest.mark.integration
+async def test_a_prompt_folder_reads_as_its_index(server_url):
+    # SKL-70: kubed-mcp's prompt:// folders read the same way.
+    async with _client(server_url) as client:
+        (contents,) = await client.read_resource("prompt://flatsource")
+        (index,) = await client.read_resource("prompt://flatsource/_index.md")
+    assert str(contents.uri) == "prompt://flatsource"
+    assert contents.text == index.text
+    assert "prompt://flatsource/" in contents.text
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("tools", [False, True], ids=["resources", "tools"])
+async def test_a_directory_that_cannot_name_a_folder_is_a_plain_miss(server_url, tools):
+    # SKL-70: a trailing /, a query and an escaped slash read as nothing, and a
+    # library with skills gets no hint for them (SKL-34). Only the tool sends an
+    # escape raw; resources/read normalises the URI (AnyUrl) before it leaves.
+    absent = await _missed(server_url, "skill://nope", PIN, tools)
+    uris = ["skill://flatsource/", "skill://flatsource?x=1"]
+    if tools:
+        uris.append("skill://deepsource%2Fplugin-a")
+    for uri in uris:
+        message = await _missed(server_url, uri, PIN, tools)
+        assert message == absent.replace("skill://nope", uri), message
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("tools", [False, True], ids=["resources", "tools"])
 @pytest.mark.parametrize("sent", ["prefixed", "plain"])
-async def test_a_miss_quotes_the_address_as_sent_and_hints_it_once(
-    server_url, sent, tools
-):
-    # D2: the seam renames only the plain address, which the gateway form never
-    # contains, so the hint keeps the one prefix kb wrote. A tool's error is
-    # written in the gateway form as its result is (kubed-mcp's GW-17), so the
-    # read_resource tool quotes the address in that form, whichever was sent.
-    uri = (
-        "kb+skill://flatsource/alpha"
-        if sent == "prefixed"
-        else "skill://flatsource/alpha"
-    )
-    headers = {**BOTH, **({"Kb-Resources": "off"} if tools else {})}
+async def test_a_folder_of_library_files_names_files_md_once(server_url, sent, tools):
+    # SKL-34: the one directory left with nothing to read, hinted as sent, the
+    # prefix written once. A tool's error is written in the gateway form as its
+    # result is (kubed-mcp's GW-17), so the tool quotes the address in that form.
+    uri = f"{'kb+' if sent == 'prefixed' else ''}skill://deepsource/shared"
+    headers = {**PREFIX, **({"Kb-Resources": "off"} if tools else {})}
     message = await _missed(server_url, uri, headers, tools)
-    quoted = "skill://kb/flatsource/alpha" if tools else uri
+    quoted = "skill://kb/deepsource/shared" if tools else uri
     assert f"Resource not found: {quoted!r}" in message, message
-    assert message.count("skill://kb/flatsource/alpha/SKILL.md") == 1, message
-    assert message.count("skill://kb/flatsource/alpha/_manifest") == 1, message
-    assert "kb+skill://flatsource/alpha/" not in message, message
-    assert all(a.startswith("skill://kb/") for a in _HINTED.findall(message)), message
+    assert _HINTED.findall(message) == ["skill://kb/deepsource/_files.md"], message
     assert "kb+kb+" not in message
+    assert await read(server_url, "skill://kb/deepsource/_files.md", PREFIX)
 
 
 @pytest.mark.integration
 @pytest.mark.parametrize("sent", ["prefixed", "plain"])
-async def test_a_dotted_directory_on_resources_read_is_hinted_once(server_url, sent):
+async def test_a_dotted_directory_reads_the_index_it_resolves_to(server_url, sent):
     # Sent raw: Client.read_resource would resolve the dots in the client. The
-    # seam resolves them before kb sees the address (D3), so the hint names the
-    # resolved skill, and the miss quotes the address as sent.
-    uri = f"{'kb+' if sent == 'prefixed' else ''}skill://flatsource/alpha/x/.."
-    async with _client(server_url, BOTH) as client:
-        with pytest.raises(Exception) as missed:
-            await client.session.read_resource(uri)
-    message = str(missed.value)
-    assert f"Resource not found: {uri!r}" in message, message
-    hinted = _HINTED.findall(message)
-    assert hinted == [
-        "skill://kb/flatsource/alpha/SKILL.md",
-        "skill://kb/flatsource/alpha/_manifest",
-    ], message
-    assert "kb+kb+" not in message
-    for address in hinted:
-        assert address.startswith("skill://kb/flatsource/alpha/"), message
-        assert await read(server_url, address, BOTH)
+    # dots resolve over the whole path (SKL-13), inside the library or across.
+    head = f"{'kb+' if sent == 'prefixed' else ''}skill://"
+    for path, resolved in (
+        ("flatsource/alpha/..", "skill://kb/flatsource/_index.md"),
+        ("flatsource/alpha/x/..", "skill://kb/flatsource/alpha/_index.md"),
+        ("flatsource/../deepsource", "skill://kb/deepsource/_index.md"),
+    ):
+        uri = f"{head}{path}"
+        async with _client(server_url, PREFIX) as client:
+            raw = await client.session.read_resource(uri)
+        assert str(raw.contents[0].uri) == uri
+        want = await read(server_url, resolved, PREFIX)
+        assert raw.contents[0].text == want, uri
+        message = await tool(
+            server_url, "read_resource", {"uri": uri}, {**PREFIX, "Kb-Resources": "off"}
+        )
+        assert message == want, uri
 
 
 @pytest.mark.integration
@@ -501,14 +514,6 @@ async def test_a_dot_segment_past_the_library_is_hinted_nothing(server_url, sent
         assert not _HINTED.findall(message), message
 
 
-@pytest.mark.integration
-@pytest.mark.parametrize("sent", ["prefixed", "plain"])
-async def test_a_dot_segment_inside_the_library_is_still_hinted(server_url, sent):
-    uri = f"{'kb+' if sent == 'prefixed' else ''}skill://flatsource/alpha/x/.."
-    message = await _missed(server_url, uri, BOTH, tools=True)
-    assert "skill://kb/flatsource/alpha/x/../SKILL.md" in message, message
-
-
 INPUTS = {
     "kb-header": ({"Kb-Resource-Prefix": "kb+"}, ""),
     "x-mcp-header": ({"X-MCP-Resource-Prefix": "kb+"}, ""),
@@ -520,8 +525,7 @@ async def _written(url, headers):
     """What each kb writer wrote under ``headers``, one string per writer."""
     async with _client(url, headers) as client:
         (template,) = await client.list_resource_templates()
-        with pytest.raises(MCPError) as hint:
-            await client.read_resource("skill://flatsource/alpha")
+        (folder,) = await client.read_resource("skill://flatsource/alpha")
         listed = await request(
             client, "resources/directory/read", uri="skill://flatsource"
         )
@@ -538,7 +542,7 @@ async def _written(url, headers):
             "prompt": (await client.get_prompt("flatsource_cite"))
             .messages[0]
             .content.text,
-            "hint": str(hint.value),
+            "folder": folder.text,
         }
 
 
@@ -554,7 +558,7 @@ async def test_every_kb_writer_follows_each_prefix_input(server_url, sent):
     assert ALPHA_DESCRIPTION in written["directory"]
     assert "Start at skill://kb/{library}/_index.md;" in written["template"]
     assert written["prompt"] == "Read skill://kb/flatsource/shared/x.md.\n"
-    assert "skill://kb/flatsource/alpha/SKILL.md" in written["hint"]
+    assert "skill://kb/flatsource/alpha/SKILL.md" in written["folder"]
     assert "kb+kb+" not in "".join(written.values())
 
 
@@ -617,3 +621,106 @@ async def test_vs_code_can_turn_the_resource_pair_off(server_url):
     on = {**PIN, "Kb-Resources": "on"}
     async with _client(server_url, on, VS_CODE) as client:
         assert await client.list_tools() == []
+
+
+GEMINI = types.Implementation(name="Gemini", version="1")
+CLAUDE_AI = types.Implementation(name="Anthropic/ClaudeAI", version="1")
+GEMINI_CLI = types.Implementation(name="gemini-cli-mcp-client", version="1")
+UNKNOWN = types.Implementation(name="t", version="1")
+READ_SENTENCE = "Read one resource by its URI, as resources/read does."
+TOOLS_FOOTER = "Read these with read_resource."
+RESOURCES_FOOTER = (
+    "Read a listed skill at skill://<library>/<path>/SKILL.md; read its _manifest"
+    " in place of SKILL.md for the other files it ships."
+)
+
+
+async def _seen(url, headers, client_info):
+    """The instructions a client gets, and the tools it is listed, by description."""
+    async with _client(url, headers, client_info) as client:
+        tools = {t.name: t.description for t in await client.list_tools()}
+        return client.instructions, tools
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("headers", [{}, BOTH], ids=["unscoped", "pinned-prefixed"])
+async def test_gemini_on_the_web_finds_the_instructions_in_read_resource(
+    server_url, headers
+):
+    # TOOL-2: the pair is listed; INS-15: the Tools footer; TOOL-8, INS-1 and
+    # kubed-mcp's DLV-26: read_resource's description carries the instructions.
+    instructions, tools = await _seen(server_url, headers, GEMINI)
+    assert sorted(tools) == ["list_resources", "read_resource"]
+    assert instructions.endswith(TOOLS_FOOTER)
+    assert tools["read_resource"] == f"{READ_SENTENCE}\n\n{instructions}"
+    assert instructions not in tools["list_resources"]
+    if headers:
+        assert "skill://kb/flatsource/_index.md" in instructions
+        assert "deepsource" not in instructions
+        assert "kb+kb+" not in instructions and "skill://kb/kb/" not in instructions
+    else:
+        assert "skill://flatsource/_index.md" in instructions
+        assert "skill://deepsource/_index.md" in instructions
+
+
+@pytest.mark.integration
+async def test_under_local_gemini_on_the_web_gets_the_bare_description(server_url):
+    # INS-22: local has no instructions, and an empty text adds nothing (INS-1).
+    instructions, tools = await _seen(f"{server_url}?via=local", {}, GEMINI)
+    assert not instructions
+    assert tools["read_resource"] == READ_SENTENCE
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("headers", "client_info"),
+    [
+        (PIN, CLAUDE_AI),
+        # TOOL-2: the User-Agent answers when the clientInfo is not a known one.
+        ({**PIN, "User-Agent": "Claude-User/1.0"}, UNKNOWN),
+    ],
+    ids=["client-info", "user-agent"],
+)
+async def test_claude_ai_gets_the_pair_and_the_tools_footer(
+    server_url, headers, client_info
+):
+    instructions, tools = await _seen(server_url, headers, client_info)
+    assert sorted(tools) == ["list_resources", "read_resource"]
+    assert instructions.endswith(TOOLS_FOOTER)
+    assert tools["read_resource"] == READ_SENTENCE
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("url", "headers", "client_info"),
+    [
+        # Matched with case, so the Gemini CLI is no Gemini on the web (TOOL-2).
+        ("", PIN, GEMINI_CLI),
+        # A client that names itself otherwise is not, whatever its clientInfo.
+        ("?client=foo", PIN, GEMINI),
+        # A resources setting beats the known client (TOOL-4).
+        ("", {**PIN, "Kb-Resources": "on"}, CLAUDE_AI),
+    ],
+    ids=["gemini-cli", "named-otherwise", "resources-on"],
+)
+async def test_a_client_that_reads_resources_gets_no_tools(
+    server_url, url, headers, client_info
+):
+    instructions, tools = await _seen(server_url + url, headers, client_info)
+    assert tools == {}
+    assert instructions.endswith(RESOURCES_FOOTER)
+
+
+@pytest.mark.integration
+def test_one_read_the_index(skills_dir, tmp_path):
+    # kubed-mcp's plugin layer adds ReadTheIndex unless the server has one; kb adds
+    # none, and keeps its own two outermost (AGENTS.md).
+    from kubed.mcp.skills import ReadTheIndex
+
+    from kubed.mcp_kb.mcp.resources import LabelKbReads, NameTheFileToRead
+
+    kb = KnowledgeBase(make_config(skills_dir), tmp_path / "cache")
+    middleware = server_of(kb).middleware
+    assert sum(isinstance(m, ReadTheIndex) for m in middleware) == 1
+    assert isinstance(middleware[0], NameTheFileToRead)
+    assert isinstance(middleware[1], LabelKbReads)

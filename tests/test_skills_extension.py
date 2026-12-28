@@ -199,8 +199,12 @@ async def test_a_skill_folder_is_a_directory_with_its_indexes(skills_dir):
             f"{root}/references/a.md: A"
             in (await client.read_resource(f"{root}/references/_index.md"))[0].text
         )
-        with pytest.raises(MCPError, match=r"references/_index\.md to list it"):
-            await client.read_resource(f"{root}/references")
+        # SKL-70: the folder's own address reads as its index.
+        folder = (await client.read_resource(f"{root}/references"))[0].text
+        assert (
+            folder
+            == (await client.read_resource(f"{root}/references/_index.md"))[0].text
+        )
         with pytest.raises(MCPError, match="Directory not found"):
             await request(client, "resources/directory/read", uri=f"{root}/SKILL.md")
 
@@ -469,7 +473,7 @@ async def _named(client) -> set[str]:
 
 
 def _is_dir(uri: str, named: set[str]) -> bool:
-    """A directory, which serves nothing: some other named URI sits under it."""
+    """A directory: some other named URI sits under it."""
     return any(other.startswith(f"{uri}/") for other in named)
 
 
@@ -518,7 +522,8 @@ async def test_the_check_measures_the_description_as_written_over_http(skills_di
 
 
 async def test_a_skill_a_prefix_leaves_out_fails_as_an_absent_one_under_it(skills_dir):
-    """SKL-35: its directory misses as an absent skill's does, with no hint."""
+    """SKL-35: its directory misses as an absent skill's does, with no hint;
+    without the prefix it reads as its index (SKL-70)."""
     from fastmcp.client.transports import StreamableHttpTransport
 
     async def miss(client, uri):
@@ -527,17 +532,13 @@ async def test_a_skill_a_prefix_leaves_out_fails_as_an_absent_one_under_it(skill
         return error.value.code, str(error.value)
 
     with _serve(_alpha_says(skills_dir, LONG)) as url:
-        for headers, base in (
-            ({"Kb-Resource-Prefix": "kb+"}, "skill://kb/flatsource"),
-            ({}, "skill://flatsource"),
-        ):
-            async with Client(StreamableHttpTransport(url, headers=headers)) as client:
-                left = await miss(client, f"{base}/alpha")
-                absent = await miss(client, f"{base}/nope")
-            if headers:
-                assert left == (absent[0], absent[1].replace("/nope", "/alpha"))
-            else:
-                assert "It is a skill's directory" in left[1]
+        prefixed = StreamableHttpTransport(url, headers={"Kb-Resource-Prefix": "kb+"})
+        async with Client(prefixed) as client:
+            left = await miss(client, "skill://kb/flatsource/alpha")
+            absent = await miss(client, "skill://kb/flatsource/nope")
+        assert left == (absent[0], absent[1].replace("/nope", "/alpha"))
+        async with Client(StreamableHttpTransport(url)) as client:
+            assert (await client.read_resource("skill://flatsource/alpha"))[0].text
 
 
 async def test_instructions_name_no_skill_a_prefix_leaves_out(skills_dir):
@@ -652,11 +653,12 @@ async def test_dot_segments_resolve_for_reads_and_escaped_slashes_for_nothing(
             await client.read_resource(f"{root}/SKILL.md/")
         with pytest.raises(MCPError, match="Directory not found"):  # G1
             await request(client, "resources/directory/read", uri=f"{root}/")
-        miss = await client.call_tool(
-            "read_resource", {"uri": f"{root}/references"}, raise_on_error=False
+        # SKL-70: through the tool too, a dotted folder reads as its index.
+        folder = await client.call_tool(
+            "read_resource", {"uri": f"{root}/x/../references"}, raise_on_error=False
         )
-        assert miss.is_error
-        assert f"read {root}/references/_index.md to list it" in miss.content[0].text
+        assert not folder.is_error
+        assert f"{root}/references/a.md: A" in folder.content[0].text
 
 
 _SKILL = "---\nname: x\ndescription: D.\n---\nBody.\n"

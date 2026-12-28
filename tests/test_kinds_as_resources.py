@@ -16,6 +16,7 @@ from tests.conftest import ext_request, http_client, serve_http, server_of
 from tests.test_agents import agents_tree
 from tests.test_instructions import CMD, _skill, _three
 from tests.test_plugin_serving import market
+from tests.test_rules import _ruled
 from tests.test_skills_extension import request
 
 URIS = [
@@ -160,6 +161,27 @@ async def test_the_prefixed_address_reads_through_both_paths(tmp_path):
                 "read_resource", {"uri": "kb+prompt://lib/top.md"}
             )
             assert result.content[0].text == plain
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("tree", "folders"),
+    [
+        (_three, ("agent://lib", "agent://lib/b")),
+        (_ruled, ("rule://lib", "rule://lib/a")),
+    ],
+    ids=["agent", "rule"],
+)
+async def test_an_agent_or_rule_folder_reads_as_its_index(tmp_path, tree, folders):
+    # SKL-70: a library and a folder in it, as the skill and prompt folders do.
+    kb = KnowledgeBase(tree(tmp_path), tmp_path / "cache")
+    with serve_http(kb) as url:
+        async with http_client(url) as client:
+            for folder in folders:
+                (contents,) = await client.read_resource(folder)
+                (index,) = await client.read_resource(f"{folder}/_index.md")
+                assert contents.text == index.text, folder
+                assert f"{folder}/" in contents.text, folder
 
 
 @pytest.mark.integration

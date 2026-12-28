@@ -1,0 +1,52 @@
+# The finding measure's tasks. Each is a plain request and the skills that answer it: the
+# SKILL.md a run must read for the task to count as found.
+- id: n8n-errors
+  text: My n8n workflow runs every night on its own. When one node fails I want the other items to carry on, and a message to reach me.
+  answers:
+    - skill://n8n/n8n-error-handling-official/SKILL.md
+- id: n8n-python
+  text: Run a few lines of Python inside my n8n workflow to split each item's full address into street, city and postcode.
+  answers:
+    - skill://n8n/n8n-code-nodes-official/SKILL.md
+- id: n8n-store
+  text: Where can I keep a list of customers inside n8n itself, so several workflows can read and update it?
+  answers:
+    - skill://n8n/n8n-data-tables-official/SKILL.md
+- id: grafana-logql
+  text: Write a query that counts error lines per service in our logs over the last hour.
+  answers:
+    - skill://grafana/grafana-lgtm/loki/SKILL.md
+- id: grafana-load
+  text: Set up a test that ramps our checkout API up to 200 concurrent users and fails if p95 latency passes 500 ms.
+  answers:
+    - skill://grafana/grafana-k6/k6/SKILL.md
+    - skill://grafana/grafana-k6/k6-perf-test-website/SKILL.md
+    - skill://grafana/grafana-cloud/testing/SKILL.md
+- id: grafana-bundle
+  text: Our Grafana app plugin's module.js is 4 MB and its first page loads slowly. How do we load less of it up front?
+  answers:
+    - skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md
+- id: penpot-a11y
+  text: Check my Penpot design for colour contrast and tap-target problems.
+  answers:
+    - skill://penpot/penpot-audit-accessibility/SKILL.md
+- id: penpot-from-code
+  text: We have a React settings page already. Recreate it as a Penpot screen that uses our design tokens.
+  answers:
+    - skill://penpot/penpot-build-from-code/SKILL.md
+- id: penpot-handoff
+  text: Add notes beside this Penpot screen that tell developers its business rules and what each numbered part does, without covering the design.
+  answers:
+    - skill://penpot/penpot-document-handoff/SKILL.md
+- id: sp-flaky
+  text: A test started failing now and then after yesterday's merge, and I don't know why. Help me find the cause.
+  answers:
+    - skill://superpowers/systematic-debugging/SKILL.md
+- id: sp-isolate
+  text: I need a separate, clean copy of this repository to work on a new branch, without touching the uncommitted changes in my current checkout.
+  answers:
+    - skill://superpowers/using-git-worktrees/SKILL.md
+- id: sp-done
+  text: I think my change fixed the bug. What should I run and check before I claim it is fixed?
+  answers:
+    - skill://superpowers/verification-before-completion/SKILL.md

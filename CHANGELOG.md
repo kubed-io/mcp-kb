@@ -25,6 +25,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- claude.ai and Gemini on the web get the two resource tools without asking.
+- Gemini on the web finds kb's instructions in `read_resource`'s description.
+
+### Changed
+
+- Reading a library's, a folder's or a skill's own address returns its index.
+
+### Fixed
+
+- An image built from a release reports that release's version at `/health` and to MCP clients.
+
 ## [0.4.0] - 2026-12-27
 
 ### Changed

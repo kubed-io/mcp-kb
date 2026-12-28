@@ -22,7 +22,8 @@ resolves content on demand, which is the resource half of progressive
 disclosure. A library and a folder
 are directories too: ``CatalogueProvider.children`` lists one for
 ``resources/directory/read`` and ``_index.json``, from the same scoped
-``Catalogue.directory``.
+``Catalogue.directory``, and a read of one's own address returns its
+``_index.md`` (SKL-70), through kubed-mcp's ``ReadTheIndex``.
 
 A skill's own files are not this provider's. kubed-mcp's plugin layer serves
 them, from the plugin set ``skills.SkillServing`` publishes, and this provider
@@ -56,7 +57,6 @@ from kubed.mcp import (
 )
 from kubed.mcp.gateway import prefix, prefixed
 from kubed.mcp.protocol import INVALID_PARAMS, MCPError, Provider, VersionSpec, types
-from kubed.mcp.skills import FolderNotFound, NameTheIndex
 
 from ..catalogue.uris import (
     INDEX,
@@ -275,13 +275,13 @@ class CatalogueProvider(Provider):
 
 
 class NameTheFileToRead(Middleware):
-    """Turn a read of a directory address into an error that says what to read.
+    """Turn a read of a directory with no index into an error naming ``_files.md``.
 
-    A library, a folder and a skill's root are directories, and a directory
-    serves nothing. The provider answers None for them like any other missing
-    URI, and FastMCP reports ``Resource not found`` -- true, and no help to an
-    agent that learned the shorthand elsewhere. This rewrites that one error to
-    name the ``_index.md``, ``SKILL.md`` or ``_manifest`` to read instead.
+    A library, a folder and a skill's own address read as their ``_index.md``
+    (SKL-70): kubed-mcp's ``ReadTheIndex``, which the plugin layer adds inside
+    this, answers them first. What still misses here with something to name is
+    a library or a folder of library files with no skill in the caller's scope
+    (SKL-34), and the error names the library's ``_files.md``.
 
     The hint is answered from the caller's own scope, so it never confirms a
     directory the caller could not have listed: out of scope, the error is the
@@ -304,7 +304,7 @@ class NameTheFileToRead(Middleware):
     async def on_read_resource(self, context, call_next):
         try:
             return await call_next(context)
-        except (NotFoundError, FolderNotFound) as miss:
+        except NotFoundError:
             uri = str(context.message.uri)
             p = prefix()
             # The read_resource tool's nested read arrives as sent, and
@@ -332,9 +332,6 @@ class NameTheFileToRead(Middleware):
                 # it is the resolved address the seam passed. The prefix is
                 # written below.
                 hint = hint.replace(address, received.rstrip("/"))
-            elif isinstance(miss, FolderNotFound):
-                # A folder inside a skill, which kubed-mcp named: its index.
-                hint = miss.hint
             if hint is None:
                 raise
             # In the gateway form, which never contains the plain address, so the
@@ -371,10 +368,10 @@ def register(mcp: QuickMCP, catalogue: Callable[[], Catalogue]) -> None:
     """Publish the catalogue as ``skill://`` resources, read per request.
 
     After the plugin layer's skills provider, so a skill's file is always its.
-    The hints run outside the rest of FastMCP's middleware, kubed-mcp's
-    ``_TakeThePrefix`` included, and inside kubed-mcp's read seam, which names a
-    miss by the URI the client sent; the hint carries the prefix once: kb's own
-    first, then kubed-mcp's for a folder inside a skill.
+    The hint runs outside the rest of FastMCP's middleware, kubed-mcp's
+    ``_TakeThePrefix`` and ``ReadTheIndex`` included, and inside kubed-mcp's read
+    seam, which names a miss by the URI the client sent; the hint carries the
+    prefix once. kb adds no ``ReadTheIndex``: the plugin layer adds the one.
     QuickMCP has no way to add a middleware outside its own, so it goes first in
     the FastMCP server's list, and ``LabelKbReads`` right after it, so it too
     encloses kubed-mcp's read observer. kubed-mcp hands every provider the plain
@@ -383,4 +380,3 @@ def register(mcp: QuickMCP, catalogue: Callable[[], Catalogue]) -> None:
     mcp.add_provider(CatalogueProvider(catalogue))
     mcp.server.middleware.insert(0, NameTheFileToRead(catalogue))
     mcp.server.middleware.insert(1, LabelKbReads())
-    mcp.add_middleware(NameTheIndex())

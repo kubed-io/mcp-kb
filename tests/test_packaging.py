@@ -180,7 +180,10 @@ def test_the_pygit2_floor_has_the_api_the_git_source_calls():
 def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
     """The floor is the oldest kubed-mcp with what kb counts on, the ceiling a break.
 
-    0.18.0 is the release whose config reads an `env://` or `file://` reference, which a
+    0.19.1 labels a folder's own read in the call metrics as its index's (CFG-21).
+    0.19.0 reads a folder's own address as its `_index.md` (SKL-70), which kb's hint
+    is narrowed against, and knows claude.ai and Gemini on the web. 0.18.0 is the
+    release whose config reads an `env://` or `file://` reference, which a
     source's `auth` is written against, and counts a file blank at load as missing (CFG-27).
     0.17.0 is the sign-in, `auth.token` and `oidc`, which kb loads and which close
     `/mcp` and `/reindex`. 0.16.0 is the release that serves a body line that is only an `@` include as the
@@ -204,16 +207,15 @@ def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
     profiles with the image's source and writes .pyroscope.yaml, 0.7.1 keeps a cold
     pod answering while it builds, and 0.7.0 lists one way per Via. 0.5.2 is the
     first release that leaves a skill's hidden files (a `.env`) out, which kb no
-    longer guards itself. Pre-1.0, a minor is a break: 0.19 waits for its owner.
+    longer guards itself. Pre-1.0, a minor is a break: 0.20 waits for its owner.
     """
     data = tomllib.loads(PYPROJECT.read_text())
     pin = next(
         d for d in data["project"]["dependencies"] if d.startswith("kubed-mcp>=")
     )
     floor, ceiling = pin.removeprefix("kubed-mcp>=").split(",")
-    assert _version(floor) >= (0, 18, 0)
-    assert _version(floor) >= (0, 5, 2)
-    assert _version(ceiling.removeprefix("<")) == (0, 19)
+    assert _version(floor) >= (0, 19, 1)
+    assert _version(ceiling.removeprefix("<")) == (0, 20)
     extras = data["project"]["optional-dependencies"]
     assert extras["telemetry"] == ["kubed-mcp[telemetry]"]
     assert "kubed-mcp[telemetry]" in extras["test"]
@@ -463,6 +465,45 @@ def test_pip_is_removed_before_the_venv_is_copied():
     assert any(ln.startswith("pip uninstall") and "pip" in ln for ln in builder)
 
 
+def test_no_tracked_path_is_left_out_of_the_build_context():
+    """setuptools_scm reads a tracked file missing from the context as an edit,
+    and versions a release build `.devN` with a date (HTTP-60).
+
+    git reads `.dockerignore` a little more broadly than Docker does, so this
+    errs on the side of flagging a pattern.
+    """
+    if not (REPO / ".git").exists() or shutil.which("git") is None:
+        pytest.skip("needs the git checkout")
+    left_out = subprocess.run(
+        ["git", "ls-files", "-ci", "--exclude-from=.dockerignore"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert left_out == []
+
+
+def test_the_release_version_is_checked_between_the_install_and_the_pip_removal():
+    """The check reads the installed version, so it follows `pip install .`, and it
+    may borrow pip's `packaging`, so it precedes `pip uninstall pip` (HTTP-61)."""
+    builder = dockerfile_stages()["builder"]
+    install = builder.index("pip install --no-cache-dir .")
+    check = builder.index("python scripts/check_version.py")
+    removal = builder.index("pip uninstall --yes pip")
+    assert install < check < removal
+
+
+def test_the_runner_copies_nothing_from_the_context_but_the_example_config():
+    """Neither `.git` nor `.github/` reaches the final image (HTTP-60), though
+    the builder's context keeps both."""
+    runner = dockerfile_stages()["runner"]
+    assert [ln for ln in runner if ln.startswith("COPY ")] == [
+        "COPY --from=builder /opt/venv /opt/venv",
+        "COPY examples/config.yaml /etc/mcp-kb/config.yaml",
+    ]
+
+
 def test_no_stage_reaches_for_apt():
     """Nothing here clones or compiles: pygit2 ships prebuilt wheels, and
     `builder` needs git only for setuptools_scm, which python:${PY_VERSION}
@@ -575,10 +616,10 @@ def test_the_runtime_list_is_what_pyproject_declares():
 
 
 def test_telemetry_is_the_one_runtime_extra_and_the_image_asks_for_it():
-    """[build] and [test] are tooling; [telemetry] is the image's alone."""
+    """[build], [measure] and [test] are tooling; [telemetry] is the image's alone."""
     data = tomllib.loads(PYPROJECT.read_text())
     extras = data["project"]["optional-dependencies"]
-    assert set(extras) == {"build", "test", "telemetry"}
+    assert set(extras) == {"build", "measure", "test", "telemetry"}
     assert extras["telemetry"] == ["kubed-mcp[telemetry]"]
     generate = next(
         ln for ln in dockerfile_stages()["builder"] if "requirements.py runtime" in ln

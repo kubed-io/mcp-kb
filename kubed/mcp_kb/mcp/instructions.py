@@ -4,6 +4,9 @@ What a client is told on connecting depends on its scope, whether it reads
 resources, so there is no one text to hand FastMCP at construction. kubed-mcp
 calls ``ScopedInstructions`` with each ``initialize`` and ``server/discover``
 request's resolution, so the footer follows its resolved ``resources`` setting.
+It also calls it with each ``tools/list`` request of a client it knows as
+``gemini-web``, and writes the text after ``read_resource``'s description there
+(DLV-26, INS-1), for a chat that shows its model no instructions.
 The hook reads the request's prefix (``Resolved.prefix``) only to choose which
 skills it names: none the prefix takes past the description limit (SKL-69). The
 text it returns is unprefixed, for kubed-mcp to write the prefix over.
