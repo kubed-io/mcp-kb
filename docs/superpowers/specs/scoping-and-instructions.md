@@ -177,8 +177,14 @@ a build. The checks of SCP-31 read kb's catalogue as narrowed to what the plugin
 
 ## Server instructions
 
-**INS-1.** The `instructions` on every `initialize` result and every `server/discover` result
-are built for that request. The same request gets the same text from either.
+**INS-1.** *(proposed)* The `instructions` on every `initialize` result and every
+`server/discover` result are built for that request. The same request gets the same text from
+either. For a client kubed-mcp names `gemini-web` (TOOL-2), the text built for each `tools/list`
+request it sends also follows a blank line after `read_resource`'s description there, since kb
+sets no words of its own on the tool (DLV-26, TOOL-8); an empty text adds nothing, so under
+`local` (INS-22) the description is kubed-mcp's alone.
+
+Mismatch: the code's kubed-mcp puts the instructions in no tool's description.
 
 **INS-2.** The text is built from the current catalogue, the request's scope, whether the client
 reads resources, which is kubed-mcp's resolved `resources` setting for the request (DLV-2,
@@ -289,14 +295,18 @@ under `local`, nor in INS-23's footer.
 after them, and the footer comes last, each after one blank line. With no library selected, the text
 is the footer alone under `mcp` and `extension`, and empty under `local` (INS-22).
 
-**INS-15.** Under `mcp`, the footer follows the client's mode and is not configurable:
+**INS-15.** *(proposed)* Under `mcp`, the footer follows the client's mode and is not
+configurable:
 
 | Mode | Footer |
 |---|---|
 | Resources (`resources` resolved `on`) | `Read a listed skill at skill://<library>/<path>/SKILL.md; read its _manifest in place of SKILL.md for the other files it ships.` |
-| Tools (`resources` resolved `off`, a VS Code client with no setting included) | `Read these with read_resource.` |
+| Tools (`resources` resolved `off`, a client kubed-mcp knows as `vscode`, `claude-ai` or `gemini-web` with no setting included) | `Read these with read_resource.` |
 
 INS-21 gives the footer under `extension`, and `local` has none.
+
+Mismatch: the code's kubed-mcp resolves `resources` off by default for `vscode` alone, so
+claude.ai and Gemini on the web get the Resources footer.
 
 **INS-16.** With a resource prefix, every address in the description, the notes, the pointer, the
 `Prompts:`, `Agents:` and `Rules:` lines and the footer is written in the gateway's form (GW-13): `skill://kb/…` for a skill, and the prefix in

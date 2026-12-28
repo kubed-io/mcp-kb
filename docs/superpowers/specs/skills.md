@@ -415,22 +415,18 @@ reads the same bytes in place. Neither fallback adds a row to any listing, `_fil
 
 ## Misses and directories
 
-**SKL-34.** A library, a folder and a skill's directory serve nothing. A `resources/read` of one
-fails with `-32602` and `Resource not found: '<uri>'. <hint>`:
-
-| Address | Hint names |
-|---|---|
-| a library with skills in scope | its `_index.md` |
-| a library with only library files in scope | its `_files.md` |
-| a skill's directory | its `SKILL.md` and its `_manifest` |
-| a folder of skills / of library files | the folder's `_index.md` / the library's `_files.md` |
-| a folder inside a skill | the folder's `_index.md` (`<uri> is a folder: read <uri>/_index.md to list it.`) |
+**SKL-34.** *(proposed)* A library, or a folder of library files, with no `_index.md` in the
+caller's scope but library files in it has nothing to read at its own address: a
+`resources/read` of it fails with `-32602` and `Resource not found: '<uri>'. <hint>`, the hint
+naming the library's `_files.md`. Every other directory reads as its index (SKL-70).
 
 A hint is given only for an address the plugin layer would read as kb does: none for one holding
 `%2F` (SKL-13), and none when its `..` segments, resolved over the whole path as in SKL-13,
 climb past the library and name another address. A hint names the address as sent.
 
-SKL-70 *(proposed)* replaces this for every address that has an `_index.md` in the caller's scope.
+Mismatch: the code also hints a directory that has an `_index.md` in scope, naming its
+`_index.md`, or a skill's `SKILL.md` and `_manifest`, and kubed-mcp names a folder inside a skill's
+`_index.md` (`FolderNotFound`).
 
 **SKL-70.** *(proposed)* A `resources/read` of a library's, a folder's, a skill's own or a folder
 inside a skill's address returns what the `_index.md` beside it returns (SKL-17, SKL-57), as
