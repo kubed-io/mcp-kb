@@ -43,11 +43,19 @@ def _plugin(base: Path, name: str, skills: list[str]) -> dict:
 
 @pytest.fixture(scope="module")
 def kb_config(tmp_path_factory):
-    """Two libraries: ``fruit`` of two plugins and ``tools`` of one."""
+    """Two libraries: ``fruit`` of two plugins and ``tools`` of one.
+
+    The apple ships ``references/big.txt``, one char longer than Claude Code is told to
+    show a tool result whole.
+    """
     base = tmp_path_factory.mktemp("plugins")
+    orchard = _plugin(base, "orchard", ["apple", "pear"])
+    references = base / "orchard" / "skills" / "apple" / "references"
+    references.mkdir()
+    (references / "big.txt").write_text("x" * 500_001)
     return {
         "plugins": [
-            _plugin(base, "orchard", ["apple", "pear"]),
+            orchard,
             _plugin(base, "grove", ["fig"]),
             _plugin(base, "shed", ["spade", "rake"]),
         ],
@@ -355,6 +363,27 @@ def test_sdk_options_hand_over_the_way_alone(way, system_prompt, allowed_tools):
     }
 
 
+def test_each_tool_handed_to_the_sdk_keeps_its_result_whole():
+    # CI has no SDK: the stand-in takes what 0.2.205's tool() and ToolAnnotations take.
+    handed = []
+
+    class Sdk:
+        @staticmethod
+        def ToolAnnotations(**hints):
+            return hints
+
+        @staticmethod
+        def tool(name, description, input_schema, annotations=None):
+            handed.append((name, annotations))
+            return lambda handler: handler
+
+    measure_finding.sdk_tools(Sdk, _SHOWN.tools, measure_finding.Session(None))
+    assert handed == [
+        ("list_resources", {"maxResultSizeChars": 500_000}),
+        ("read_resource", {"maxResultSizeChars": 500_000}),
+    ]
+
+
 def test_importing_the_script_does_not_import_the_sdk():
     scripts = Path(__file__).resolve().parent.parent / "scripts"
     code = (
@@ -443,6 +472,20 @@ def test_no_sign_in_stops_and_says_so(tmp_path, kb_url, capsys):
     argv = ["--url", kb_url, "--json", str(record)]
     assert _main(tmp_path, *argv, model=SignedOut([])) == 2
     assert "this machine has no Claude sign-in" in capsys.readouterr().err
+    assert not record.exists()
+
+
+def test_a_result_too_long_to_show_whole_stops_the_measure(tmp_path, kb_url, capsys):
+    big = "skill://fruit/orchard/apple/references/big.txt"
+    model = Scripted([_read(big), _read(_APPLE)])
+    record = tmp_path / "record.json"
+    argv = ["--url", kb_url, "--way", "listed", "--json", str(record)]
+    assert _main(tmp_path, *argv, model=model) == 2
+    assert capsys.readouterr().err.splitlines()[-1] == (
+        f"read_resource {big} returned 500001 chars, past the 500000 a model is shown "
+        "whole; the run says nothing about finding, so no record is written"
+    )
+    assert len(model.sessions[0].calls) == 1
     assert not record.exists()
 
 

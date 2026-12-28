@@ -20,6 +20,10 @@
 >   one, exits 2 with no record, because a failed run is not a run that found nothing.
 > - `scripts/finding/baseline.json` is not committed here: Dr K runs the measure and commits it
 >   (D8).
+> - After the first baseline, each tool handed to the SDK raises Claude Code's tool-result limit
+>   to 500,000 characters (`maxResultSizeChars`), and a longer result stops the measure with no
+>   record. Before that, `tools` passed 10 of 36: `list_resources` (about 73 KB) reached the
+>   model as a 2 KB preview, so that baseline was discarded.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or skill://ultrapowers/superpowers/executing-plans/SKILL.md to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

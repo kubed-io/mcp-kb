@@ -197,6 +197,12 @@ exits or never answers, with the end of kb's log. Last, it checks that kb serves
 answer, and stops before any model call if one is missing. A model that answers with an error
 stops it too, and no `--json` record is written. Each stop exits 2 with a short message.
 
+Each tool tells Claude Code to keep a result of up to 500,000 characters whole. Past its own
+limit, Claude Code moves the result into a file and shows the model only a 2 KB preview, and no
+way has a tool that opens that file. `list_resources` on `examples/config.yaml` is about 73 KB,
+so without the raise `tools` measured that limit, not kb. A result longer than 500,000 characters
+stops the measure in the same way, with no record.
+
 Each run shows the model kb in one of three ways, its tools named `mcp__kb__<name>`:
 
 - `listed`: kb's instructions and the list of skill rows in the system prompt, and one read tool.

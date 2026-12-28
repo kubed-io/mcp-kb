@@ -197,6 +197,10 @@ def handover(way: str, task: Task, shown: Shown) -> Handover:
 
 
 CAP = 8
+# Past its limit, Claude Code shows a tool result as a file and a 2 KB preview, and no
+# way has a tool that opens the file: each tool raises the limit to this, and a longer
+# result stops the measure (CONTRIBUTING.md says why).
+RESULT_CAP = 500_000
 Send = Callable[[str, dict], Awaitable[tuple[str, bool]]]
 
 
@@ -215,6 +219,7 @@ class Session:
         self.calls: list[Call] = []
         self._errors: list[bool] = []
         self.done = False
+        self.too_long: str | None = None
 
     async def call(self, name: str, arguments: dict) -> tuple[str, bool]:
         # Decided and recorded before any await: calls made together cannot pass it.
@@ -228,6 +233,14 @@ class Session:
         self._errors.append(True)  # an error until send returns
         text, is_error = await self._send(name, arguments)
         self._errors[index] = is_error
+        if len(text) > RESULT_CAP and self.too_long is None:
+            uri = arguments.get("uri")
+            what = f"{name} {uri}" if isinstance(uri, str) else name
+            self.too_long = (
+                f"{what} returned {len(text)} chars, past the {RESULT_CAP} a model is "
+                "shown whole"
+            )
+            self.done = True
         return text, is_error
 
 
@@ -248,6 +261,27 @@ class NoSignIn(Exception):
 
 class ModelFailed(Exception):
     """The model answered with an error, so the run says nothing about finding."""
+
+
+class ResultTooLong(Exception):
+    """kb sent a result past ``RESULT_CAP``: the model was shown a preview of it."""
+
+
+def sdk_tools(sdk, tools: Sequence[Tool], session: Session) -> list:
+    """The way's tools as the SDK's, each sending through ``session``."""
+    annotations = sdk.ToolAnnotations(maxResultSizeChars=RESULT_CAP)
+
+    def serve(t: Tool):
+        async def handler(arguments: dict) -> dict:
+            text, is_error = await session.call(t.name, arguments)
+            return {
+                "content": [{"type": "text", "text": text}],
+                "is_error": is_error,
+            }
+
+        return sdk.tool(t.name, t.description, t.input_schema, annotations)(handler)
+
+    return [serve(t) for t in tools]
 
 
 def sdk_options(handover: Handover, model: str) -> dict:
@@ -278,19 +312,8 @@ class ClaudeModel:
         import claude_agent_sdk as sdk
 
         self.version = sdk.__version__
-
-        def serve(t: Tool):
-            async def handler(arguments: dict) -> dict:
-                text, is_error = await session.call(t.name, arguments)
-                return {
-                    "content": [{"type": "text", "text": text}],
-                    "is_error": is_error,
-                }
-
-            return sdk.tool(t.name, t.description, t.input_schema)(handler)
-
         server = sdk.create_sdk_mcp_server(
-            SERVER, tools=[serve(t) for t in handover.tools]
+            SERVER, tools=sdk_tools(sdk, handover.tools, session)
         )
         options = sdk.ClaudeAgentOptions(
             **sdk_options(handover, self.id), mcp_servers={SERVER: server}
@@ -408,6 +431,8 @@ async def measure(
                 for repeat_number in range(1, repeat + 1):
                     session = Session(sends[way])
                     await model.run(handover(way, task, shown), session)
+                    if session.too_long:
+                        raise ResultTooLong(session.too_long)
                     read, passed, steps = _score(task, session)
                     runs.append(
                         Run(
@@ -629,6 +654,10 @@ async def _measure_at(
         # A failed run is not a run that found nothing: nothing is scored.
         raise _Refused(
             f"the model failed: {error}; no record written, run the measure again"
+        ) from None
+    except ResultTooLong as error:
+        raise _Refused(
+            f"{error}; the run says nothing about finding, so no record is written"
         ) from None
     return shown, runs
 
