@@ -38,10 +38,11 @@ open, rather than paying for every skill's description to find the folder it
 wanted.
 
 Every other address is a directory -- a library, a folder, a skill's root --
-and serves nothing, as on any other skill server. ``hint`` says which file to
-read instead, for the error a caller sees, and ``directory`` lists a library's
-or a folder's direct children, for ``resources/directory/read`` and
-``_index.json``.
+and reads as the ``_index.md`` beside it (SKL-70), which kubed-mcp's
+``ReadTheIndex`` reads in its place. ``hint`` names ``_files.md`` for the one
+kind with no index, a library or a folder of library files alone (SKL-34), and
+``directory`` lists a library's or a folder's direct children, for
+``resources/directory/read`` and ``_index.json``.
 
 A skill's own files, its ``_manifest`` and the folders inside it are served by
 kubed-mcp's plugin layer, which reads each plugin itself; kb's rewriter
@@ -717,12 +718,13 @@ class Catalogue:
         return body
 
     def hint(self, uri: str, scope: Scope = EVERYTHING) -> str | None:
-        """What to read instead of an address that serves nothing, or None.
+        """What to read instead of a directory with no index, or None (SKL-34).
 
-        One kind of miss gets one: a directory -- a library, a folder, a skill's
-        root -- which names the file to read in its place. A path under a skill
-        that is really the library's own material needs no hint any more; the
-        plugin-root fallback in ``read`` serves it where it was asked for.
+        A library, a folder of skills or a skill's own address reads as its
+        ``_index.md`` (SKL-70), so the only directory left with nothing to read
+        is a library or a folder of library files with no skill under it in
+        ``scope``: its hint names the library's ``_files.md``. Every other
+        address gets None.
 
         Answered from what ``scope`` can see, so a hint never confirms an
         address the caller could not list.
@@ -735,28 +737,12 @@ class Catalogue:
         files = self._library_files(library, scope)
         files_hint = f"read {SCHEME}{library}/{LIBRARY_FILES} for the files in it."
         if not path:
-            if skills:
-                return (
-                    "It is a library, not a file:"
-                    f" read {index_uri(library)} for its skills."
-                )
-            if files:
+            if files and not skills:
                 return f"It is a library, not a file: {files_hint}"
             return None
-        found = self._skill_at(library, path, scope)
-        if found is not None and not found[1]:
-            skill = found[0]
-            return (
-                "It is a skill's directory, not a file:"
-                f" read {uri_for(skill)} for its instructions, or"
-                f" {uri_for(skill, MANIFEST)} for the files it ships."
-            )
         folder = path.strip("/")
         if any(s.folder == folder or s.folder.startswith(f"{folder}/") for s in skills):
-            return (
-                "It is a folder, not a file:"
-                f" read {index_uri(library, folder)} for what is in it."
-            )
+            return None
         if any(f.startswith(f"{folder}/") for f in files):
             return f"It is a folder, not a file: {files_hint}"
         return None

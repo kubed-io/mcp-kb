@@ -190,13 +190,13 @@ async def test_no_concrete_address_is_ever_a_label(knowledge_base, reader):
 async def test_a_miss_carries_no_label_and_the_same_error(
     knowledge_base, reader, skills_dir, tmp_path
 ):
-    """Absent, and a directory address with its hint: no label, and the error as
-    the server without telemetry gives it."""
+    """Absent, and a folder of library files with its hint (SKL-34): no label,
+    and the error as the server without telemetry gives it."""
     misses = [
         "skill://flatsource/nope.md",
         "skill://nolib/_index.md",
-        "skill://deepsource/plugin-a",
-        "skill://flatsource/alpha",
+        "skill://nolib/folder",
+        "skill://deepsource/shared",
     ]
     plain = create_app(KnowledgeBase(make_config(skills_dir), tmp_path / "plain"))
     async with Client(plain.server) as client:
@@ -211,7 +211,36 @@ async def test_a_miss_carries_no_label_and_the_same_error(
 
     assert await _labels(reader, reads) == {None: len(misses)}
     assert seen == expected
-    assert any("_index.md" in error for error in seen)
+    assert any("_files.md" in error for error in seen)
+
+
+async def test_a_folder_kb_indexes_reads_under_its_index_pattern(
+    knowledge_base, reader
+):
+    """A library and a folder read as kb's index (SKL-70), labelled by its kind."""
+    app = _APPS[knowledge_base]
+
+    async def reads():
+        async with Client(app.server) as client:
+            for uri in ("skill://flatsource", "skill://deepsource/plugin-a"):
+                assert (await client.read_resource(uri))[0].text
+
+    assert await _labels(reader, reads) == {LIBRARY_INDEX: 1, FOLDER_INDEX: 1}
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="kubed-mcp 0.19's read observer labels a skill's own address, read as"
+    " its index, by that address",
+)
+async def test_a_skills_own_address_is_never_a_label(knowledge_base, reader):
+    app = _APPS[knowledge_base]
+
+    async def reads():
+        async with Client(app.server) as client:
+            assert (await client.read_resource("skill://flatsource/alpha"))[0].text
+
+    assert "skill://flatsource/alpha" not in await _labels(reader, reads)
 
 
 async def test_a_read_after_a_miss_is_labelled_by_its_own_kind(knowledge_base, reader):

@@ -248,8 +248,8 @@ no tools:
 extension's "server-chosen prefix"), `<folder>` is the skill's plugin's name,
 empty for the library's main plugin (SKL-10, SKL-59), and the last segment
 before the file is always the skill's `name`. A library, a folder or a skill's own
-directory is a directory address and serves nothing; see `catalogue/uris.py`'s
-module docstring for the grammar in full.
+directory is a directory address, and a read of it returns its `_index.md` (SKL-70); see
+`catalogue/uris.py`'s module docstring for the grammar in full.
 
 Reads return **only** what was asked for. A skill body may cite
 `references/FOO.md`; citing it does not fetch it. That laziness is the point —
@@ -539,6 +539,10 @@ which generation is being served, and has a refresh picked up an edit yet.
   (its GW-17, from 0.13.0), so the quoted address is `skill://kb/x` whichever form was sent,
   and the hint, already in that form, is left as it is.
   `tests/test_addressing_http.py` holds every path and every sent form.
+  kubed-mcp's `ReadTheIndex`, which the plugin layer adds inside it, answers a directory with
+  its index first, so the hint is only for what still misses: a library or folder of library
+  files alone, named by its `_files.md` (SKL-34). kb adds no `ReadTheIndex` of its own, and
+  `test_one_read_the_index` fails if a second one appears.
   `LabelKbReads` goes in right after `NameTheFileToRead` (index 1), still outside
   kubed-mcp's FastMCP middleware, so it encloses the read observer and FastMCP's
   provider gather.

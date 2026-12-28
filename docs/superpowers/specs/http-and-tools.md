@@ -383,14 +383,12 @@ saying it is not returned as text (DLV-6).
 row's `uri` (GW-5); `read_resource` returns what `resources/read` returns, its prefix included
 (SKL-41), and taking the prefix off its `uri` is GW-4's. Addressing is in [skills.md](skills.md).
 
-**TOOL-12.** *(proposed)* A `read_resource` that finds nothing is an error result (`isError: true`)
+**TOOL-12.** A `read_resource` that finds nothing is an error result (`isError: true`)
 carrying the message `resources/read` fails with, hint included, as kubed-mcp hands it on:
 `Resource not found: '<uri>'. <hint>` when the URI is a library or a folder of library files with
 no `_index.md` in the caller's scope (SKL-34), and `Resource not found: '<uri>'` otherwise. A
 directory with an `_index.md` in scope reads as it (SKL-70). Behind a prefix, kubed-mcp writes the error's text in the gateway
 form, as it writes a result (GW-17), so `<uri>` is quoted as `skill://kb/…` whichever form was
 sent.
-
-Mismatch: the code fails every directory in scope with a hint, as SKL-34's Mismatch says.
 
 **TOOL-13.** An out-of-scope URI and an absent one give the same `read_resource` error.

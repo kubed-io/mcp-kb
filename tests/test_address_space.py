@@ -449,30 +449,46 @@ async def test_a_hidden_file_reached_through_dot_segments_is_still_refused(url):
         assert "LOKI_SECRET" not in await _tool(url, uri)
 
 
-async def test_a_dot_segment_address_of_a_directory_names_the_file_to_read(url):
+async def test_a_dot_segment_address_of_a_directory_reads_its_index(url):
     uri = "skill://grafana/grafana-k6/../grafana-lgtm/loki"
-    hinted = f"{uri}/SKILL.md"
-    assert hinted in await _raw(url, uri)
-    assert "Query logs." in await _raw(url, hinted)
+    index = await _raw(url, f"{LOKI}/_index.md")
+    assert f"{LOKI}/SKILL.md: Query logs." in index
+    assert await _raw(url, uri) == index
     # The mirror tool is kubed-mcp's (N4): it answers as resources/read does.
-    assert hinted in await _tool(url, uri)
+    assert await _tool(url, uri) == index
 
 
 # -- directories ----------------------------------------------------------------
 
-DIRECTORIES = [
-    ("skill://grafana", "skill://grafana/_index.md"),
-    ("skill://grafana/", "skill://grafana/_index.md"),
-    ("skill://grafana/grafana-lgtm", "skill://grafana/grafana-lgtm/_index.md"),
-    ("skill://grafana/grafana-plugins", "skill://grafana/grafana-plugins/_index.md"),
-    ("skill://grafana/shared", "skill://grafana/_files.md"),
-    ("skill://handbook", "skill://handbook/_files.md"),
-    (LOKI, f"{LOKI}/SKILL.md"),
+# A library, a folder of skills, a folder of a deeper plugin and a skill: each
+# reads as the index beside it (SKL-70).
+INDEXED = [
+    "skill://grafana",
+    "skill://grafana/grafana-lgtm",
+    "skill://grafana/grafana-plugins",
+    LOKI,
 ]
 
 
-@pytest.mark.parametrize(("uri", "instead"), DIRECTORIES)
-async def test_a_directory_is_not_found_and_names_the_file_to_read(url, uri, instead):
+@pytest.mark.parametrize("uri", INDEXED)
+async def test_a_directory_reads_as_its_index(url, uri):
+    index = await _read(url, f"{uri}/_index.md")
+    assert await _read(url, uri) == index
+    # N4: kubed-mcp's tool says what resources/read says.
+    assert await _tool(url, uri) == index
+
+
+# Directories with no index in scope (SKL-34): a folder of library files, a
+# library of library files alone, and that library with a trailing /.
+FILES_ONLY = [
+    ("skill://grafana/shared", "skill://grafana/_files.md"),
+    ("skill://handbook", "skill://handbook/_files.md"),
+    ("skill://handbook/", "skill://handbook/_files.md"),
+]
+
+
+@pytest.mark.parametrize(("uri", "instead"), FILES_ONLY)
+async def test_a_directory_of_library_files_names_files_md(url, uri, instead):
     error = await _read_error(url, uri)
     assert "not found" in error
     assert instead in error
@@ -483,7 +499,14 @@ async def test_a_directory_is_not_found_and_names_the_file_to_read(url, uri, ins
     # N4: kubed-mcp's tool says what resources/read says.
     assert mirrored.is_error
     assert mirrored.content[0].text == error
-    assert instead in mirrored.content[0].text
+
+
+async def test_a_library_with_skills_and_a_trailing_slash_is_a_plain_miss(url):
+    # SKL-70: an address ending in / reads as nothing, and the library has an
+    # index, so nothing is left to hint (SKL-34).
+    error = await _read_error(url, "skill://grafana/")
+    absent = await _read_error(url, "skill://nope/")
+    assert error == absent.replace("skill://nope/", "skill://grafana/")
 
 
 CITED_FROM_A_SKILL = "skill://grafana/grafana-lgtm/loki/shared/style.md"
@@ -500,11 +523,6 @@ async def test_a_library_file_cited_from_inside_a_skill_reads_there(url):
         "skill://grafana/grafana-ops/runbook/shared/style.md",
     ):
         assert "not found" in await _read_error(url, uri)
-
-
-async def test_a_skill_root_names_its_manifest_too(url):
-    assert f"{LOKI}/_manifest" in await _read_error(url, LOKI)
-    assert f"{LOKI}/_manifest" in await _tool(url, LOKI)
 
 
 async def test_a_missing_address_names_no_file(url):
@@ -532,14 +550,15 @@ OUT_OF_SCOPE = [
 async def test_an_out_of_scope_directory_reads_as_a_missing_one(
     url, uri, missing, scope
 ):
-    """The hint must not confirm a directory the caller was not given.
+    """Neither the index nor the hint may confirm a directory the caller was
+    not given (SKL-35).
 
-    Unpinned, each address gets a hint a missing one does not, so the case is
-    live; pinned, the whole message matches the missing address's, through the
-    resource and through the tool.
+    Unpinned, each address reads its index or gets a hint a missing one does
+    not, so the case is live; pinned, the whole message matches the missing
+    address's, through the resource and through the tool.
     """
-    unpinned = await _read_error(url, uri)
-    assert unpinned != (await _read_error(url, missing)).replace(missing, uri)
+    unpinned = await _raw(url, uri)
+    assert unpinned != (await _raw(url, missing)).replace(missing, uri)
 
     hidden = await _read_error(url, uri, **scope)
     absent = await _read_error(url, missing, **scope)
@@ -936,9 +955,8 @@ async def test_a_read_never_resolves_through_the_template(url, monkeypatch):
     )
     error = await _read_error(url, "skill://grafana/nope/deep/x.md")
     assert "not found" in error and "_index.md" not in error
-    directory = await _read_error(url, "skill://grafana/grafana-lgtm")
-    assert "not found" in directory
-    assert "skill://grafana/grafana-lgtm/_index.md" in directory
+    directory = await _read(url, "skill://grafana/grafana-lgtm")
+    assert directory == await _read(url, "skill://grafana/grafana-lgtm/_index.md")
     provider = CatalogueProvider(lambda: None)
     assert await provider._get_resource_template("skill://grafana/nope/x.md") is None
     assert await provider._get_resource_template(TEMPLATE[0]) is None
