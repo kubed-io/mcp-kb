@@ -291,6 +291,15 @@ without that signal.
 `SERVICE_GIT_REF` to the commit it was built from. A build given no commit sets `SERVICE_GIT_REF`
 empty, which is no label. Both are set after the image's last `RUN`.
 
+**HTTP-60.** *(proposed)* An image built from a commit that a release tag `v<version>` points at
+reports that tag's version, as setuptools_scm reads a tag (`v0.4.0` is `0.4.0`): in `/health`'s `version`, in
+`info.version` (HTTP-20) and in the `serverInfo` its clients get (HTTP-41). The final image holds
+neither `.git` nor `.github/`.
+
+**HTTP-61.** *(proposed)* The image build fails when the commit it builds is one a release tag
+`v<version>` points at and the version it installed is not that tag's. A build of any other commit
+checks nothing.
+
 **HTTP-38.** The process writes only under the cache directory, so the root filesystem MAY be
 read-only when the cache directory is a writable mount.
 
@@ -352,6 +361,9 @@ scope that names nothing refuses a tool call like any other request
 rows `resources/list` returns for the same request, each as it is on the wire. Its result shape and both tools'
 descriptions are kubed-mcp's (DLV-6): they teach neither kb's URI grammar nor its scope
 settings.
+
+Unsettled: once kubed-mcp lets a server set the two tools' descriptions, or writes a server's
+instructions into them itself, whether kb sets its own and what they say.
 
 **TOOL-10.** `read_resource` takes one argument, `uri`, and reads it through `resources/read`, so
 the same middleware, scope and addressing apply. Text comes back as text, a `text/*` or SVG blob

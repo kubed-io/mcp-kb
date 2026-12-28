@@ -430,6 +430,19 @@ A hint is given only for an address the plugin layer would read as kb does: none
 `%2F` (SKL-13), and none when its `..` segments, resolved over the whole path as in SKL-13,
 climb past the library and name another address. A hint names the address as sent.
 
+SKL-70 *(proposed)* replaces this for every address that has an `_index.md` in the caller's scope.
+
+**SKL-70.** *(proposed)* A `resources/read` of a library's, a folder's, a skill's own or a folder
+inside a skill's address returns what the `_index.md` beside it returns (SKL-17, SKL-57), as
+`text/markdown`, under the URI as sent (SKL-36), its prefix included (SKL-41), when the caller's
+scope admits that `_index.md`. `read_resource` returns the same (TOOL-10). The same holds for the
+folders kubed-mcp serves at `prompt://`, `agent://` and `rule://`. An address with no `_index.md`
+in scope, such as a library that serves only library files (SKL-19) or a folder of library files,
+still fails as SKL-34 says, and an absent or out-of-scope one as SKL-35 says. An address SKL-34
+gives no hint for (one holding `%2F`, or whose `..` climbs past the library), one ending in `/`
+and one with a query read as nothing. `resources/directory/read` is unchanged (SKL-51), and no
+listing gains a row.
+
 **SKL-35.** A hint is worked out from the caller's scope. An out-of-scope address, directory or
 not, fails exactly as an absent one does. A read that fails for any other reason keeps its error.
 
