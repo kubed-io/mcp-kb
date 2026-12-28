@@ -132,7 +132,7 @@ def test_reading_a_folder_index_excludes_the_sibling_folder(catalogue):
 
 @pytest.mark.unit
 def test_a_skill_root_is_a_directory_not_its_instructions(catalogue):
-    """Only `.../SKILL.md` is the instructions; the bare skill path serves nothing."""
+    """Only `.../SKILL.md` is the instructions; the bare path has no body here."""
     assert catalogue.read("skill://flatsource/alpha") is None
     assert "First skill." in served(catalogue, "skill://flatsource/alpha/SKILL.md")
 

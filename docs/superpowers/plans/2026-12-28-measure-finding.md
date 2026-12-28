@@ -18,8 +18,8 @@
 >   3 says "among the calls that reached kb").
 > - A model error stops the measure: an error other than a sign-in failure, or a result marked as
 >   one, exits 2 with no record, because a failed run is not a run that found nothing.
-> - `scripts/finding/baseline.json` is not committed here: Dr K runs the measure and commits it
->   (D8).
+> - `scripts/finding/baseline.json` was not committed by this pull request. It was taken on
+>   `issue-215` after the merge (f64de50), on kubed-mcp 0.18.2 (D8).
 > - After the first baseline, each tool handed to the SDK raises Claude Code's tool-result limit
 >   to 500,000 characters (`maxResultSizeChars`), and a longer result stops the measure with no
 >   record. Before that, `tools` passed 10 of 36: `list_resources` (about 73 KB) reached the

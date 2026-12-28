@@ -6,7 +6,8 @@
 > already on this branch and approved by the epic's agent as this issue's spec. This plan adds no
 > row and no ID: it builds those two and takes off their *(proposed)*. The cause was reproduced on
 > a checkout of `v0.4.0`: the tree as cloned reads `0.4.0`, and with `.github/` removed, as
-> `.dockerignore` removes it from the build context, `0.4.1.dev0+g1766e9450.d20261228`.
+> `.dockerignore` removes it from the build context, `0.4.1.dev0+g1766e9450.d20261228`. **Shipped**
+> in PR #217, merged into `issue-215`.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or

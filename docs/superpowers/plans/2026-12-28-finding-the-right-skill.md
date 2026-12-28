@@ -4,17 +4,21 @@
 > kubed-mcp 0.18 (`>=0.18.0,<0.19`), after v0.4.0. The design is the epic's, as Dr K wrote it,
 > with its two filed sub-issues #213 and #214; the calls marked *my call* are this plan's. Each
 > sub-issue writes its own step plan; this one holds the decisions and the order. **Shipped** on
-> `issue-215`: #213 in PR #217 ([plan](2026-12-28-released-image-version.md)), which made
-> HTTP-60 and HTTP-61 true. kubed-mcp 0.19.0 (quick-mcp v0.19.0, holding kubed-io/quick-mcp#283
-> and #284) came out on 2026-12-28, so #214 moved ahead of the mend (D1, D14).
+> `issue-215` in two waves: #213 in PR #217 ([plan](2026-12-28-released-image-version.md)) and the
+> measure, #218, in PR #219 ([plan](2026-12-28-measure-finding.md)); then #214 in PR #220
+> ([plan](2026-12-28-kubed-mcp-0.19.md)), on kubed-mcp 0.19.0, moved ahead of the mend once it came
+> out (D1, D14). The epic's pull request then moved the pin to 0.19.1. The third wave, the mend, was
+> dropped, because the measure showed nothing to mend (D15). Every row this epic built is true of the
+> code, and the spec carries no *(proposed)* mark.
 
 **Goal:** a chat in Claude Code, claude.ai, Antigravity or Gemini on the web gets from a task to
 the right skill in a few reads, and a measure says how many. The image reports its own version.
 
-**Spec:** [http-and-tools.md](../specs/http-and-tools.md) (HTTP-60 and HTTP-61, built by #213,
-and the Unsettled note under TOOL-8, the mend's) and the *(proposed)* SKL-70 in
-[skills.md](../specs/skills.md), which replaces SKL-34 for every address with an `_index.md`. The mend's rows are written by its sub-issue once the measure has numbers, since
-the epic leaves what to change to them.
+**Spec:** [http-and-tools.md](../specs/http-and-tools.md) (HTTP-60 and HTTP-61, built by #213, and
+TOOL-2, TOOL-8 and TOOL-12, reworded by #214), [skills.md](../specs/skills.md) (SKL-70, which
+replaces SKL-34 for every address with an `_index.md`) and
+[scoping-and-instructions.md](../specs/scoping-and-instructions.md) (INS-1 and INS-15, reworded by
+#214).
 
 ## What is known
 
@@ -105,8 +109,8 @@ not; it decides nothing here.
   are; kb may show a plugin's description where it shows none today. The instructions and the
   indexes get no longer than today unless the numbers show what the added words buy, and the
   mend's pull request gives the lengths beside the scores.
-- **D10. Done means (Dr K):** no way of being shown scores lower than the baseline, and, with
-  #214, `tools` scores clearly higher, as D6 counts them. `tools` need not rise before #214, whose
+- **D10. Done means (Dr K; its second half replaced by D15):** no way of being shown scores lower
+  than the baseline, and, with #214, `tools` scores clearly higher, as D6 counts them. `tools` need not rise before #214, whose
   kubed-mcp 0.19 is what lets the two tools carry kb's words at all: it is measured after #214 and
   again after the mend, against the baseline taken before #214 merged.
 - **D11. #214 waited for quick-mcp (Dr K).** It could start once a quick-mcp release held
@@ -134,6 +138,13 @@ not; it decides nothing here.
   `claude-ai`) and Gemini on the web (`Gemini`, client `gemini-web`), each with resources off by
   default, as VS Code is; #214 writes TOOL-2, the tool table's "Listed when" column, INS-1 and
   INS-15's row for them, with the exact names kubed-mcp matches.
+- **D15. The epic ends at two waves (Dr K).** The measure found no chat failing: every way passed
+  36 of 36 runs before #214 and after it, so there is nothing for the mend to fix. It also makes
+  D10's "clearly higher" impossible, since that is 9 runs more and `tools` started at the most it
+  can score. What was measured stands in its place (*When it is done*). D9, and D14's half about
+  kb's own words on the two tools, are not acted on: kb sets none, as TOOL-8 says. Two things the
+  numbers do not settle: `tools` takes more steps since #214, and none of the three ways is what
+  claude.ai gets on 0.19, the instructions and the two tools together.
 
 ## Waves
 
@@ -144,6 +155,10 @@ Each sub-issue leaves `issue-215` working, with its own tests, spec rows, docs a
 
 They share no file. #213 changes the image build; the measure adds files under `scripts/`, an
 extra in `pyproject.toml` and a section of `CONTRIBUTING.md`.
+
+**Done.** #213 in PR #217. The measure in PR #219; its baseline, on kubed-mcp 0.18.2 with
+`claude-haiku-5-5`, passed 36 of 36 runs in each way, in 1 step (`listed`), 2.5 (`indexes`) and 2
+(`tools`) at the median.
 
 **#213, The released image reports a development version.** Makes true: HTTP-60, HTTP-61.
 
@@ -177,6 +192,9 @@ its contract is `CONTRIBUTING.md`'s new section, how to run it and read its numb
 
 ### Wave 2: #214, Take the next quick-mcp
 
+**Done** in PR #220. On kubed-mcp 0.19.0 each way again passed 36 of 36, with the same medians. In
+`tools` the mean rose from 2.03 steps to 2.47.
+
 Built now, beside the measure (D14); approved and merged only once `scripts/finding/baseline.json`
 is on `issue-215`. Makes true: SKL-70, and the rows below.
 
@@ -201,31 +219,28 @@ is on `issue-215`. Makes true: SKL-70, and the rows below.
   closed in favour of this one, by Dr K.
 - Overtakes no other open issue.
 
-### Wave 3: Mend what the finding measure shows
+### Wave 3, dropped: Mend what the finding measure shows
 
-Starts once #214 and the measure have merged into `issue-215` and `scripts/finding/baseline.json`
-is there, from the measure's own pull request or from Dr K's commit (D8). Makes true the INS, SKL
-and TOOL rows it rewords, which it writes first and sends here for approval with the numbers that
-call for them.
-
-- Likely files: `catalogue/instructions.py`, `catalogue/uris.py` (`_index_body`,
-  `_library_files_body`), `examples/config.yaml`'s library descriptions, `mcp/tools.py` or a module
-  of its own for kb's words on the two tools if the numbers call for them (D14), and the tests
-  that pin their text: `tests/test_instructions.py`, `tests/test_uris.py`,
-  `tests/test_address_space.py`, `tests/test_served_golden.py` with its fixture, and the others
-  that quote an index line.
-- The wiki pages that quote the instructions or an index; a changelog line for what a person sees
-  differently.
-- Its pull request: before and after for each way, and the lengths (D8, D9).
-- Overtakes no other open issue.
+Not filed and not built (D15). It was to reword kb's instructions, its indexes and its words on the
+two tools where the measure showed chats failing, and no run failed. A later change to that text
+can be measured against `scripts/finding/baseline.json`. On these twelve tasks that shows a drop, or a
+change in steps, but no gain in runs passed.
 
 ## When it is done
 
-The epic's pull request is marked ready once every filed sub-issue has ended. It is checked against the epic's done-when: an image built from a release tag
-reports that tag's version; the measure runs by one command and its numbers before and after are
-in the pull request; no way scores lower, and with #214 `tools` clearly higher (D10); the instructions and
-the indexes no longer than today unless the numbers say why; and, with #214, a folder's own
-address reads as its index.
+The epic's done-when, and what was found:
+
+- **An image built from a release tag reports that tag's version.** Yes: HTTP-60, and the build
+  fails otherwise (HTTP-61).
+- **The measure runs by one command, with its numbers before and after in the pull request.** Yes.
+- **No way of being shown kb scores lower.** Yes: 36 of 36 in each way, before and after.
+- **The two resource tools alone score clearly higher.** Not shown, and it could not be: they
+  passed 36 of 36 before #214 too (D15). They find the skill as often as before and in more steps,
+  2.47 on average against 2.03, because the model now often reads a library's index first.
+- **The instructions and the indexes are no longer than before.** Yes: the same length to the
+  character. The two tools' descriptions grew from 130 characters to 548, since for Gemini on the
+  web they now hold kb's instructions.
+- **A folder's own address reads as its index.** Yes: SKL-70.
 
 ## Questions for Dr K
 
@@ -239,3 +254,5 @@ None open.
 - 2026-12-28: #213 shipped in PR #217. kubed-mcp 0.19.0 came out; D14 put #214 before the mend.
   SKL-70 no longer says a dotted address reads as nothing: it reads as its resolved one does
   (SKL-13).
+- 2026-12-28: the measure shipped in PR #219 and its baseline was committed; #214 shipped in PR
+  #220. Every way passed 36 of 36 before and after, so Dr K ended the epic at two waves (D15).

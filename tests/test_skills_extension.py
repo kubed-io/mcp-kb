@@ -473,7 +473,7 @@ async def _named(client) -> set[str]:
 
 
 def _is_dir(uri: str, named: set[str]) -> bool:
-    """A directory, which serves nothing: some other named URI sits under it."""
+    """A directory: some other named URI sits under it."""
     return any(other.startswith(f"{uri}/") for other in named)
 
 

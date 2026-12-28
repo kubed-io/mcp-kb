@@ -126,8 +126,8 @@ way. Nothing in a prompt file is ever run.
 A skill is something an agent reads, so mcp-kb serves skills as MCP resources, and a client that
 reads resources sees no tools at all. Plenty of clients only call tools, [n8n][]'s MCP Client Tool
 among them. Add `?resources=off` and they get two tools that mirror the resource calls,
-`list_resources` and `read_resource`. [VS Code][], claude.ai and Gemini on the web get them
-without asking.
+`list_resources` and `read_resource`. [VS Code][], [claude.ai][] and [Gemini][] on the web get
+them without asking.
 
 ```text
 http://localhost:8000/mcp?resources=off
@@ -256,11 +256,13 @@ MIT. See [LICENSE][license].
 [Agent Skills]: https://agentskills.io/
 [agents]: https://github.com/kubed-io/mcp-kb/blob/main/AGENTS.md
 [Claude Code]: https://code.claude.com/docs/en/overview
+[claude.ai]: https://claude.ai/
 [contributing]: https://github.com/kubed-io/mcp-kb/blob/main/CONTRIBUTING.md
 [Copilot]: https://github.com/features/copilot
 [Docker]: https://www.docker.com/
 [docker-hub-image]: https://hub.docker.com/r/kubed/mcp-kb
 [FastMCP]: https://gofastmcp.com/
+[Gemini]: https://gemini.google.com/
 [Hotline]: https://github.com/kubed-io/hotline
 [issues]: https://github.com/kubed-io/mcp-kb/issues
 [jq]: https://jqlang.org/

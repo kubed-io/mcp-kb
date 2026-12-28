@@ -223,9 +223,10 @@ Only whole runs compare; a narrowed run is for looking closer. Before and after 
 the same model id and repeats, though the kubed-mcp version may differ. With 36 runs a way, a way
 scores lower when it passes fewer runs than its baseline. A gap of 2 runs or less is run again at
 `--repeat 5`, before and after alike, before it counts. Clearly higher is at least 9 runs more.
-The baseline is kept, once taken, in `scripts/finding/baseline.json`, a whole run with the
-defaults, committed on its own; its `model`, `repeat`, `kubed_mcp_version` and `commit` say what
-it was taken on.
+The baseline is kept in `scripts/finding/baseline.json`, a whole run with the defaults, committed
+on its own; its `model`, `repeat`, `kubed_mcp_version` and `commit` say what it was taken on. It
+passes all 36 runs in each way, so on these tasks a later run can show a drop, or a change in
+steps, but not a clearly higher score.
 
 Nothing of the machine's Claude Code settings, plugins, skills, `CLAUDE.md` or MCP servers is
 loaded. But the SDK passes the machine's environment variables on to the CLI (such as
@@ -250,9 +251,9 @@ draft runs none of them.
 
 The image isn't built on a pull request; the merge build makes it.
 
-A build of a commit a `v*` release tag points at fails unless it installs that tag's version, so a
-local `docker buildx bake` of a tagged commit with uncommitted edits fails. Commit or stash them, or
-build another commit.
+A build of a commit that a release tag `v<version>` points at fails unless it installs that tag's
+version, so a local `docker build .` of a tagged commit with uncommitted edits fails. Commit or
+stash them, or build another commit.
 
 When a quality gate is wrong and you aren't, add a rule exclusion with its reason in
 [`.github/zizmor.yml`](.github/zizmor.yml) or `.hadolint.yaml`, never a bare ignore. There is no

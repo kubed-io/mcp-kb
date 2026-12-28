@@ -334,8 +334,8 @@ kubed-mcp names its client one that reads no resources (DLV-15): `vscode`, `clau
 knows or it sends none, by a `User-Agent` whose first product is `Claude-User` (`claude-ai`);
 else, only when it sends no `clientInfo`, by one whose first product is `Google` (`gemini-web`),
 a last guess. Products are matched without case, and a gateway's own `clientInfo` (a name starting
-`agentgateway`) counts as none. That client is taken to declare resources off, and sees the
-resource pair. A client that names itself otherwise (`?client=foo`) is not, whatever its
+`agentgateway`, in any case) counts as none. That client is taken to declare resources off, and
+sees the resource pair. A client that names itself otherwise (`?client=foo`) is not, whatever its
 `clientInfo`. A resources setting the request sends beats the known client, in TOOL-4's order.
 
 **TOOL-3.** `off`, `false`, `0`, `no` and `none` declare resources off, and `on`, `true`, `1` and
@@ -369,8 +369,6 @@ Its result shape and both tools' descriptions are kubed-mcp's (DLV-6): kb sets n
 (DLV-25), so they teach neither kb's URI grammar nor its scope settings. For a client kubed-mcp
 names `gemini-web`, `read_resource`'s description in `tools/list` is kubed-mcp's, a blank line,
 then the instructions INS-1 builds for that `tools/list` request (DLV-26).
-
-Unsettled: whether kb sets descriptions of its own on the two tools, and what they say.
 
 **TOOL-10.** `read_resource` takes one argument, `uri`, and reads it through `resources/read`, so
 the same middleware, scope and addressing apply. Text comes back as text, a `text/*` or SVG blob
