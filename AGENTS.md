@@ -87,7 +87,7 @@ installer's, against whatever image tag it chooses.
 | ⤷ `announce.py` | `AnnounceChanges` — telling a session its listing moved |
 | ⤷ `pins.py` | `RefuseEmptyScope` — a scope that names nothing fails every request, saying what there is |
 | `kubed/mcp_kb/spec/` | `builder.py`, the OpenAPI document for the HTTP surface |
-| `scripts/` | `generate_openapi.py`, `generate_wiki.py`, and `requirements.py` for the image build |
+| `scripts/` | `generate_openapi.py`, `generate_wiki.py`, and, for the image build, `requirements.py` and `check_version.py`, its release-version check |
 | `examples/config.yaml` | the worked config the image ships — four marketplaces, each picked by a library of its name, and one plugin of our own beside penpot's |
 | `config.schema.json` | `Config.model_json_schema()`, committed so an editor can validate a config live |
 | `wiki/` | the GitHub wiki, as a submodule |
@@ -429,13 +429,17 @@ which generation is being served, and has a refresh picked up an edit yet.
   (nobody), cannot verify user is non-root` — and sits in
   `CreateContainerConfigError`. It is `USER 65534` here; an installation's own
   `runAsUser` has to match it.
-- **The image build hands a venv between stages, and it has two rules.**
+- **The image build hands a venv between stages, and it has three rules.**
   `/opt/venv` must be copied to the *same absolute path* it was created at — a
   venv records that path in `pyvenv.cfg` and in every console script's shebang,
   so landing it elsewhere points it at an interpreter that is not there. And
   `COPY . .` must stay *after* the dependency install: `.git` is in the build
   context for setuptools_scm, so copying the source first invalidates the
-  dependency layer on every commit, docs-only ones included. Both are asserted
+  dependency layer on every commit, docs-only ones included. And
+  `.dockerignore` never leaves out a tracked path: setuptools_scm reads one as
+  an edit, and a release would report `.devN`. The builder checks the installed
+  version against the commit's release tag between `pip install .` and
+  `pip uninstall pip`, which is where that check must stay. All three are asserted
   in `tests/test_packaging.py`, because the shape they replace — builder builds
   a wheel, runner installs it and every dependency a second time — reads as
   perfectly ordinary Dockerfile.
