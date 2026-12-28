@@ -83,7 +83,7 @@ installer's, against whatever image tag it chooses.
 | ⤷ `resources.py` | the resources, which are the interface, and the middleware — `NameTheFileToRead`, `LabelKbReads` |
 | ⤷ `tools.py`, `prompts.py` | `prompts.py` `MCPFilePrompt` and `adapt`, the `Prompt` kb's reader hands the plugin layer; `tools.py` names kubed-mcp's resource pair (DLV-6) and the delivery inputs for the wiki, and defines no tool |
 | ⤷ `request.py`, `scope.py` | what the current request says about itself, and the `Scope` it becomes |
-| ⤷ `instructions.py` | `ScopedInstructions`: the `instructions` hook kubed-mcp calls with each `initialize` and `server/discover` request's resolution, passing its Via on, and kubed-mcp's skill count (`Resolved.skills`) for INS-24's cut line, and never fails a handshake: a failure is logged, credentials masked, and answered with the mode's footer |
+| ⤷ `instructions.py` | `ScopedInstructions`: the `instructions` hook kubed-mcp calls with each `initialize` and `server/discover` request's resolution, and with each `tools/list` of a `gemini-web` client for `read_resource`'s description (DLV-26), passing its Via on, and kubed-mcp's skill count (`Resolved.skills`) for INS-24's cut line, and never fails a handshake: a failure is logged, credentials masked, and answered with the mode's footer |
 | ⤷ `announce.py` | `AnnounceChanges` — telling a session its listing moved |
 | ⤷ `pins.py` | `RefuseEmptyScope` — a scope that names nothing fails every request, saying what there is |
 | `kubed/mcp_kb/spec/` | `builder.py`, the OpenAPI document for the HTTP surface |
@@ -382,8 +382,10 @@ the build is made, so a render fills in the dialect's placeholders alone.
 
 A client declares it cannot read resources with `?resources=off`,
 `Kb-Resources: off` or `X-MCP-Resources: off`, and only then, or for a client
-kubed-mcp knows as VS Code (DLV-15), does kubed-mcp list the resource mirror
-(DLV-2). The tools stay callable either way: hiding one from a
+kubed-mcp knows as VS Code, claude.ai or Gemini on the web (DLV-15), does kubed-mcp
+list the resource mirror (DLV-2). Gemini on the web shows its model no
+instructions, so kubed-mcp writes kb's after `read_resource`'s description for it
+(DLV-26); kb sets no words of its own on either tool. The tools stay callable either way: hiding one from a
 listing is presentation, refusing to run one would be a different and worse
 contract.
 

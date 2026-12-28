@@ -325,7 +325,7 @@ file or a rule file, and listed by the request's resources setting (DLV-2).
 | `list_resources` | `resources/list` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code, claude.ai or Gemini on the web (TOOL-2), or Show names it (TOOL-14) |
 | `read_resource` | `resources/read` | `Kb-Resources: off`, `X-MCP-Resources: off` or `?resources=off`, or the client is VS Code, claude.ai or Gemini on the web (TOOL-2), or Show names it (TOOL-14) |
 
-**TOOL-2.** *(proposed)* A request that declares nothing sees no tools in `tools/list`, unless
+**TOOL-2.** A request that declares nothing sees no tools in `tools/list`, unless
 kubed-mcp names its client one that reads no resources (DLV-15): `vscode`, `claude-ai` or
 `gemini-web`. It names it by `Kb-Client`, `X-MCP-Client` or `?client=`, in that order; else by a
 `clientInfo.name` starting `Visual Studio Code` (`vscode`), `Anthropic/ClaudeAI` (`claude-ai`) or
@@ -335,8 +335,6 @@ product is `Claude-User` (`claude-ai`), or, as a last guess, `Google` (`gemini-w
 without case. That client is taken to declare resources off, and sees the resource pair. A client
 that names itself otherwise (`?client=foo`) is not, whatever its `clientInfo`. A resources setting
 the request sends beats the known client, in TOOL-4's order.
-
-Mismatch: the code's kubed-mcp knows `vscode` alone.
 
 **TOOL-3.** `off`, `false`, `0`, `no` and `none` declare resources off, and `on`, `true`, `1` and
 `yes` on, ignoring case and surrounding space. Any other value is passed over for the next source
@@ -363,14 +361,12 @@ scope that names nothing refuses a tool call like any other request
 
 ## `list_resources` and `read_resource`
 
-**TOOL-8.** *(proposed)* `list_resources` takes no arguments and returns a JSON object whose
+**TOOL-8.** `list_resources` takes no arguments and returns a JSON object whose
 `resources` is the rows `resources/list` returns for the same request, each as it is on the wire.
 Its result shape and both tools' descriptions are kubed-mcp's (DLV-6): kb sets no words of its own
 (DLV-25), so they teach neither kb's URI grammar nor its scope settings. For a client kubed-mcp
 names `gemini-web`, `read_resource`'s description in `tools/list` is kubed-mcp's, a blank line,
 then the instructions INS-1 builds for that `tools/list` request (DLV-26).
-
-Mismatch: the code's kubed-mcp gives every client its description alone.
 
 Unsettled: whether kb sets descriptions of its own on the two tools, and what they say.
 

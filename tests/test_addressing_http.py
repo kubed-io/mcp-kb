@@ -12,6 +12,7 @@ import pytest
 import uvicorn
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
+from kubed.mcp.protocol import types
 
 from kubed.mcp_kb import KnowledgeBase
 from tests.conftest import VIA_EXTENSION, make_config, server_of
@@ -620,6 +621,82 @@ async def test_vs_code_can_turn_the_resource_pair_off(server_url):
     on = {**PIN, "Kb-Resources": "on"}
     async with _client(server_url, on, VS_CODE) as client:
         assert await client.list_tools() == []
+
+
+GEMINI = types.Implementation(name="Gemini", version="1")
+CLAUDE_AI = types.Implementation(name="Anthropic/ClaudeAI", version="1")
+GEMINI_CLI = types.Implementation(name="gemini-cli-mcp-client", version="1")
+READ_SENTENCE = "Read one resource by its URI, as resources/read does."
+TOOLS_FOOTER = "Read these with read_resource."
+RESOURCES_FOOTER = (
+    "Read a listed skill at skill://<library>/<path>/SKILL.md; read its _manifest"
+    " in place of SKILL.md for the other files it ships."
+)
+
+
+async def _seen(url, headers, client_info):
+    """The instructions a client gets, and the tools it is listed, by description."""
+    async with _client(url, headers, client_info) as client:
+        tools = {t.name: t.description for t in await client.list_tools()}
+        return client.instructions, tools
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("headers", [{}, BOTH], ids=["unscoped", "pinned-prefixed"])
+async def test_gemini_on_the_web_finds_the_instructions_in_read_resource(
+    server_url, headers
+):
+    # TOOL-2: the pair is listed; INS-15: the Tools footer; TOOL-8, INS-1 and
+    # kubed-mcp's DLV-26: read_resource's description carries the instructions.
+    instructions, tools = await _seen(server_url, headers, GEMINI)
+    assert sorted(tools) == ["list_resources", "read_resource"]
+    assert instructions.endswith(TOOLS_FOOTER)
+    assert tools["read_resource"] == f"{READ_SENTENCE}\n\n{instructions}"
+    assert instructions not in tools["list_resources"]
+    if headers:
+        assert "skill://kb/flatsource/_index.md" in instructions
+        assert "deepsource" not in instructions
+        assert "kb+kb+" not in instructions and "skill://kb/kb/" not in instructions
+    else:
+        assert "skill://flatsource/_index.md" in instructions
+        assert "skill://deepsource/_index.md" in instructions
+
+
+@pytest.mark.integration
+async def test_under_local_gemini_on_the_web_gets_the_bare_description(server_url):
+    # INS-22: local has no instructions, and an empty text adds nothing (INS-1).
+    instructions, tools = await _seen(f"{server_url}?via=local", {}, GEMINI)
+    assert not instructions
+    assert tools["read_resource"] == READ_SENTENCE
+
+
+@pytest.mark.integration
+async def test_claude_ai_gets_the_pair_and_the_tools_footer(server_url):
+    instructions, tools = await _seen(server_url, PIN, CLAUDE_AI)
+    assert sorted(tools) == ["list_resources", "read_resource"]
+    assert instructions.endswith(TOOLS_FOOTER)
+    assert tools["read_resource"] == READ_SENTENCE
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("url", "headers", "client_info"),
+    [
+        # Matched with case, so the Gemini CLI is no Gemini on the web (TOOL-2).
+        ("", PIN, GEMINI_CLI),
+        # A client that names itself otherwise is not, whatever its clientInfo.
+        ("?client=foo", PIN, GEMINI),
+        # A resources setting beats the known client (TOOL-4).
+        ("", {**PIN, "Kb-Resources": "on"}, CLAUDE_AI),
+    ],
+    ids=["gemini-cli", "named-otherwise", "resources-on"],
+)
+async def test_a_client_that_reads_resources_gets_no_tools(
+    server_url, url, headers, client_info
+):
+    instructions, tools = await _seen(server_url + url, headers, client_info)
+    assert tools == {}
+    assert instructions.endswith(RESOURCES_FOOTER)
 
 
 @pytest.mark.integration
