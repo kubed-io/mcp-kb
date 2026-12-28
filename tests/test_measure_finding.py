@@ -1,6 +1,7 @@
 """scripts/measure_finding.py: the tasks file and the check that each answer is served."""
 
 import asyncio
+import subprocess
 import sys
 from pathlib import Path
 
@@ -308,3 +309,61 @@ async def test_each_task_runs_repeat_times_in_each_way(kb_url):
         ("a", "tools", 1),
     ]
     assert [r.passed for r in runs] == [True] * 3 + [True] * 3 + [False] * 6
+
+
+_SHOWN = measure_finding.Shown(
+    instructions="[fruit]\nSkills: skill://fruit/_index.md",
+    rows=(("skill://fruit/orchard/apple/SKILL.md", "apple", "The apple skill."),),
+    tools=(
+        measure_finding.Tool("list_resources", "List them.", {"type": "object"}),
+        measure_finding.Tool("read_resource", "Read one.", {"type": "object"}),
+    ),
+    indexes={"skill://fruit/_index.md": 40},
+    version="1.0.0",
+)
+_BASE = measure_finding.BASE_PROMPT + "\n\n[fruit]\nSkills: skill://fruit/_index.md"
+
+
+@pytest.mark.parametrize(
+    ("way", "system_prompt", "allowed_tools"),
+    [
+        (
+            "listed",
+            _BASE
+            + "\n\nskill://fruit/orchard/apple/SKILL.md: apple — The apple skill.",
+            ["mcp__kb__read_resource"],
+        ),
+        ("indexes", _BASE, ["mcp__kb__read_resource"]),
+        (
+            "tools",
+            measure_finding.BASE_PROMPT,
+            ["mcp__kb__list_resources", "mcp__kb__read_resource"],
+        ),
+    ],
+    ids=["listed", "indexes", "tools"],
+)
+def test_sdk_options_hand_over_the_way_alone(way, system_prompt, allowed_tools):
+    handover = measure_finding.handover(way, _task(), _SHOWN)
+    assert measure_finding.sdk_options(handover, "claude-haiku-5-5") == {
+        "tools": [],
+        "setting_sources": [],
+        "skills": [],
+        "strict_mcp_config": True,
+        "system_prompt": system_prompt,
+        "model": "claude-haiku-5-5",
+        "allowed_tools": allowed_tools,
+    }
+
+
+def test_importing_the_script_does_not_import_the_sdk():
+    scripts = Path(__file__).resolve().parent.parent / "scripts"
+    code = (
+        "import sys\n"
+        "sys.modules['claude_agent_sdk'] = None\n"
+        f"sys.path.insert(0, {str(scripts)!r})\n"
+        "import measure_finding\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr

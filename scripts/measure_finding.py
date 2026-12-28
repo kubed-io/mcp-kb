@@ -9,6 +9,7 @@ answer, over kb's own MCP URL (never a gateway's):
 
 from __future__ import annotations
 
+import contextlib
 import re
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
@@ -204,6 +205,78 @@ class Model(Protocol):
     version: str | None
 
     async def run(self, handover: Handover, session: Session) -> None: ...
+
+
+DEFAULT_MODEL = "claude-haiku-5-5"
+SERVER = "kb"
+
+
+class NoSignIn(Exception):
+    """The Agent SDK reported an authentication failure: there is no sign-in."""
+
+
+def sdk_options(handover: Handover, model: str) -> dict:
+    """``ClaudeAgentOptions``' arguments but ``mcp_servers``: the way's hand-over alone.
+
+    No built-in tool, setting, skill or MCP server of the machine's Claude Code
+    reaches the model, and it may call only the tools of the hand-over.
+    """
+    return {
+        "tools": [],
+        "setting_sources": [],
+        "skills": [],
+        "strict_mcp_config": True,
+        "system_prompt": handover.system_prompt,
+        "model": model,
+        "allowed_tools": [f"mcp__{SERVER}__{t.name}" for t in handover.tools],
+    }
+
+
+class ClaudeModel:
+    """Claude through the Agent SDK, which is imported by ``run`` alone."""
+
+    def __init__(self, model: str):
+        self.id = model
+        self.version: str | None = None
+
+    async def run(self, handover: Handover, session: Session) -> None:
+        import claude_agent_sdk as sdk
+
+        self.version = sdk.__version__
+
+        def serve(t: Tool):
+            async def handler(arguments: dict) -> dict:
+                text, is_error = await session.call(t.name, arguments)
+                return {
+                    "content": [{"type": "text", "text": text}],
+                    "is_error": is_error,
+                }
+
+            return sdk.tool(t.name, t.description, t.input_schema)(handler)
+
+        server = sdk.create_sdk_mcp_server(
+            SERVER, tools=[serve(t) for t in handover.tools]
+        )
+        options = sdk.ClaudeAgentOptions(
+            **sdk_options(handover, self.id), mcp_servers={SERVER: server}
+        )
+        tool_uses = 0
+        # Leaving the client disconnects it, which stops the CLI before run returns.
+        async with sdk.ClaudeSDKClient(options=options) as client:
+            await client.query(handover.prompt)
+            messages = client.receive_response()
+            async with contextlib.aclosing(messages):
+                async for message in messages:
+                    if isinstance(message, sdk.AssistantMessage):
+                        if message.error == "authentication_failed":
+                            raise NoSignIn("Claude Code is not signed in")
+                        tool_uses += sum(
+                            isinstance(b, sdk.ToolUseBlock) for b in message.content
+                        )
+                    # A backstop: calls the SDK refuses before the handler never
+                    # reach Session.
+                    if session.done or tool_uses >= 2 * CAP:
+                        break
 
 
 @dataclass
