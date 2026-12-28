@@ -88,15 +88,6 @@ KINDS = [
     ),
 ]
 
-# Strict, so the release that fixes it turns this red until the marker is gone.
-FOLDER_LABEL_FAULT = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="kubed-io/quick-mcp#289: kubed-mcp 0.19 labels a folder's own address,"
-    " read as its index, by that address. Fixed by kubed-io/quick-mcp#290, not yet"
-    " released: when kb's floor is raised to that release, remove this marker",
-)
-
 
 @pytest.fixture(scope="session")
 def reader():
@@ -245,7 +236,6 @@ async def test_a_folder_kb_indexes_reads_under_its_index_pattern(
     assert await _labels(reader, reads) == {LIBRARY_INDEX: 1, FOLDER_INDEX: 1}
 
 
-@FOLDER_LABEL_FAULT
 async def test_a_skills_own_address_is_never_a_label(knowledge_base, reader):
     app = _APPS[knowledge_base]
 
@@ -256,7 +246,6 @@ async def test_a_skills_own_address_is_never_a_label(knowledge_base, reader):
     assert "skill://flatsource/alpha" not in await _labels(reader, reads)
 
 
-@FOLDER_LABEL_FAULT
 async def test_a_prompt_folders_address_is_never_a_label(prompted, reader):
     app = _APPS[prompted]
 

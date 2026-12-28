@@ -180,6 +180,7 @@ def test_the_pygit2_floor_has_the_api_the_git_source_calls():
 def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
     """The floor is the oldest kubed-mcp with what kb counts on, the ceiling a break.
 
+    0.19.1 labels a folder's own read in the call metrics as its index's (CFG-21).
     0.19.0 reads a folder's own address as its `_index.md` (SKL-70), which kb's hint
     is narrowed against, and knows claude.ai and Gemini on the web. 0.18.0 is the
     release whose config reads an `env://` or `file://` reference, which a
@@ -213,7 +214,7 @@ def test_the_kubed_mcp_range_keeps_the_fixes_kb_relies_on():
         d for d in data["project"]["dependencies"] if d.startswith("kubed-mcp>=")
     )
     floor, ceiling = pin.removeprefix("kubed-mcp>=").split(",")
-    assert _version(floor) >= (0, 19, 0)
+    assert _version(floor) >= (0, 19, 1)
     assert _version(ceiling.removeprefix("<")) == (0, 20)
     extras = data["project"]["optional-dependencies"]
     assert extras["telemetry"] == ["kubed-mcp[telemetry]"]
