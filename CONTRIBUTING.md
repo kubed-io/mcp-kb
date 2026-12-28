@@ -161,6 +161,77 @@ To run them against a deployment:
 - Run with `--kb-url` set to kb's own URL, never a gateway's: one check reads the `serverInfo` kb
   itself answers with.
 
+## Measuring how a chat finds a skill
+
+[`scripts/measure_finding.py`](scripts/measure_finding.py) hands a model each task in
+[`scripts/finding/tasks.yaml`](scripts/finding/tasks.yaml) and counts how it finds the skill that
+answers it. It isn't part of CI: it calls a model, so it spends a shared allowance and its numbers
+move. CI tests everything around the model with a scripted stand-in, in
+[`tests/test_measure_finding.py`](tests/test_measure_finding.py). Why it is built this way is in
+[the plan](docs/superpowers/plans/2026-12-28-finding-the-right-skill.md).
+
+The model is Claude, through the Claude Agent SDK: a small Claude model by default, with `--model`
+for another. The SDK is the `measure` extra, which neither the image nor CI installs:
+
+```bash
+pip install -e '.[measure]'
+python scripts/measure_finding.py
+```
+
+The SDK uses the machine's own Claude sign-in, a subscription's or an API key's. With none the
+measure says so and exits 2; it never looks for a credential.
+
+Without `--url` it starts kb on `--config` (`examples/config.yaml`) on a free port with a cache of
+its own, waits up to 300 s for `/health` while a cold start fetches four repositories, and stops kb
+after. `--url` measures a running kb instead, and takes kb's own MCP URL, never a gateway's: the
+measure sends no prefix, scope or `Kb-Max`. `--tasks` reads another tasks file, `--task` and
+`--way` (each repeatable) narrow a run, `--repeat` sets the runs per task and way (3), and
+`--json FILE` writes the whole record.
+
+It checks its options first: an unknown task or way, a `--repeat` below 1, an unreadable tasks
+file or a `--json` folder it can't write stops it there. Then it prints what it will cost, such as
+`108 runs: 12 tasks × 3 ways × 3 repeats, model claude-haiku-5-5`. Each run makes at most 8
+calls, from the machine's own allowance. Then it reaches kb, or starts it: a URL nothing answers on
+stops it, and so does one that is not kb's own `/mcp` with sign-in off, or a kb it started that
+exits or never answers, with the end of kb's log. Last, it checks that kb serves every task's
+answer, and stops before any model call if one is missing. A model that answers with an error
+stops it too, and no `--json` record is written. Each stop exits 2 with a short message.
+
+Each tool tells Claude Code to keep a result of up to 500,000 characters whole. Past its own
+limit, Claude Code moves the result into a file and shows the model only a 2 KB preview, and no
+way has a tool that opens that file. `list_resources` on `examples/config.yaml` is about 73 KB,
+so without the raise `tools` measured that limit, not kb. A result longer than 500,000 characters
+stops the measure in the same way, with no record.
+
+Each run shows the model kb in one of three ways, its tools named `mcp__kb__<name>`:
+
+- `listed`: kb's instructions and the list of skill rows in the system prompt, and one read tool.
+- `indexes`: the instructions and the read tool, with no list.
+- `tools`: no instructions in the system prompt. The model gets kb's own `list_resources` and
+  `read_resource` as `tools/list` gives them with `Kb-Resources: off`, the client named `Gemini`
+  as Gemini on the web names itself, so they reach the model as Gemini's would.
+
+A run passes when the model reads an answer's `SKILL.md`, and its steps are the calls it made up
+to that read, `list_resources` included. A library's router skill is a step, never an answer. A
+run ends when the model stops calling tools, or after 8 calls. The report gives each way's
+`<way>: <passed>/<runs> passed, median <n> steps` and the characters it shows the model, each
+library's `_index.md` length, and one line per run with the addresses it read, in order. The
+`--json` record holds `model`, `kubed_mcp_version` (null with `--url`), `sdk_version`,
+`kb_version`, `commit`, `repeat`, `ways`, `lengths` and `runs`.
+
+Only whole runs compare; a narrowed run is for looking closer. Before and after compare only with
+the same model id and repeats, though the kubed-mcp version may differ. With 36 runs a way, a way
+scores lower when it passes fewer runs than its baseline. A gap of 2 runs or less is run again at
+`--repeat 5`, before and after alike, before it counts. Clearly higher is at least 9 runs more.
+The baseline is kept, once taken, in `scripts/finding/baseline.json`, a whole run with the
+defaults, committed on its own; its `model`, `repeat`, `kubed_mcp_version` and `commit` say what
+it was taken on.
+
+Nothing of the machine's Claude Code settings, plugins, skills, `CLAUDE.md` or MCP servers is
+loaded. But the SDK passes the machine's environment variables on to the CLI (such as
+`ANTHROPIC_BASE_URL` or `MAX_THINKING_TOKENS`), managed policy settings still apply, and the CLI
+runs in the current folder, so measure from a clean shell, outside any project folder.
+
 ## What CI checks
 
 A pull request runs these, and they are required to merge. [`pr.yml`](.github/workflows/pr.yml)

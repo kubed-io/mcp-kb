@@ -102,6 +102,9 @@ build = [
 # --extra telemetry) and nothing else does, so a pip install of kb carries no
 # profiler unless asked for. kubed-mcp owns the pins.
 telemetry = ["kubed-mcp[telemetry]"]
+# The finding measure's model: scripts/measure_finding.py runs Claude through the
+# Agent SDK, which it imports only when it runs one. Never in the image or CI.
+measure = ["claude-agent-sdk>=0.2.205,<0.3"]
 test = [
   "pytest",
   "pytest-asyncio",
