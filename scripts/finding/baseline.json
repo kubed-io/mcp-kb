@@ -1,0 +1,3130 @@
+{
+  "model": "claude-haiku-5-5",
+  "kubed_mcp_version": "0.18.2",
+  "sdk_version": "0.2.205",
+  "kb_version": "0.4.1.dev25+gf1519da67",
+  "commit": "f1519da672695f6bd69ab49276ddaf4166b1a582",
+  "repeat": 3,
+  "ways": [
+    "listed",
+    "indexes",
+    "tools"
+  ],
+  "lengths": {
+    "instructions": 513,
+    "list": 60283,
+    "tools": 130,
+    "indexes": {
+      "skill://n8n/_index.md": 6721,
+      "skill://grafana/_index.md": 475,
+      "skill://penpot/_index.md": 8235,
+      "skill://superpowers/_index.md": 2815
+    }
+  },
+  "runs": [
+    {
+      "task": "n8n-errors",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-error-handling-official/SKILL.md",
+        "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md",
+        "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "n8n-errors",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-loops-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-error-handling-official/SKILL.md",
+        "skill://n8n/n8n-loops-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "n8n-errors",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-loops-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-error-handling-official/SKILL.md",
+        "skill://n8n/n8n-loops-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "n8n-errors",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/_index.md",
+        "skill://n8n/n8n-error-handling-official/SKILL.md",
+        "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md",
+        "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-errors",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/_index.md",
+        "skill://n8n/n8n-error-handling-official/SKILL.md",
+        "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md",
+        "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-errors",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/_index.md",
+        "skill://n8n/n8n-error-handling-official/SKILL.md",
+        "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md",
+        "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-errors",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-error-handling-official/SKILL.md",
+        "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md",
+        "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-errors",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-error-handling-official/SKILL.md",
+        "skill://n8n/n8n-error-handling-official/references/NODE_ERROR_OUTPUTS.md",
+        "skill://n8n/n8n-error-handling-official/references/ERROR_WORKFLOWS.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-errors",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-error-handling-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-error-handling-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-python",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-code-nodes-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "n8n-python",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-node-configuration-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-code-nodes-official/SKILL.md",
+        "skill://n8n/n8n-node-configuration-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "n8n-python",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-code-nodes-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "n8n-python",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/_manifest"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/_index.md",
+        "skill://n8n/n8n-code-nodes-official/SKILL.md",
+        "skill://n8n/n8n-code-nodes-official/_manifest"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-python",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/_manifest"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/_index.md",
+        "skill://n8n/n8n-code-nodes-official/SKILL.md",
+        "skill://n8n/n8n-code-nodes-official/_manifest"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-python",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/_manifest"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/_index.md",
+        "skill://n8n/n8n-code-nodes-official/SKILL.md",
+        "skill://n8n/n8n-code-nodes-official/_manifest"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-python",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-expressions-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-code-nodes-official/SKILL.md",
+        "skill://n8n/n8n-expressions-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-python",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-code-nodes-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-python",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-code-nodes-official/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/using-n8n-skills-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-code-nodes-official/SKILL.md",
+        "skill://n8n/using-n8n-skills-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-store",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-data-tables-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-data-tables-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "n8n-store",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-data-tables-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-data-tables-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "n8n-store",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-data-tables-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-data-tables-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "n8n-store",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-data-tables-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/_index.md",
+        "skill://n8n/n8n-data-tables-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-store",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-data-tables-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/_index.md",
+        "skill://n8n/n8n-data-tables-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-store",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-data-tables-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/_index.md",
+        "skill://n8n/n8n-data-tables-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-store",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-data-tables-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-data-tables-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-store",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-data-tables-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-data-tables-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "n8n-store",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://n8n/n8n-data-tables-official/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://n8n/n8n-data-tables-official/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "grafana-logql",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/loki/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-lgtm/loki/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "grafana-logql",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/loki/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-lgtm/loki/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "grafana-logql",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/loki/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-lgtm/loki/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "grafana-logql",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-datasources/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/loki/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/_index.md",
+        "skill://grafana/grafana-datasources/_index.md",
+        "skill://grafana/grafana-lgtm/_index.md",
+        "skill://grafana/grafana-lgtm/loki/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 4
+    },
+    {
+      "task": "grafana-logql",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-datasources/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/loki/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/_index.md",
+        "skill://grafana/grafana-datasources/_index.md",
+        "skill://grafana/grafana-lgtm/_index.md",
+        "skill://grafana/grafana-lgtm/loki/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 4
+    },
+    {
+      "task": "grafana-logql",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-datasources/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/loki/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/_index.md",
+        "skill://grafana/grafana-datasources/_index.md",
+        "skill://grafana/grafana-lgtm/_index.md",
+        "skill://grafana/grafana-lgtm/loki/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 4
+    },
+    {
+      "task": "grafana-logql",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/loki/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-lgtm/loki/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "grafana-logql",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/loki/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-lgtm/loki/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "grafana-logql",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-lgtm/loki/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-lgtm/loki/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "grafana-load",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/examples/executors.js"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-k6/k6/SKILL.md",
+        "skill://grafana/grafana-k6/k6/examples/executors.js"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "grafana-load",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/examples/executors.js"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-k6/k6/SKILL.md",
+        "skill://grafana/grafana-k6/k6/examples/executors.js"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "grafana-load",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/examples/executors.js"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-k6/k6/SKILL.md",
+        "skill://grafana/grafana-k6/k6/examples/executors.js"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "grafana-load",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/examples/executors.js"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/_index.md",
+        "skill://superpowers/_index.md",
+        "skill://grafana/grafana-k6/_index.md",
+        "skill://grafana/grafana-k6/k6/SKILL.md",
+        "skill://grafana/grafana-k6/k6/examples/executors.js"
+      ],
+      "passed": true,
+      "steps": 4
+    },
+    {
+      "task": "grafana-load",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/examples/executors.js"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/_index.md",
+        "skill://superpowers/_index.md",
+        "skill://grafana/grafana-k6/_index.md",
+        "skill://grafana/grafana-k6/k6/SKILL.md",
+        "skill://grafana/grafana-k6/k6/examples/executors.js"
+      ],
+      "passed": true,
+      "steps": 4
+    },
+    {
+      "task": "grafana-load",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/examples/executors.js"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/_index.md",
+        "skill://superpowers/_index.md",
+        "skill://grafana/grafana-k6/_index.md",
+        "skill://grafana/grafana-k6/k6/SKILL.md",
+        "skill://grafana/grafana-k6/k6/examples/executors.js"
+      ],
+      "passed": true,
+      "steps": 4
+    },
+    {
+      "task": "grafana-load",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/examples/executors.js"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-k6/k6/SKILL.md",
+        "skill://grafana/grafana-k6/k6/examples/executors.js"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "grafana-load",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/examples/executors.js"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-k6/k6/SKILL.md",
+        "skill://grafana/grafana-k6/k6/examples/executors.js"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "grafana-load",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-k6/k6/examples/executors.js"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-k6/k6/SKILL.md",
+        "skill://grafana/grafana-k6/k6/examples/executors.js"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "grafana-bundle",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "grafana-bundle",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "grafana-bundle",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "grafana-bundle",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/_index.md",
+        "skill://grafana/grafana-plugins/_index.md",
+        "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "grafana-bundle",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/_index.md",
+        "skill://grafana/grafana-plugins/_index.md",
+        "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "grafana-bundle",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/_index.md",
+        "skill://grafana/grafana-plugins/_index.md",
+        "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "grafana-bundle",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "grafana-bundle",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "grafana-bundle",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://grafana/grafana-plugins/plugin-bundle-size/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-a11y",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-audit-accessibility/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-audit-accessibility/SKILL.md",
+        "skill://penpot/penpot-router/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "penpot-a11y",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-audit-accessibility/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-audit-accessibility/references/02-contrast-checks.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-audit-accessibility/references/03-sizing-checks.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-audit-accessibility/SKILL.md",
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-audit-accessibility/references/02-contrast-checks.md",
+        "skill://penpot/penpot-audit-accessibility/references/03-sizing-checks.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "penpot-a11y",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-audit-accessibility/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-audit-accessibility/SKILL.md",
+        "skill://penpot/penpot-router/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "penpot-a11y",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-audit-accessibility/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/_index.md",
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-audit-accessibility/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "penpot-a11y",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-audit-accessibility/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/_index.md",
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-audit-accessibility/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "penpot-a11y",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-audit-accessibility/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/_index.md",
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-audit-accessibility/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "penpot-a11y",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-audit-accessibility/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_files.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-audit-accessibility/SKILL.md",
+        "skill://penpot/_files.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-a11y",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-audit-accessibility/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_files.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-audit-accessibility/SKILL.md",
+        "skill://penpot/_files.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-a11y",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-audit-accessibility/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_files.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-audit-accessibility/SKILL.md",
+        "skill://penpot/_files.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-from-code",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-build-from-code/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-build-from-code/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-from-code",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-build-from-code/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-build-from-code/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-from-code",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-build-from-code/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-build-from-code/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-from-code",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-build-from-code/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/_index.md",
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-build-from-code/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "penpot-from-code",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-build-from-code/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/_index.md",
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-build-from-code/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "penpot-from-code",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-build-from-code/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/_index.md",
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-build-from-code/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "penpot-from-code",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-build-from-code/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_files.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-build-from-code/SKILL.md",
+        "skill://penpot/_files.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-from-code",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-build-from-code/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_files.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-build-from-code/SKILL.md",
+        "skill://penpot/_files.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "penpot-from-code",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-build-from-code/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_files.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-build-from-code/SKILL.md",
+        "skill://penpot/_files.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-handoff",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-document-handoff/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-document-handoff/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-handoff",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-document-handoff/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-document-handoff/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-handoff",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-document-handoff/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-document-handoff/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-handoff",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-document-handoff/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/_index.md",
+        "skill://penpot/penpot-document-handoff/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "penpot-handoff",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-document-handoff/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/_index.md",
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-document-handoff/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "penpot-handoff",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-router/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-document-handoff/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/_index.md",
+        "skill://penpot/penpot-router/SKILL.md",
+        "skill://penpot/penpot-document-handoff/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 3
+    },
+    {
+      "task": "penpot-handoff",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-document-handoff/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_files.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-document-handoff/SKILL.md",
+        "skill://penpot/_files.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-handoff",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-document-handoff/SKILL.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/_files.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-document-handoff/SKILL.md",
+        "skill://penpot/_files.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "penpot-handoff",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://penpot/penpot-document-handoff/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://penpot/penpot-document-handoff/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-flaky",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/systematic-debugging/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/systematic-debugging/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "sp-flaky",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/systematic-debugging/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/systematic-debugging/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "sp-flaky",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/systematic-debugging/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/systematic-debugging/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "sp-flaky",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/systematic-debugging/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/_index.md",
+        "skill://superpowers/systematic-debugging/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-flaky",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/systematic-debugging/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/_index.md",
+        "skill://superpowers/systematic-debugging/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-flaky",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/systematic-debugging/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/_index.md",
+        "skill://superpowers/systematic-debugging/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-flaky",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/systematic-debugging/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/systematic-debugging/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-flaky",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/systematic-debugging/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/systematic-debugging/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-flaky",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/systematic-debugging/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/systematic-debugging/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-isolate",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/using-git-worktrees/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/using-git-worktrees/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "sp-isolate",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/using-git-worktrees/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/using-git-worktrees/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "sp-isolate",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/using-git-worktrees/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/using-git-worktrees/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "sp-isolate",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/using-git-worktrees/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/_index.md",
+        "skill://superpowers/using-git-worktrees/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-isolate",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/using-git-worktrees/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/_index.md",
+        "skill://superpowers/using-git-worktrees/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-isolate",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/using-git-worktrees/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/_index.md",
+        "skill://superpowers/using-git-worktrees/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-isolate",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/using-git-worktrees/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/using-git-worktrees/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-isolate",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/using-git-worktrees/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/using-git-worktrees/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-isolate",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/using-git-worktrees/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/using-git-worktrees/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-done",
+      "way": "listed",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/verification-before-completion/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/verification-before-completion/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "sp-done",
+      "way": "listed",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/verification-before-completion/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/verification-before-completion/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "sp-done",
+      "way": "listed",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/verification-before-completion/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/verification-before-completion/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 1
+    },
+    {
+      "task": "sp-done",
+      "way": "indexes",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/verification-before-completion/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/_index.md",
+        "skill://superpowers/verification-before-completion/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-done",
+      "way": "indexes",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/verification-before-completion/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/_index.md",
+        "skill://superpowers/verification-before-completion/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-done",
+      "way": "indexes",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/_index.md"
+          },
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/verification-before-completion/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/_index.md",
+        "skill://superpowers/verification-before-completion/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-done",
+      "way": "tools",
+      "repeat": 1,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/verification-before-completion/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/verification-before-completion/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-done",
+      "way": "tools",
+      "repeat": 2,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/verification-before-completion/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/verification-before-completion/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    },
+    {
+      "task": "sp-done",
+      "way": "tools",
+      "repeat": 3,
+      "calls": [
+        {
+          "name": "list_resources",
+          "arguments": {},
+          "refused": false
+        },
+        {
+          "name": "read_resource",
+          "arguments": {
+            "uri": "skill://superpowers/verification-before-completion/SKILL.md"
+          },
+          "refused": false
+        }
+      ],
+      "read": [
+        "skill://superpowers/verification-before-completion/SKILL.md"
+      ],
+      "passed": true,
+      "steps": 2
+    }
+  ]
+}
