@@ -34,8 +34,8 @@ not; it decides nothing here.
 
 - **D1. The order is the epic's (Dr K).** The version fix and the measure first, side by side;
   then the mend, which needs the measure's numbers; then #214, which waits for quick-mcp.
-- **D2. The measure is a tool for people, not a check (Dr K).** It calls a model, so it costs
-  money and its numbers move, and CI runs no model. *My call:* it is `scripts/measure_finding.py`,
+- **D2. The measure is a tool for people, not a check (Dr K).** It calls a model, so it spends a
+  shared allowance and its numbers move, and CI runs no model. *My call:* it is `scripts/measure_finding.py`,
   run by one command, and its dependencies are an extra of their own (`measure`) that the image
   never installs. CI tests what needs no model: the scoring and the three ways of being shown,
   driven by a scripted stand-in for the model. The script imports the model's SDK only when it
@@ -61,16 +61,32 @@ not; it decides nothing here.
 - **D6. What counts (my call).** A run passes when the model reads an answer's `SKILL.md`; its
   steps are the calls it made up to that read, a `list_resources` included. A run ends when the
   model stops calling tools or after 8 calls. Each task runs 3 times in each way by default
-  (`--repeat`). The script prints, for each way, the runs passed of all runs and the median steps
+  (`--repeat`). `--task` (a task's id, repeatable) and `--way` (repeatable) narrow a run, and
+  before the first call the script prints how many runs it is about to make (Dr K). A narrowed run
+  is for looking closer, and the thresholds below compare whole runs alone. It prints,
+  for each way, the runs passed of all runs and the median steps
   of those passed, and the length in characters of the instructions and of each library's
   `_index.md`; for each task, the addresses read in order. `--json` writes the whole record.
   With 36 runs a way, a way scores lower when it passes fewer runs than its baseline, and a gap of
   2 runs or less is run again at `--repeat 5` before it counts; clearly higher is at least 9 runs
   more, a quarter of them.
-- **D7. The model.** Open: the question `measure-model` for Dr K.
+- **D7. The model: Claude, through the Claude Agent SDK (Dr K).** A small Claude model by default,
+  `--model` for another. The default is a pinned model id in the script, so it moves only by a
+  commit, and the record holds the model id and the SDK's version. The SDK takes whatever sign-in
+  the machine has, a subscription's or a key's, so the measure needs no new secret and no paid key
+  of its own. It never looks for a sign-in the machine does not have: with none it stops and says
+  so. Each run gets an empty set of built-in tools, a system
+  prompt of the measure's own (holding a way's instructions and list where D3 gives them), and
+  only that way's tools, served in process; no settings, plugins, `CLAUDE.md` or MCP servers of
+  the machine's are loaded, so nothing of Claude Code reaches the numbers. A test on the scripted
+  stand-in holds what is handed over: the system prompt, the tools' names and descriptions, and
+  nothing else. The SDK is the `measure` extra (D2).
 - **D8. Where the numbers go (Dr K: before and after in the pull request).** The measure's own
   pull request records the baseline on `issue-215` as it stands after #213, in its body and as
-  `scripts/finding/baseline.json`. The mend's pull request and #214's each give their before and
+  `scripts/finding/baseline.json`. A turn with no sign-in to run it leaves both out and says so in
+  the pull request; Dr K runs it and commits `baseline.json` on `issue-215` (Dr K), and that
+  commit's numbers are the baseline. Before and after are compared only when the model id and the
+  repeats match. The mend's pull request and #214's each give their before and
   after, run with the same model and repeats. The epic's pull request sums them.
 - **D9. What the mend may change (Dr K).** kb's instructions (INS-8 to INS-24), the lines and the
   text of kb's indexes and `_files.md` (SKL-17 to SKL-20, and the fixed texts in `uris.py`), and
@@ -79,9 +95,10 @@ not; it decides nothing here.
   are; kb may show a plugin's description where it shows none today. The instructions and the
   indexes get no longer than today unless the numbers show what the added words buy, and the
   mend's pull request gives the lengths beside the scores.
-- **D10. Done means (Dr K):** no way of being shown scores lower than the baseline, and `tools`
-  scores clearly higher, as D6 counts them. Open: whether `tools` must rise before #214 (the
-  question `tools-criterion` for Dr K), since only #214 lets kb word the two tools at all.
+- **D10. Done means (Dr K):** no way of being shown scores lower than the baseline, and, with
+  #214, `tools` scores clearly higher, as D6 counts them. `tools` need not rise before #214, which alone lets kb
+  word the two tools: it is measured after #214, and that criterion leaves the epic with #214 if
+  #214 leaves (Dr K).
 - **D11. #214 waits (Dr K).** It starts when a quick-mcp release holds kubed-io/quick-mcp#283
   (a server's own words on the two tools) and kubed-io/quick-mcp#284 (a folder reads as its
   index); both are open, and v0.18.2 is the latest release. If only #214 is left and that release
@@ -130,14 +147,18 @@ its contract is `CONTRIBUTING.md`'s new section, how to run it and read its numb
   tools' descriptions and no instructions; `listed` and `indexes` differ only by the list; a task
   whose answer the server does not serve stops the run; the model's prompt never holds a task's
   answer. No test calls a model.
+- `tests/test_measure_finding.py` also holds D7's hand-over: no built-in tool, the measure's own
+  system prompt, only the way's tools; and `--task`, `--way` and the printed count of runs.
 - `scripts/finding/baseline.json` and the numbers in the pull request's body (D8), taken after
-  #213 has merged into `issue-215` if it has, and otherwise said to be from before it.
+  #213 has merged into `issue-215` if it has, and otherwise said to be from before it. With no
+  sign-in in the turn, the file is left out and the pull request says so (D8).
 - The `no changelog` label.
 - Overtakes no other open issue.
 
 ### Wave 2: Mend what the finding measure shows
 
-Starts once the measure has merged into `issue-215`, from its baseline. Makes true the INS and SKL
+Starts once the measure has merged into `issue-215` and `scripts/finding/baseline.json` is there,
+from the measure's own pull request or from Dr K's commit (D8). Makes true the INS and SKL
 rows it rewords, which it writes first and sends here for approval with the numbers that call for
 them.
 
@@ -172,15 +193,16 @@ request does not wait for it. Makes true: SKL-70, and settles TOOL-8's Unsettled
 The epic's pull request is marked ready once every filed sub-issue has ended; #214 may still be
 waiting then (D11). It is checked against the epic's done-when: an image built from a release tag
 reports that tag's version; the measure runs by one command and its numbers before and after are
-in the pull request; no way scores lower and `tools` clearly higher (D10); the instructions and
+in the pull request; no way scores lower, and with #214 `tools` clearly higher (D10); the instructions and
 the indexes no longer than today unless the numbers say why; and, with #214, a folder's own
 address reads as its index.
 
 ## Questions for Dr K
 
-- `measure-model`: which model, through which API, the measure calls (D7).
-- `tools-criterion`: whether `tools` must score higher before #214 (D10).
+None open.
 
 ## Log
 
 - 2026-12-28: proposed, with HTTP-60, HTTP-61 and SKL-70.
+- 2026-12-28: Dr K kept D1 to D13; D7 is Claude through the Agent SDK, on whatever sign-in is
+  there; `tools` rises with #214, not before (D10). #213 started; the measure offered.
