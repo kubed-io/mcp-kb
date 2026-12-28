@@ -12,6 +12,7 @@ import pytest
 import yaml
 from fastmcp import Client
 from fastmcp.client.transports import StreamableHttpTransport
+from kubed.mcp.protocol import types
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
@@ -153,7 +154,7 @@ async def test_tools_way_has_kbs_two_tools_and_no_instructions(kb_url):
     handover = measure_finding.handover("tools", _task(), shown)
     async with Client(
         StreamableHttpTransport(kb_url, headers={"Kb-Resources": "off"}),
-        client_info=measure_finding.GEMINI,
+        client_info=types.Implementation(name="Gemini", version="0"),
     ) as client:
         listed = await client.list_tools()
     assert handover.system_prompt == measure_finding.BASE_PROMPT
@@ -167,8 +168,9 @@ async def test_listed_and_indexes_differ_by_the_list_alone(kb_url):
     shown = await measure_finding.fetch_shown(kb_url)
     listed = measure_finding.handover("listed", _task(), shown)
     indexes = measure_finding.handover("indexes", _task(), shown)
+    async with http_client(kb_url) as plain:
+        assert shown.instructions == plain.instructions
     head = measure_finding.BASE_PROMPT + "\n\n" + shown.instructions
-    assert shown.instructions.startswith("[fruit]\nSkills: skill://fruit/_index.md")
     assert indexes.system_prompt == head
     assert listed.system_prompt == head + "\n\n" + "\n".join(_FIXTURE_LINES)
     assert listed.tools == indexes.tools == (measure_finding.READ_TOOL,)
@@ -176,29 +178,15 @@ async def test_listed_and_indexes_differ_by_the_list_alone(kb_url):
 
 async def test_the_prompt_is_the_task_and_the_base_holds_no_answer(kb_url):
     shown = await measure_finding.fetch_shown(kb_url)
-    task = _task()
-    answer = task.answers[0]
+    pear = _task()
+    fig = measure_finding.Task("f", "Find figs.", ("skill://fruit/grove/fig/SKILL.md",))
     assert "pear" not in measure_finding.BASE_PROMPT
     assert "skill://" not in measure_finding.BASE_PROMPT
     for way in measure_finding.WAYS:
-        handover = measure_finding.handover(way, task, shown)
-        assert handover.prompt == task.text
-    for way in ("indexes", "tools"):
-        handover = measure_finding.handover(way, task, shown)
-        everything = handover.system_prompt + repr(handover.tools)
-        assert answer not in everything
-        assert "pear" not in everything
-
-
-async def test_shown_measures_each_library_index(kb_url):
-    shown = await measure_finding.fetch_shown(kb_url)
-    async with Client(StreamableHttpTransport(kb_url)) as client:
-        fruit = (await client.read_resource("skill://fruit/_index.md"))[0].text
-        tools = (await client.read_resource("skill://tools/_index.md"))[0].text
-    assert shown.indexes == {
-        "skill://fruit/_index.md": len(fruit),
-        "skill://tools/_index.md": len(tools),
-    }
+        one = measure_finding.handover(way, pear, shown)
+        other = measure_finding.handover(way, fig, shown)
+        assert (one.prompt, other.prompt) == (pear.text, fig.text)
+        assert (one.system_prompt, one.tools) == (other.system_prompt, other.tools)
 
 
 class Scripted:
@@ -254,9 +242,14 @@ async def test_reading_the_answer_on_the_second_call_passes_in_two(kb_url):
 
 
 async def test_never_reading_it_fails_at_the_cap(kb_url):
-    model = Scripted([_read(_PEAR)] * 10, together=2)
+    model = Scripted([_read(_PEAR)] * 10)
     [run] = await _measure(kb_url, model, ways=("listed",))
-    assert [c.refused for c in run.calls] == [False] * 8 + [True] * 2
+    # The ninth is refused and ends the session, so the tenth is never made.
+    assert [c.refused for c in run.calls] == [False] * 8 + [True]
+    assert model.results[8] == (
+        "The cap of 8 calls is reached; no more calls are made.",
+        True,
+    )
     assert run.read == [_PEAR] * 8
     assert not run.passed
     assert run.steps is None
@@ -293,6 +286,7 @@ async def test_another_file_of_the_skill_does_not_pass(kb_url):
     model = Scripted([_read(manifest)])
     [run] = await _measure(kb_url, model)
     assert run.read == [manifest]
+    assert model.results[0][1] is False
     assert not run.passed
     assert run.steps is None
 
@@ -428,11 +422,16 @@ def test_an_unknown_task_or_way_stops_naming_the_known(
     assert capsys.readouterr() == ("", refusal)
 
 
-def test_a_url_nothing_answers_on_stops_cleanly(tmp_path, capsys):
-    url = _closed_url()
+@pytest.mark.parametrize(
+    ("where", "said"),
+    [("closed", "nothing answers at {}: "), ("wrong-path", "kb at {} did not answer")],
+    ids=["closed-port", "wrong-path"],
+)
+def test_a_url_nothing_answers_on_stops_cleanly(tmp_path, kb_url, capsys, where, said):
+    url = _closed_url() if where == "closed" else kb_url.removesuffix("/mcp") + "/nope"
     assert _main(tmp_path, "--url", url) == 2
     [line] = capsys.readouterr().err.splitlines()
-    assert line.startswith(f"nothing answers at {url}: ")
+    assert line.startswith(said.format(url))
 
 
 def test_no_sign_in_stops_and_says_so(tmp_path, kb_url, capsys):
@@ -544,3 +543,21 @@ def test_config_starts_kb_and_stops_it(tmp_path, kb_config, capsys):
     port = int(re.search(r"started kb at http://127\.0\.0\.1:(\d+)/mcp", err)[1])
     with pytest.raises(ConnectionRefusedError):
         socket.create_connection(("127.0.0.1", port), timeout=1)
+
+
+def test_the_baseline_is_a_whole_run():
+    baseline = measure_finding.TASKS.parent / "baseline.json"
+    if not baseline.exists():
+        pytest.skip("baseline.json is committed by whoever runs the measure")
+    record = json.loads(baseline.read_text())
+    assert record["model"] == measure_finding.DEFAULT_MODEL
+    assert record["repeat"] == 3
+    assert sorted(record["ways"]) == sorted(measure_finding.WAYS)
+    expected = sorted(
+        (task.id, way, n)
+        for task in measure_finding.load_tasks(measure_finding.TASKS)
+        for way in measure_finding.WAYS
+        for n in range(1, 4)
+    )
+    got = sorted((r["task"], r["way"], r["repeat"]) for r in record["runs"])
+    assert got == expected

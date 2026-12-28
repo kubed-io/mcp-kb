@@ -192,9 +192,10 @@ It checks its options first: an unknown task or way, a `--repeat` below 1, an un
 file or a `--json` folder it can't write stops it there. Then it prints what it will cost, such as
 `108 runs: 12 tasks × 3 ways × 3 repeats, model claude-haiku-5-5`. Each run makes at most 8
 calls, from the machine's own allowance. Then it reaches kb, or starts it: a URL nothing answers on
-stops it, and so does a kb it started that exits or never answers, with the end of kb's log. Last,
-it checks that kb serves every task's answer, and stops before any model call if one is missing.
-Each stop exits 2 with a short message.
+stops it, and so does one that is not kb's own `/mcp` with sign-in off, or a kb it started that
+exits or never answers, with the end of kb's log. Last, it checks that kb serves every task's
+answer, and stops before any model call if one is missing. A model that answers with an error
+stops it too, and no `--json` record is written. Each stop exits 2 with a short message.
 
 Each run shows the model kb in one of three ways, its tools named `mcp__kb__<name>`:
 
@@ -214,15 +215,16 @@ library's `_index.md` length, and one line per run with the addresses it read, i
 
 Only whole runs compare; a narrowed run is for looking closer. Before and after compare only with
 the same model id and repeats, though the kubed-mcp version may differ. With 36 runs a way, a way
-scores lower when it passes fewer runs than its baseline, and a gap of 2 runs or less is run again
-at `--repeat 5` before it counts. Clearly higher is at least 9 runs more. The baseline is kept in
-`scripts/finding/baseline.json`, a whole run with the defaults, committed on its own; its `model`,
-`repeat`, `kubed_mcp_version` and `commit` say what it was taken on.
+scores lower when it passes fewer runs than its baseline. A gap of 2 runs or less is run again at
+`--repeat 5`, before and after alike, before it counts. Clearly higher is at least 9 runs more.
+The baseline is kept, once taken, in `scripts/finding/baseline.json`, a whole run with the
+defaults, committed on its own; its `model`, `repeat`, `kubed_mcp_version` and `commit` say what
+it was taken on.
 
 Nothing of the machine's Claude Code settings, plugins, skills, `CLAUDE.md` or MCP servers is
 loaded. But the SDK passes the machine's environment variables on to the CLI (such as
 `ANTHROPIC_BASE_URL` or `MAX_THINKING_TOKENS`), managed policy settings still apply, and the CLI
-runs in the current folder, so measure from a clean shell.
+runs in the current folder, so measure from a clean shell, outside any project folder.
 
 ## What CI checks
 

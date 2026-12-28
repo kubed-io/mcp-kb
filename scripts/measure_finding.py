@@ -1,8 +1,10 @@
 """Measure how a model finds a skill in kb.
 
 Each task in ``scripts/finding/tasks.yaml`` is a plain request and the ``SKILL.md``
-files that answer it. This module loads the tasks and checks that kb serves every
-answer, over kb's own MCP URL (never a gateway's):
+files that answer it. The script checks that kb serves every answer, runs a model
+on each task in each way, and scores each run: passed when it reads an answer, and
+in how many calls. It prints a report and, with ``--json``, writes the record. It
+talks to kb's own MCP URL (never a gateway's):
 
     python scripts/measure_finding.py --url http://127.0.0.1:8000/mcp
 
@@ -244,6 +246,10 @@ class NoSignIn(Exception):
     """The Agent SDK reported an authentication failure: there is no sign-in."""
 
 
+class ModelFailed(Exception):
+    """The model answered with an error, so the run says nothing about finding."""
+
+
 def sdk_options(handover: Handover, model: str) -> dict:
     """``ClaudeAgentOptions``' arguments but ``mcp_servers``: the way's hand-over alone.
 
@@ -297,10 +303,21 @@ class ClaudeModel:
             async with contextlib.aclosing(messages):
                 async for message in messages:
                     if isinstance(message, sdk.AssistantMessage):
-                        if message.error == "authentication_failed":
+                        error = getattr(message, "error", None)
+                        if error == "authentication_failed":
                             raise NoSignIn("Claude Code is not signed in")
+                        if error is not None:
+                            raise ModelFailed(error)
                         tool_uses += sum(
                             isinstance(b, sdk.ToolUseBlock) for b in message.content
+                        )
+                    elif isinstance(message, sdk.ResultMessage) and getattr(
+                        message, "is_error", False
+                    ):
+                        raise ModelFailed(
+                            getattr(message, "result", None)
+                            or getattr(message, "subtype", None)
+                            or "the result is an error"
                         )
                     # A backstop: calls the SDK refuses before the handler never
                     # reach Session.
@@ -331,7 +348,8 @@ def _score(task: Task, session: Session) -> tuple[list[str], bool, int | None]:
         if call.name != "read_resource":
             continue
         uri = call.arguments.get("uri")
-        read.append(uri)
+        # A model may send no uri, or not a string: kept, as JSON, so read stays text.
+        read.append(uri if isinstance(uri, str) else json.dumps(uri))
         if steps is None and not is_error and uri in task.answers:
             passed, steps = True, place
     return read, passed, steps
@@ -590,6 +608,13 @@ async def _measure_at(
     except RuntimeError as error:
         # fastmcp's Client raises this for a connection that never came up.
         raise _Refused(f"nothing answers at {url}: {error}") from None
+    except MCPError as error:
+        # fastmcp 4.2.11 raises this for an HTTP error status: a 404 on a path that
+        # is not kb's /mcp, a 401 from a kb with sign-in on.
+        raise _Refused(
+            f"kb at {url} did not answer as an MCP server ({error}); --url is "
+            "kb's own /mcp URL, with sign-in off"
+        ) from None
     missing = await unserved(url, tasks)
     if missing:
         raise _Refused(f"kb at {url} does not serve {' '.join(missing)}")
@@ -600,11 +625,16 @@ async def _measure_at(
             "this machine has no Claude sign-in: sign in to Claude Code, then run "
             "the measure again"
         ) from None
+    except ModelFailed as error:
+        # A failed run is not a run that found nothing: nothing is scored.
+        raise _Refused(
+            f"the model failed: {error}; no record written, run the measure again"
+        ) from None
     return shown, runs
 
 
 def main(argv: list[str] | None = None, model: Model | None = None) -> int:
-    """Measure the tasks in the ways; print the report, and write ``--json``."""
+    """Measure the tasks in the ways; write ``--json``, and print the report."""
     parser = _options()
     args = parser.parse_args(argv)
     try:
@@ -627,7 +657,7 @@ def main(argv: list[str] | None = None, model: Model | None = None) -> int:
         print(refusal, file=sys.stderr)
         return 2
     lengths = _lengths(shown)
-    _report(ways, runs, lengths)
+    # The record first, so a fault in the report cannot cost it.
     if args.json:
         record = {
             "model": model.id,
@@ -645,6 +675,7 @@ def main(argv: list[str] | None = None, model: Model | None = None) -> int:
             "runs": [asdict(run) for run in runs],
         }
         args.json.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+    _report(ways, runs, lengths)
     return 0
 
 

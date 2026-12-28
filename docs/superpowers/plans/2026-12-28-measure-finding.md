@@ -7,6 +7,19 @@
 > SDK's options on 2026-12-28, and asked that each task list every skill that fits it as
 > well; M1 is that check. On 2026-12-28, after Task 5, the epic's agent moved D3: in `tools`
 > the client names itself `Gemini` (M7), and Tasks 2, 3, 5 and 6 below say so.
+>
+> **Shipped** on `issue-218`, with these departures from the tasks below:
+>
+> - Task 4 uses the SDK's `ClaudeSDKClient`, not `query()`: leaving the client disconnects it,
+>   so the CLI stops before a run returns.
+> - Task 4 adds a backstop at 2×CAP tool uses, for calls the SDK refuses before they reach the
+>   `Session`.
+> - A call to a tool the way does not offer counts as a step, though it never reaches kb (Task
+>   3 says "among the calls that reached kb").
+> - A model error stops the measure: an error other than a sign-in failure, or a result marked as
+>   one, exits 2 with no record, because a failed run is not a run that found nothing.
+> - `scripts/finding/baseline.json` is not committed here: Dr K runs the measure and commits it
+>   (D8).
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use skill://ultrapowers/superpowers/subagent-driven-development/SKILL.md (recommended) or skill://ultrapowers/superpowers/executing-plans/SKILL.md to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
