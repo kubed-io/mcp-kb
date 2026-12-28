@@ -117,8 +117,9 @@ library's, so only one library's agents meet, and each served agent claims its n
   `renamed` in `/health` maps the new name to `<name> is already served by plugin '<owner>'`,
   `<owner>` being the first claimant's plugin id. PLG-1's plugin-name pattern has no `@`, so the
   suffix never reads as a subfolder segment.
-- When `<name>@<plugin name>` is taken too, that agent alone is not served in that library, and
-  the library's `unserved` in `/health` lists it with its plugin, path and reason.
+- When `<name>@<plugin name>` is taken too, or another plugin serves the agent's address, that
+  agent alone is not served in that library, and the library's `unserved` in `/health` lists it with
+  its `plugin`, `kind`, `path` and `reason`. `kind` is `agent`, or `prompt` for a prompt (PRM-44).
 - A plugin that LIB-28 fails in a library serves no agents there either.
 - An agent whose file does not read when its plugin is added serves nothing, is listed under its
   plugin's `skipped` (AGT-6), and claims no name, so a later plugin's agent of that name is served
@@ -245,5 +246,5 @@ are not tags and narrow nothing. A scope reaching only agents is served, not ref
   its plugin's `skipped`, with the layer's reason (AGT-6), and each dropped or missing `agents`
   entry under its `notes` (AGT-5);
 - a library's `renamed` and `unserved` (AGT-8), as the plugin layer reports them, each present
-  only when not empty. An agent whose rename is taken too is the library's `unserved`, and not its
-  plugin's `skipped`.
+  only when not empty, and shared with the prompts (PRM-44). An agent whose rename or address is
+  taken is the library's `unserved`, and not its plugin's `skipped`.

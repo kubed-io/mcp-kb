@@ -41,14 +41,15 @@ narrowing of kubed-mcp's four transports: the published schema lists all four, a
 ## `GET /health`
 
 **HTTP-7.** `/health` always answers `200` with `status: "ok"` while the process serves. A fetch,
-plugin or library that failed is reported inside the body, never as a failed request.
+plugin or library that failed is reported inside the body, never as a failed request. A `degraded`
+catalogue (HTTP-8) changes neither that `status` nor `/ready`, because the rest of it serves.
 
 **HTTP-8.** kb's report, `components.catalogue` of kubed-mcp's `/health`, has exactly these
 top-level fields:
 
 | Field | Is |
 |---|---|
-| `status` | `"ok"` |
+| `status` | `"ok"`, or `"degraded"` when a library lacks a plugin it should serve: it has `conflicts` (LIB-29) or an `error` (LIB-12), or one of its plugins is `failed` (PLG-19) |
 | `generation` | snapshots swapped in since the process started, from `0` |
 | `built` | when the current snapshot was assembled |
 | `skills` | skills in the current index |
@@ -119,13 +120,17 @@ logged.
 
 **HTTP-45.** Each skip kb reports logs one line, kb's. The plugin layer's own line for that skip is
 dropped, matched on its template and its number of arguments: a skipped command file, a skipped
-agent file (of a plugin or of the whole set), a duplicate claim, a duplicate skill folder, an
+agent file (of a plugin or of the whole set), a prompt left out of the set, a duplicate claim, a
+duplicate skill folder, an
 `agent_meta` refusal, and the `ERROR` for a skill folder it does not load. The plugin layer logs no line for a
 `SKILL.md` deeper than a skill folder.
 
+A rename (AGT-8, PRM-44) logs one line too, kb's, at `INFO`: `library <name> serves <agent or
+prompt> <served name>: <reason>`. An `unserved` row logs one at `WARNING`.
+
 **HTTP-46.** A skill folder or agent file the plugin layer skips that kb's harvest never found is
 no row. kb logs it once, `'<path>' of plugin <id> is not served: <reason>`, unless it is an agent
-`agent_meta` refused, which AGT-6 logs, or one whose rename is taken, which the library's
+`agent_meta` refused, which AGT-6 logs, or one whose rename or address is taken, which the library's
 `unserved` line says.
 
 **HTTP-47.** Three kinds of skip are logged by nobody: a command file kb did not select (PRM-4),

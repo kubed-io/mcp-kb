@@ -1,7 +1,7 @@
 """Two plugins of one library that would serve one address: the later one fails there.
 
-A library's plugins are taken in its order. A skill URI, a library-level file
-URI or a prompt name already served by an earlier plugin fails the later
+A library's plugins are taken in its order. A skill URI or a library-level file
+URI already served by an earlier plugin fails the later
 plugin *in that library* -- ``/health`` names the conflict under the library,
 and nothing of it is served there, its other skills and files included, while
 the earlier plugin carries on. The same plugin serves normally in any other
@@ -20,7 +20,9 @@ from fastmcp import Client
 
 from kubed.mcp_kb import KnowledgeBase
 from kubed.mcp_kb.config import Config
-from tests.conftest import server_of
+from kubed.mcp_kb.mcp.pins import what_is_wrong
+from kubed.mcp_kb.mcp.scope import Scope
+from tests.conftest import http_client, serve_http, server_of
 
 pytestmark = pytest.mark.unit
 
@@ -79,7 +81,10 @@ async def _serves(knowledge_base, uri):
 def _conflict(health, library="lib"):
     """What a later plugin collided on in ``library``; every harvest is fine."""
     assert {p["status"] for p in health["plugins"].values()} == {"ok"}
-    return health["libraries"][library]["conflicts"]
+    assert health["status"] == "degraded"
+    entry = health["libraries"][library]
+    assert not set(entry["conflicts"]) & set(entry["plugins"])
+    return entry["conflicts"]
 
 
 async def test_a_plugin_named_like_a_main_plugins_skill_fails(tmp_path):
@@ -158,29 +163,111 @@ async def test_a_second_plugin_serving_a_claimed_file_uri_fails(tmp_path):
     assert kb.index.visible() == []
 
 
-async def test_a_second_plugin_serving_a_claimed_prompt_name_fails(tmp_path):
+async def test_a_plugin_in_conflict_leaves_the_server_ready(tmp_path):
+    """HTTP-7, HTTP-8: the catalogue is ``degraded`` and both probes answer 200,
+    since the rest of the library serves."""
     kb = _pair(
         tmp_path,
-        lambda r: _write(r, "prompts/same.md", "---\ndescription: 1\n---\nfirst\n"),
-        lambda r: (
-            _write(r, "prompts/same.md", "---\ndescription: 2\n---\nsecond\n"),
-            _write(r, "shared/b.md", "second b\n"),
-        ),
+        lambda r: _skill(r, "skills/second", "second", "From first."),
+        lambda r: _skill(r, "skills/x", "x", "From second."),
     )
-    health = await _health(kb)
+    with serve_http(kb) as url:
+        base = url.removesuffix("/mcp")
+        health, ready = httpx.get(f"{base}/health"), httpx.get(f"{base}/ready")
+    assert health.status_code == ready.status_code == 200
+    assert health.json()["components"]["catalogue"]["status"] == "degraded"
+    assert ready.json()["status"] == "ok"
 
-    assert _conflict(health) == {
-        "second": "conflict: prompt lib_same is already served by plugin lib"
+
+@pytest.mark.parametrize("plugins", [["lib", "gone"], ["lib", "absent@nowhere"]])
+async def test_a_library_lacking_a_plugin_is_degraded(tmp_path, plugins):
+    """HTTP-8: one that failed to load, which ``plugins`` keeps, and one the
+    library's ``error`` says does not exist."""
+    root = tmp_path / "lib"
+    _skill(root, "skills/a", "a", "A.")
+    config = {
+        "plugins": [
+            {"name": "lib", "source": f"file://{root}"},
+            {"name": "gone", "source": f"file://{tmp_path / 'gone'}"},
+        ],
+        "marketplaces": [{"name": "nowhere", "source": f"file://{tmp_path / 'no'}"}],
     }
-    async with Client(server_of(kb)) as client:
-        prompts = await client.list_prompts()
-        rendered = await client.get_prompt("lib_same")
-        # The plugin layer's refusal (LIB-29): kb's own files of the refused
-        # plugin still serve, as they do for any plugin the layer refuses.
-        shared = await client.read_resource("skill://lib/shared/b.md")
-    assert [p.name for p in prompts] == ["lib_same"]
-    assert "first" in rendered.messages[0].content.text
-    assert shared[0].text == "second b\n"
+
+    def kb(names, cache):
+        libraries = [{"name": "lib", "plugins": names}]
+        return KnowledgeBase(
+            Config.model_validate({**config, "libraries": libraries}), tmp_path / cache
+        )
+
+    assert (await _health(kb(["lib"], "whole")))["status"] == "ok"
+    assert (await _health(kb(plugins, "lacking")))["status"] == "degraded"
+
+
+async def test_a_refused_plugins_library_files_can_still_be_scoped_to(
+    tmp_path, monkeypatch
+):
+    """LIB-29: a plugin the layer refuses keeps its library files, so its category
+    is still one the library's scope can name."""
+    from kubed.mcp.plugins import PluginError, PluginSet
+
+    real = PluginSet.add
+
+    def add(self, address, *, namespace=None, manifest=None):
+        if namespace == "lib/second":
+            raise PluginError("refused here")
+        return real(self, address, namespace=namespace, manifest=manifest)
+
+    monkeypatch.setattr(PluginSet, "add", add)
+    for name in ("lib", "second"):
+        _skill(tmp_path / name, "skills/a", "a", "A.")
+        _write(tmp_path / name, f"shared/{name}.md", f"{name}\n")
+    kb = KnowledgeBase(
+        Config.model_validate(
+            {
+                "plugins": [
+                    {
+                        "name": name,
+                        "source": f"file://{tmp_path / name}",
+                        "files": ["shared/**"],
+                        "category": name,
+                    }
+                    for name in ("lib", "second")
+                ],
+                "libraries": [{"name": "lib", "plugins": ["lib", "second"]}],
+            }
+        ),
+        tmp_path / "c",
+    )
+    assert _conflict(await _health(kb)) == {"second": "conflict: refused here"}
+    with serve_http(kb) as url:
+        scope = {"Kb-Library": "lib", "Kb-Category": "second"}
+        async with http_client(url, scope) as client:
+            read = await client.read_resource("skill://lib/shared/second.md")
+    assert read[0].text == "second\n"
+
+
+async def test_a_library_whose_one_plugin_is_refused_still_counts_as_loaded(
+    tmp_path, monkeypatch
+):
+    """SCP-31 row 4: the plugin's own status is ``ok``, so a category nothing has
+    is refused, though the library's ``plugins`` no longer lists it."""
+    from kubed.mcp.plugins import PluginError, PluginSet
+
+    def add(self, address, *, namespace=None, manifest=None):
+        raise PluginError("refused here")
+
+    monkeypatch.setattr(PluginSet, "add", add)
+    _skill(tmp_path / "lib", "skills/a", "a", "A.")
+    config = Config.model_validate(
+        {
+            "plugins": [{"name": "lib", "source": f"file://{tmp_path / 'lib'}"}],
+            "libraries": [{"name": "lib", "plugins": ["lib"]}],
+        }
+    )
+    kb = KnowledgeBase(config, tmp_path / "c")
+    assert _conflict(await _health(kb)) == {"lib": "conflict: refused here"}
+    scope = Scope(library="lib", categories=frozenset({"nope"}))
+    assert "category 'nope'" in what_is_wrong(scope, config, kb.snapshot)
 
 
 async def test_a_later_file_inside_an_earlier_plugins_skill_fails_its_plugin(tmp_path):

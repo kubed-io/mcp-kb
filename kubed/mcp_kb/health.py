@@ -7,6 +7,7 @@ the first, as a component.
 from __future__ import annotations
 
 import weakref
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, ClassVar
 
 from kubed.mcp import Component
@@ -23,8 +24,8 @@ def report(knowledge_base: KnowledgeBase) -> dict:
 
     The catalogue as *loaded*, ignoring any ``Kb-Library`` header, because an
     operator asking what this pod serves wants the real answer. ``status`` is
-    ``"ok"`` even when a fetch failed to materialise: the failure shows up in
-    ``fetches``, keyed by fetch key, and on every plugin that reads it. Each
+    ``"degraded"`` when a library lacks a plugin it should serve (``_status``),
+    and the maps below it say which and why. Each
     fetch carries the ``built`` timestamp and ``fingerprint`` of the tree being
     served, so "is this pod stale?" is answerable without an MCP client.
 
@@ -33,7 +34,7 @@ def report(knowledge_base: KnowledgeBase) -> dict:
     """
     snapshot = knowledge_base.snapshot
     return {
-        "status": "ok",
+        "status": _status(snapshot.status),
         "generation": snapshot.generation,
         "built": snapshot.built,
         "skills": len(snapshot.index),
@@ -52,6 +53,19 @@ def report(knowledge_base: KnowledgeBase) -> dict:
     }
 
 
+def _status(status: Mapping[str, Mapping]) -> str:
+    """``"degraded"`` when a library lacks a plugin it should serve: one left out
+    for a conflict, one that failed to load, or one its ``error`` says is not
+    there. Else ``"ok"``: a stale fetch still serves its last tree."""
+    plugins = status.get("plugins", {})
+    for library in status.get("libraries", {}).values():
+        if library.get("conflicts") or library.get("error"):
+            return "degraded"
+        if any(plugins[pid]["status"] == "failed" for pid in library["plugins"]):
+            return "degraded"
+    return "ok"
+
+
 class CatalogueHealth(Component):
     """The catalogue's report under ``components.catalogue`` on ``/health``.
 
@@ -60,7 +74,8 @@ class CatalogueHealth(Component):
 
     It has no ``ready()``: the knowledge base builds its first snapshot in its
     constructor, before the server exists, so there is no moment this process
-    answers and has not loaded. A fetch that failed is reported, not unready.
+    answers and has not loaded. A fetch or a plugin that failed is reported, not
+    unready: ``degraded`` never takes the server out, since the rest serves.
     """
 
     name = "catalogue"

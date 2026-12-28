@@ -311,8 +311,10 @@ one set of bytes:
   layer neither served nor skipped is logged once. kb's `snapshot.prompts` are what kb's
   reader read as the set was staged, kept to the names kubed-mcp serves, so
   `/health`'s counts and the scope refusal read what is served. A plugin
-  kubed-mcp refuses is a conflict in its library (LIB-29), a prompt name an
-  earlier plugin serves included. A live re-read narrows the catalogue again
+  kubed-mcp refuses is a conflict in its library (LIB-29). A prompt whose name an
+  earlier plugin serves is `<name>@<plugin>` (PRM-44): kb's reader reads it under
+  the plain name, so match a served prompt to its read with `_read_name`. A live
+  re-read narrows the catalogue again
   and logs what it changed, as a refresh does: on the first request after a
   background pass moved a file, the view re-reads before kb's state and
   kubed-mcp's are pinned (SKL-37), so that request serves the edit. Under a
@@ -410,12 +412,13 @@ scoping only exists inside an HTTP request, so it is inert over stdio — which 
 why `tests/test_header_scope.py` runs a real uvicorn server.
 
 `GET /health` is kubed-mcp's: `{"status", "name", "version", "components"}`, and kb's part is
-`components.catalogue`. It reports the skill, prompt, agent and rule counts, the catalogue's
+`components.catalogue`. Its `status` is `degraded` when a library lacks a plugin it should serve
+(HTTP-8), which no probe reads. It reports the skill, prompt, agent and rule counts, the catalogue's
 generation and when it was built, and four maps: `marketplaces` (the plugins each
 lists, the entries it skipped, and its `error` when its catalogue could not be
 read), `libraries` (what each serves, the plugins it pulled in and who asked, what it
-could not resolve, its unresolved dependencies, and the agents it `renamed` or left
-`unserved`), `plugins` (keyed by id — `<entry>@<marketplace>` for
+could not resolve, its unresolved dependencies, its `conflicts`, and the agents and prompts it
+`renamed` or left `unserved`), `plugins` (keyed by id — `<entry>@<marketplace>` for
 a marketplace entry — with its fetch, category, tags, what the plugin layer serves
 of it and what it skipped, or `listed`, with no counts, when no library holds it)
 and `fetches` (one per tree a marketplace or a held plugin needs, with its

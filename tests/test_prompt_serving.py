@@ -4,7 +4,8 @@ kb still decides which files are prompts, what each is called and what dialect
 it is read in; the plugin layer reads the files, claims the names and serves
 them, scoped by kb's view. These are the cases the switch could get wrong: a
 selection narrower than the folder the layer reads, an entry the layer would
-refuse, two files of one name, a refused plugin, and the render's order.
+refuse, two files of one name, and the render's order. Two plugins with one name
+are ``test_renamed_prompts.py``'s.
 """
 
 from __future__ import annotations
@@ -181,24 +182,6 @@ async def test_a_broken_prompt_is_skipped_with_kbs_reason(tmp_path):
     skipped = kb.status["plugins"][pid]["skipped"]
     assert {"path": "prompts/bad.md", "reason": "no YAML frontmatter"} in skipped
     assert str(tmp_path / "cache") not in json.dumps(kb.status)
-
-
-async def test_a_later_plugin_with_a_claimed_name_conflicts(tmp_path):
-    kb = KnowledgeBase(
-        market(
-            tmp_path,
-            [{"name": "a", "source": "./a"}, {"name": "b", "source": "./b"}],
-            {"a/prompts/x.md": CMD, "b/prompts/x.md": CMD},
-        ),
-        tmp_path / "cache",
-    )
-    names = await _names(kb)
-    assert names == ["lib_x"]
-    conflict = kb.status["libraries"]["lib"]["conflicts"]["b@lib"]
-    assert conflict.startswith("conflict: prompt lib_x is already served by plugin")
-    assert str(tmp_path / "cache") not in conflict
-    assert [p.plugin for p in kb.prompts] == ["a@lib"]
-    assert kb.status["libraries"]["lib"]["prompts"] == 1
 
 
 async def test_out_of_scope_is_unknown(tmp_path):

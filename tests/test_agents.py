@@ -630,6 +630,7 @@ def test_a_clash_on_the_renamed_name_is_unserved(tmp_path):
     assert library["unserved"] == [
         {
             "plugin": "extra@other",
+            "kind": "agent",
             "path": "agents/diagrammer.md",
             "reason": "mix_diagrammer@extra is already served by plugin 'extra@drawio'",
         }
@@ -754,18 +755,17 @@ def test_a_conflicting_plugin_serves_no_agents(tmp_path):
     """I4: the plugin layer refuses `copy` (LIB-29), so it serves no agent and
     counts none, where AGT-14's fallback counted the agent file it found."""
     tree = agents_tree(tmp_path)
-    # A skill of `copy` sits in its own folder (SKL-59), so what it collides on
-    # is a prompt name an earlier plugin of the library already serves.
-    command = "---\ndescription: Draw.\n---\nDraw.\n"
-    _entries(
-        tree,
-        before=[("first", {"commands/draw.md": command})],
-        after=[("copy", {"commands/draw.md": command, "agents/c.md": _agent("clone")})],
+    # The folder of `copy` is the address of the main plugin's skill `copy`.
+    skill = "---\nname: {0}\ndescription: d\n---\nd\n"
+    _write(
+        tree.root / "market/plugins/drawio",
+        "skills/copy/SKILL.md",
+        skill.format("copy"),
     )
+    copy = {"skills/c/SKILL.md": skill.format("c"), "agents/c.md": _agent("clone")}
+    _entries(tree, after=[("copy", copy)])
 
     knowledge_base = tree.knowledge_base(tmp_path / "cache")
-    # The prompt clash is the plugin layer's refusal, made as the set is
-    # published (LIB-29).
     server_of(knowledge_base)
 
     library = knowledge_base.status["libraries"]["drawio"]
@@ -951,6 +951,7 @@ def test_agent_names_are_kbs(tmp_path):
     assert libraries["mix"]["unserved"] == [
         {
             "plugin": "extra@other",
+            "kind": "agent",
             "path": "agents/diagrammer.md",
             "reason": "mix_diagrammer@extra is already served by plugin 'extra@drawio'",
         }

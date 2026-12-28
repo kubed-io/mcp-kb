@@ -2088,6 +2088,41 @@ def test_a_live_rename_renames_a_later_clashing_agent(webdav, tmp_path):
     assert knowledge_base.generation == 0, "no refresh did it"
 
 
+async def test_a_live_edit_of_a_renamed_prompt_is_served_and_vetted(
+    webdav, tmp_path, caplog
+):
+    """PRM-59, PRM-60: an edit serves from the request that notices it, and one that
+    no longer reads keeps the last good build."""
+    webdav.write("prompts/p.md", PROMPT.format(body="notes' own"))
+    webdav.write("kit/prompts/p.md", PROMPT.format(body="the first body"))
+    kb = _live_config(
+        webdav,
+        tmp_path,
+        [{"name": "notes", "source": KEY}, {"name": "kit", "source": f"{KEY}//kit"}],
+        [{"name": "notes", "plugins": ["notes", "kit"]}],
+    )
+
+    async with Client(server_of(kb)) as client:
+
+        async def rendered(**arguments):
+            got = await client.get_prompt("notes_p@kit", arguments)
+            return got.messages[0].content.text
+
+        assert "the first body" in await rendered()
+        webdav.write("kit/prompts/p.md", ARGUED.format(body="the second for {{ who }}"))
+        landed(kb)
+        assert "the second for you" in await rendered(who="you")
+        webdav.write(
+            "kit/prompts/p.md", "no frontmatter here, and longer than before\n"
+        )
+        landed(kb)
+        with caplog.at_level(logging.WARNING, logger="kubed.mcp_kb"):
+            assert "the second for you" in await rendered(who="you")
+    assert [r for r in caplog.records if "not read again" in r.getMessage()]
+    assert kb.status["libraries"]["notes"]["prompts"] == 2
+    assert kb.generation == 0
+
+
 # -- helpers -------------------------------------------------------------------
 
 

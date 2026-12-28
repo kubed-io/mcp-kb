@@ -155,6 +155,10 @@ _QUIET: Mapping[str, Mapping[str, int]] = {
         _SKIP_LINE: 2,
         "agent file %s is skipped: %s": 2,
         "plugin %s: agent file %s is skipped: %s": 3,
+        "plugin %s: prompt %s is skipped: %s": 3,
+        # A rename (AGT-8, PRM-44), which ``log_changes`` says for the library.
+        "agent %s is already served by plugin %s, so plugin %s serves it as %s": 4,
+        "prompt %s is already served by plugin %s, so plugin %s serves it as %s": 4,
         "%s is already served by %s; %s is skipped": 3,
         "plugin %s: %s is skipped, served already": 2,
         # An agent kb's ``agent_meta`` refused: a row of its plugin's for a file
@@ -181,8 +185,13 @@ _MOVED_NOTES: ContextVar[frozenset[str]] = ContextVar(
 )
 
 _ENTRY = f"/{MAIN_FILE}"
-# kubed-mcp's reason for an agent whose rename is taken (PLUG-64).
-_RENAME_TAKEN = re.compile(r"^agent (?P<name>\S+) is already served by plugin .+$")
+# kubed-mcp's reason for an agent or a prompt whose rename is taken (PLUG-64,
+# PLUG-88), and for one whose address another plugin serves (PLUG-66). Both depend
+# on the library's other plugins, so they are the library's rows, not the plugin's.
+_TAKEN = re.compile(
+    r"^(?:(?P<kind>agent|prompt) (?P<name>\S+)|(?P<scheme>agent|prompt)://\S+)"
+    r" is already served by plugin .+$"
+)
 # kubed-mcp's prefix for an agent ``agent_meta`` refused (PLUG-73): the only way a
 # file it read is skipped for kb's sake, and how kb tells an agent's skip from a
 # prompt's or a skill's for a path kb never found.
@@ -659,7 +668,7 @@ class SkillServing:
         # Not _reading(): on a re-read that is the entering state, whose prompts
         # are still empty; ``_published`` is what is being replaced (D6).
         key = (served_now.namespace, served_now.address)
-        names = set(served_now.prompts)
+        names = set(_by_read_name(served_now.prompts))
         for path, last in self._published.prompts.get(key, {}).items():
             if last.name not in names:
                 continue
@@ -861,8 +870,10 @@ class SkillServing:
         # Every rule the layer serves, recorded so a scope reaching only rules
         # is served (SCP-31) and counted on ``/health`` (HTTP-57).
         served_rules: list[ServedRule] = []
-        # Every served agent name across the set, to its kb plugin id.
+        # Every served agent and prompt name across the set, to its kb plugin id,
+        # by kind: an agent and a prompt may share a name.
         owners: dict[str, str] = {}
+        prompt_owners: dict[str, str] = {}
         renamed: dict[str, dict[str, str]] = {}
         unserved: dict[str, list[dict[str, str]]] = {}
         prompts: list[FilePrompt] = []
@@ -886,6 +897,22 @@ class SkillServing:
                 served_prompts
             )
             plugin_prompts.setdefault(plugin.id, (len(served_prompts), skipped))
+            for prompt in served_prompts:
+                base = _read_name(prompt.name)
+                if prompt.name != base:
+                    # No agent's name holds a ``:``, so the two never share a key.
+                    renamed.setdefault(lib.name, {})[f"prompt:{prompt.name}"] = (
+                        f"{base} is already served by plugin"
+                        f" '{prompt_owners.get(base, '?')}'"
+                    )
+                prompt_owners[prompt.name] = plugin.id
+            self._taken(
+                lib,
+                plugin,
+                served,
+                unserved,
+                {"agent": owners, "prompt": prompt_owners},
+            )
             mine = set(skills.get((lib.name, plugin.id), ()))
             theirs = {_address_of(uri) for uri in served.skills}
             skill_rows = self._skills_of(plugin, served, snapshot)
@@ -914,7 +941,7 @@ class SkillServing:
                 self._note(noted, f"skill {address} is not served: kb did not find it")
             for file in served.agent_files:
                 if file.renamed:
-                    base = file.name.rpartition("@")[0]
+                    base = _read_name(file.name)
                     renamed.setdefault(lib.name, {})[file.name] = (
                         f"{base} is already served by plugin '{owners.get(base, '?')}'"
                     )
@@ -942,10 +969,7 @@ class SkillServing:
                         library_categories=frozenset(lib.categories),
                     )
                 )
-            # Per library, for its ``unserved``; the counts are the first's.
-            counted = self._agents_of(
-                lib, plugin, served, snapshot, unserved, owners, noted
-            )
+            counted = self._agents_of(plugin, served, snapshot, noted)
             plugin_agents.setdefault(plugin.id, counted)
 
         narrowed = catalogue.without(sorted(set(gone)))
@@ -954,6 +978,9 @@ class SkillServing:
             entry = dict(entry)
             if name in refused:
                 entry["conflicts"] = {**entry.get("conflicts", {}), **refused[name]}
+                entry["plugins"] = [
+                    pid for pid in entry["plugins"] if pid not in refused[name]
+                ]
             entry["skills"] = sum(
                 1 for s in narrowed.visible_skills() if s.library == name
             )
@@ -1061,9 +1088,9 @@ class SkillServing:
         this is the one line said. A file in the plugin's command entries is a
         prompt file, which kb selected and lists, or left out on purpose and
         nobody says (P8), and so is any ``NOT_SELECTED`` skip, whatever entry a
-        ``.`` skills or agents component makes it look like it is in. A rename
-        that is taken is the library's ``unserved``, and an agent ``agent_meta``
-        refused is said by ``_agents_of``."""
+        ``.`` skills or agents component makes it look like it is in. A rename or
+        an address that is taken is the library's ``unserved``, and an agent
+        ``agent_meta`` refused is said by ``_agents_of``."""
         commands = snapshot.commands.get(plugin.id)
         known = {
             *snapshot.skill_dirs.get(plugin.id, ()),
@@ -1077,7 +1104,7 @@ class SkillServing:
         for path, why in served.skipped:
             if path in known or path in said or why == NOT_SELECTED:
                 continue
-            if _RENAME_TAKEN.match(why) or why.startswith(_AGENT_META_FAILED):
+            if _TAKEN.match(why) or why.startswith(_AGENT_META_FAILED):
                 continue
             if any(_under(path, entry) for entry in prompts):
                 continue
@@ -1090,40 +1117,54 @@ class SkillServing:
                 f" is not served: {self._clean(why, plugin, served.root)}",
             )
 
-    def _agents_of(
+    def _taken(
         self,
         lib: Library,
         plugin: Plugin,
         served: Served,
-        snapshot: Snapshot,
         unserved: dict[str, list[dict[str, str]]],
-        owners: Mapping[str, str],
+        owners: Mapping[str, Mapping[str, str]],
+    ) -> None:
+        """Add to ``lib``'s ``unserved`` each agent and prompt of ``plugin`` left out
+        because its new name, or its address, is taken too (AGT-8, PRM-44).
+        ``owners`` is each kind's served names, to the plugin serving it."""
+        for path, why in served.skipped:
+            taken = _TAKEN.match(why)
+            if taken is None:
+                continue
+            kind, name = taken["kind"] or taken["scheme"], taken["name"]
+            reason = (
+                self._clean(why, plugin, served.root)
+                if name is None
+                else f"{name} is already served by plugin"
+                f" '{owners[kind].get(name, '?')}'"
+            )
+            unserved.setdefault(lib.name, []).append(
+                {"plugin": plugin.id, "kind": kind, "path": path, "reason": reason}
+            )
+
+    def _agents_of(
+        self,
+        plugin: Plugin,
+        served: Served,
+        snapshot: Snapshot,
         noted: set[str],
     ) -> tuple[int, list[dict[str, str]]]:
         """What one added plugin serves of its agent files: the count, and a
         ``skipped`` row for each agent file kb found that the layer skipped,
         with the layer's reason and no cache path (AGT-6, AGT-14).
 
-        A rename that is taken too is the library's ``unserved`` instead
-        (AGT-8). A file kb never found, which ``agent_meta`` refused (D4), is
-        not the plugin's to report: it is said once, and so is a file kb found
-        that the layer neither served nor skipped, as the parity guard says a
-        skill's."""
+        One whose rename or address is taken is the library's ``unserved``
+        instead (``_taken``). A file kb never found, which ``agent_meta``
+        refused (D4), is not the plugin's to report: it is said once, and so is
+        a file kb found that the layer neither served nor skipped, as the parity
+        guard says a skill's."""
         found = snapshot.agent_files.get(plugin.id, ())
         accounted = {file.path for file in served.agent_files}
         rows: dict[str, str] = {}
         for path, why in served.skipped:
-            taken = _RENAME_TAKEN.match(why)
-            if taken is not None:
+            if _TAKEN.match(why):
                 accounted.add(path)
-                unserved.setdefault(lib.name, []).append(
-                    {
-                        "plugin": plugin.id,
-                        "path": path,
-                        "reason": f"{taken['name']} is already served by plugin"
-                        f" '{owners.get(taken['name'], '?')}'",
-                    }
-                )
             elif path in found:
                 accounted.add(path)
                 rows.setdefault(path, self._clean(why, plugin, served.root))
@@ -1158,23 +1199,26 @@ class SkillServing:
         and a ``skipped`` row for each selected file that did not serve (D5).
 
         A served name's prompt is the first read of it: the one the plugin
-        layer claimed. A row is the layer's first reason for a selected path,
-        never ``NOT_SELECTED`` and never one for a path that served under
-        another read; a selected path the layer neither served nor skipped is
+        layer claimed, named as the layer serves it, ``<name>@<plugin>`` when an
+        earlier plugin has the name (PRM-44). A row is the layer's first reason
+        for a selected path, never ``NOT_SELECTED``, never one for a path that
+        served under another read and never one the library's ``unserved`` has
+        (``_taken``); a selected path the layer neither served nor skipped is
         said once, as the parity guard says a skill's."""
-        names = set(served.prompts)
+        names = _by_read_name(served.prompts)
         mine: list[FilePrompt] = []
         paths: set[str] = set()
         for path, file in reads.get((served.namespace, served.address), {}).items():
             if file.name in names:
-                names.discard(file.name)
-                mine.append(file)
+                mine.append(replace(file, name=names.pop(file.name)))
                 paths.add(path)
         if commands is None:
             return mine, []
         selected = set(commands.selected)
         rows: dict[str, str] = {}
         for path, reason in served.skipped:
+            if _TAKEN.match(reason):
+                continue
             if path in selected and path not in paths and reason != NOT_SELECTED:
                 rows.setdefault(path, self._clean(reason, plugin, served.root))
         for path in commands.selected:
@@ -1474,6 +1518,16 @@ class _Abandoned(Exception):
 def _under(path: str, entry: str) -> bool:
     """Whether the root-relative ``path`` is the component ``entry`` or in it."""
     return entry == "." or path == entry or path.startswith(f"{entry}/")
+
+
+def _read_name(name: str) -> str:
+    """The name a served prompt or agent was read with: no read name holds ``@``."""
+    return name.partition("@")[0]
+
+
+def _by_read_name(names: Sequence[str]) -> dict[str, str]:
+    """Each of one plugin's served ``names`` by the name it was read with."""
+    return {_read_name(name): name for name in names}
 
 
 def _root(served: Served | None) -> Path | None:
