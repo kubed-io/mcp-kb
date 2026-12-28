@@ -615,10 +615,10 @@ def test_the_runtime_list_is_what_pyproject_declares():
 
 
 def test_telemetry_is_the_one_runtime_extra_and_the_image_asks_for_it():
-    """[build] and [test] are tooling; [telemetry] is the image's alone."""
+    """[build], [measure] and [test] are tooling; [telemetry] is the image's alone."""
     data = tomllib.loads(PYPROJECT.read_text())
     extras = data["project"]["optional-dependencies"]
-    assert set(extras) == {"build", "test", "telemetry"}
+    assert set(extras) == {"build", "measure", "test", "telemetry"}
     assert extras["telemetry"] == ["kubed-mcp[telemetry]"]
     generate = next(
         ln for ln in dockerfile_stages()["builder"] if "requirements.py runtime" in ln

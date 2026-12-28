@@ -87,7 +87,7 @@ installer's, against whatever image tag it chooses.
 | ⤷ `announce.py` | `AnnounceChanges` — telling a session its listing moved |
 | ⤷ `pins.py` | `RefuseEmptyScope` — a scope that names nothing fails every request, saying what there is |
 | `kubed/mcp_kb/spec/` | `builder.py`, the OpenAPI document for the HTTP surface |
-| `scripts/` | `generate_openapi.py`, `generate_wiki.py`, and, for the image build, `requirements.py` and `check_version.py`, its release-version check |
+| `scripts/` | `generate_openapi.py` and `generate_wiki.py`; `measure_finding.py`, the finding measure, with its tasks and baseline in `finding/`; and, for the image build, `requirements.py` and `check_version.py`, its release-version check |
 | `examples/config.yaml` | the worked config the image ships — four marketplaces, each picked by a library of its name, and one plugin of our own beside penpot's |
 | `config.schema.json` | `Config.model_json_schema()`, committed so an editor can validate a config live |
 | `wiki/` | the GitHub wiki, as a submodule |
