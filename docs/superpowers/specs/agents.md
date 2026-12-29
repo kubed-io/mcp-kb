@@ -139,7 +139,7 @@ exists elsewhere in the library.
 | Field | Value |
 |---|---|
 | `agent` | The name |
-| `instructions` | The body, rendered by kb's rewriter (SKL-60) as a prompt body is: qualified skill names by AGT-17, `${CLAUDE_PLUGIN_ROOT}` by PRM-48 and PRM-61, every client-only placeholder left as written (PRM-50, `${CLAUDE_SKILL_DIR}` included), then the gateway prefix (SKL-41), with leading and trailing whitespace trimmed. Omitted when the body is blank |
+| `instructions` | The body, rendered by kb's rewriter (SKL-60) as a prompt body is: qualified names by AGT-17, `${CLAUDE_PLUGIN_ROOT}` by PRM-48 and PRM-61, every client-only placeholder left as written (PRM-50, `${CLAUDE_SKILL_DIR}` included), then the gateway prefix (SKL-41), with leading and trailing whitespace trimmed. Omitted when the body is blank |
 | `modelRoutingHint` | From `model`, by family: `opus` → `{"role": "large", "vision": false}`, `sonnet` → `medium`, `haiku` → `small`, whether `model` is an alias or a full id (`claude-opus-5-5`). The value is lowercased and split into words, a word being a run of letters and digits, and the family is the first word by position that is one of the three (`opus-then-sonnet` is `large`, and `opus4` names none). Omitted for `inherit`, a missing or non-string `model`, or a value naming none of the three |
 | `tools` | `[]` |
 | `_meta["io.kubed.mcp-kb/agent"]` | kb's key: `plugin` (its id), `library`, `path` (the file, relative to its plugin root), `frontmatter` (verbatim, as JSON, as the plugin layer parses it), `servers`: the names of the MCP servers the plugin declares (PLG-27), and `skills` (AGT-17) |
@@ -181,7 +181,7 @@ too, still reads as well: from the first request after the revalidation that fou
 library and is listed under its `unserved` (AGT-8), as a refresh would leave it. A refresh reads the plugin from its source and has no earlier build to
 keep.
 
-**AGT-17.** `instructions` rewrites qualified skill names (SKL-54) as SKL-55 says, for the
+**AGT-17.** `instructions` rewrites qualified names (SKL-54) as SKL-55 says, for the
 request's scope. The agent's plugin is the own plugin and its library is the library, and the
 rewrite runs before PRM-48. `_meta["io.kubed.mcp-kb/agent"]` adds `skills`, an object that maps
 entries of the frontmatter `skills` to the `SKILL.md` addresses they resolve to. It is decided once
@@ -193,7 +193,8 @@ alone, which every scope that sees the agent also sees.
   string, split on `,`. Each entry is trimmed, and is the map's key as written.
 - **Resolution.** A qualified name resolves by SKL-55 with the agent's own plugin as its only
   candidate, so a name of another plugin's skill never resolves. A bare `<skill>` resolves to the
-  one served skill of that name in the agent's own plugin. A deep name (SKL-54) never resolves.
+  one served skill of that name in the agent's own plugin. A deep name (SKL-54) never resolves, and
+  no entry resolves to a prompt.
 - **The rest.** An entry that does not resolve is left out, and so is one that resolves to a skill
   that is not served (SKL-45), and `skills` is `{}` when none are left.
   `frontmatter` stays verbatim, and the addresses are never prefixed (SKL-41).

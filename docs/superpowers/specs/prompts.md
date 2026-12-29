@@ -290,12 +290,13 @@ default applies to it, and a required argument is missing.
 
 **PRM-46.** Every argument value is rendered as its string form.
 
-**PRM-47.** The qualified skill names in the body (PRM-62), then `${CLAUDE_PLUGIN_ROOT}` (PRM-48,
+**PRM-47.** The qualified names in the body (PRM-62), then `${CLAUDE_PLUGIN_ROOT}` (PRM-48,
 PRM-61), are resolved when the plugin layer's build is made, against the request's scope. The
-dialect's placeholders are filled in at render. The gateway prefix on every `skill://` address in
-the text is the plugin layer's, written last (GW-7), as in [skills.md](skills.md). kb never
-rewrites an argument's value: `${CLAUDE_PLUGIN_ROOT}` given as an argument renders as typed. The
-gateway prefix, written over the whole rendered text, is the one change that reaches it.
+dialect's placeholders are filled in at render. The gateway prefix on every `skill://` and
+`prompt://` address in the text is the plugin layer's, written last (GW-7), as in
+[skills.md](skills.md). kb never rewrites an argument's value: `${CLAUDE_PLUGIN_ROOT}` given as an
+argument renders as typed. The gateway prefix, written over the whole rendered text, is the one
+change that reaches it.
 
 ## Placeholders resolved and left alone
 
@@ -308,12 +309,11 @@ own plugin, in the library serving the prompt, renders as that skill's address, 
 SKL-52 of [skills.md](skills.md): `${CLAUDE_PLUGIN_ROOT}/skills/drawio/SKILL.md` renders as
 `skill://drawio/drawio/SKILL.md`. The gateway prefix then applies as PRM-47 says.
 
-**PRM-62.** In every dialect, a qualified skill name (SKL-54) in a prompt's body
-renders as [skills.md](skills.md)'s SKL-55 says. The prompt's plugin is the own plugin, and the
-library is the one serving the prompt. Only a skill that is served for the request's scope and
-prefix is a candidate (SKL-45). The rewrite runs on the body as written, before the
-dialect's placeholders, so an argument's value is never rewritten. It is the first step of PRM-47's
-order.
+**PRM-62.** In every dialect, a qualified name (SKL-54) in a prompt's body, a skill's or another
+prompt's, renders as [skills.md](skills.md)'s SKL-55 says. The prompt's plugin is the own plugin, and
+the library is the one serving the prompt. Only a skill that is served for the request's scope and
+prefix is a candidate (SKL-45). The rewrite runs on the body as written, before the dialect's
+placeholders, so an argument's value is never rewritten. It is the first step of PRM-47's order.
 
 **PRM-49.** `${CLAUDE_SKILL_DIR}` renders as written in a prompt: a prompt has no skill directory.
 

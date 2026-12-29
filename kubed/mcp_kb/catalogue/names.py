@@ -1,10 +1,11 @@
-"""Plugin-qualified skill names, and the address each one stands for.
+"""Plugin-qualified names, and the address each one stands for.
 
 In Claude Code a plugin's skill is ``<plugin>:<skill>``, and a slash invokes
-it: ``/<plugin>:<skill>``. Over MCP that name points at nothing -- a client
-cannot register this server's skills with its Skill tool -- so text that cites
-one sends a reader to a call that fails. This module finds such names and
-rewrites each to the ``skill://`` address that does resolve.
+it: ``/<plugin>:<skill>``. A plugin's command is named the same way. Over MCP
+that name points at nothing -- a client cannot register this server's skills
+with its Skill tool -- so text that cites one sends a reader to a call that
+fails. This module finds such names and rewrites each to the address that does
+resolve: a skill's ``skill://`` or a prompt's ``prompt://``.
 
 What a name is (SKL-54). ``<plugin>`` matches PLG-1's name pattern and
 ``<skill>`` is a lowercase letter or digit followed by lowercase letters,
@@ -39,15 +40,29 @@ table's ``has_file`` says the path is one of the skill's files; a folder, an
 index, the ``_manifest`` or a missing file leaves it as written. An agent's
 ``skills:`` entry that is a deep name never resolves.
 
+A name no candidate serves a skill of may be a prompt's. The candidates are
+then walked again in the same order, and the first one that serves a prompt
+whose file has that stem answers with the prompt's address. One that serves two
+of that stem, in different folders, is ambiguous and the name stays as written.
+So a skill ranks before a prompt across all the plugins of one name, not in
+each one alone: the skill of a later plugin answers before the prompt of an
+earlier one, and a skill's name that is ambiguous is never read as a prompt. A
+name reads as the same skill whatever prompts are served beside it. The table
+holds what the caller's scope admits and the plugin layer serves, at the
+address it serves it at, so a prompt served as ``<name>@<plugin>`` is found by
+its file's stem like any other. Neither a deep name nor an agent's ``skills:``
+entry is ever a prompt's.
+
 Why an address and never another name: a client's own MCP-skills support would
 choose its own per-server names, and any name kb picked could be wrong for it.
 An address is the one thing every client can read.
 
-Why the rest is left alone. A command has no address, and a gateway renames
-prompts, so ``/<plugin>:<command>`` and ``/<plugin>:a:b`` stay as written. A
-bare word such as ``penpot-build-screen`` is too ambiguous in prose to touch;
-the only place a bare name resolves is :meth:`QualifiedNames.preload`, for an
-agent's ``skills:`` entries, where it means the agent's own plugin's skill.
+Why the rest is left alone. ``/<plugin>:<command>`` is what a person types, not
+a file to read, so with its ``/`` a prompt's name stays as written, and so does
+``/<plugin>:a:b``. A bare word such as ``penpot-build-screen`` is too ambiguous
+in prose to touch; the only place a bare name resolves is
+:meth:`QualifiedNames.preload`, for an agent's ``skills:`` entries, where it
+means the agent's own plugin's skill.
 
 The pattern runs over the whole body, fenced code included, as the placeholder
 rewrite does. A match that resolves to nothing is put back exactly as matched,
@@ -88,16 +103,19 @@ class QualifiedNames:
     ``plugins[0]`` is the text's own plugin, then the rest in library order.
     ``has_file(uri, path)`` says whether ``path``, with no leading ``/``, is
     one of the files of the skill whose ``SKILL.md`` is ``uri``; it decides a
-    deep name. The default, empty table rewrites nothing.
+    deep name. ``prompts`` holds the same plugins' prompts in the same order:
+    plugin name -> file stem -> their unprefixed ``prompt://`` addresses, for
+    ``rewrite`` alone. The default, empty table rewrites nothing.
     """
 
     plugins: tuple[tuple[str, Mapping[str, tuple[str, ...]]], ...] = ()
+    prompts: tuple[tuple[str, Mapping[str, tuple[str, ...]]], ...] = ()
     has_file: Callable[[str, str], bool] = field(default=_no_file, compare=False)
 
     @cached_property
     def _needles(self) -> tuple[str, ...]:
         """What a text must hold for a name to resolve: a plugin's name, then ``:``."""
-        return tuple({f"{name}:" for name, _ in self.plugins})
+        return tuple({f"{name}:" for name, _ in (*self.plugins, *self.prompts)})
 
     def address(self, plugin: str, skill: str, path: str = "") -> str | None:
         """SKL-55: the first plugin of that name serving the skill answers.
@@ -118,6 +136,17 @@ class QualifiedNames:
             return uris[0].removesuffix("/SKILL.md") + "/" + path
         return None
 
+    def prompt(self, plugin: str, stem: str) -> str | None:
+        """SKL-55: the first plugin of that name with a prompt of that stem
+        answers, unless one of that name serves a skill of it."""
+        if any(name == plugin and stem in skills for name, skills in self.plugins):
+            return None
+        for name, prompts in self.prompts:
+            if name == plugin and stem in prompts:
+                uris = prompts[stem]
+                return uris[0] if len(uris) == 1 else None
+        return None
+
     def rewrite(self, text: str) -> str:
         """Replace each name that resolves; leave every other match as it was."""
         if not any(needle in text for needle in self._needles):
@@ -130,6 +159,8 @@ class QualifiedNames:
             found = self.address(
                 match["plugin"], match["skill"], (path or "").removeprefix("/")
             )
+            if found is None and not path and not match["slash"]:
+                found = self.prompt(match["plugin"], match["skill"])
             return match[0] if found is None else found
 
         return QUALIFIED.sub(replace, text)

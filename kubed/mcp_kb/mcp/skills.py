@@ -36,7 +36,9 @@ Four hooks make what kubed-mcp serves kb's:
 
 **The parity guard.** After the set is staged, kb's catalogue is narrowed to
 what kubed-mcp reports serving -- each added plugin's ``skills`` URIs -- so no
-index, hint, listing or rewritten name points at a skill that does not read.
+index, hint, listing or rewritten name points at a skill that does not read. It
+is given the prompts kubed-mcp serves, each with its address, so no rewritten
+name points at a prompt that does not read either.
 Anything either side has alone is logged once, and a skill only kubed-mcp found
 is failed in the rewriter, so it is not served either: kb never vetted it; an
 agent file only kubed-mcp found is refused in ``agent_meta`` alike (D4). The
@@ -94,7 +96,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from kubed.mcp import Prompt, QuickMCP
 from kubed.mcp.agents import META_KEY, parse_agent
@@ -102,7 +104,7 @@ from kubed.mcp.plugins import Plugin as Served
 from kubed.mcp.plugins import PluginError, PluginSet, Site, View
 
 from ..catalogue.agents import ServedAgent
-from ..catalogue.harvest import readable
+from ..catalogue.harvest import command_place, readable
 from ..catalogue.names import split_frontmatter
 from ..catalogue.prompts import (
     READ_ERRORS,
@@ -972,7 +974,7 @@ class SkillServing:
             counted = self._agents_of(plugin, served, snapshot, noted)
             plugin_agents.setdefault(plugin.id, counted)
 
-        narrowed = catalogue.without(sorted(set(gone)))
+        narrowed = catalogue.without(sorted(set(gone))).citing(prompts)
         status_libraries = {}
         for name, entry in snapshot.status.get("libraries", {}).items():
             entry = dict(entry)
@@ -1200,7 +1202,8 @@ class SkillServing:
 
         A served name's prompt is the first read of it: the one the plugin
         layer claimed, named as the layer serves it, ``<name>@<plugin>`` when an
-        earlier plugin has the name (PRM-44). A row is the layer's first reason
+        earlier plugin has the name (PRM-44), with the address that name gives it
+        (PRM-63). A row is the layer's first reason
         for a selected path, never ``NOT_SELECTED``, never one for a path that
         served under another read and never one the library's ``unserved`` has
         (``_taken``); a selected path the layer neither served nor skipped is
@@ -1208,9 +1211,15 @@ class SkillServing:
         names = _by_read_name(served.prompts)
         mine: list[FilePrompt] = []
         paths: set[str] = set()
+        dirs = () if commands is None else commands.command_dirs
         for path, file in reads.get((served.namespace, served.address), {}).items():
             if file.name in names:
-                mine.append(replace(file, name=names.pop(file.name)))
+                name = names.pop(file.name)
+                renamed = name != file.name
+                place = f"{name}.md" if renamed else command_place(path, dirs)
+                # As the layer quotes it (its PLUG-66), which ``Served`` does not say.
+                uri = f"prompt://{quote(f'{served.namespace}/{place}', safe='/@')}"
+                mine.append(replace(file, name=name, uri=uri))
                 paths.add(path)
         if commands is None:
             return mine, []

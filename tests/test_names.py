@@ -149,3 +149,77 @@ def test_preload_resolves_no_deep_name():
     assert DEEP.preload(["kit:writing/references/a.md", "kit:writing"]) == {
         "kit:writing": "skill://kit/writing/SKILL.md"
     }
+
+
+DRAW = "prompt://lib/kit/draw.md"
+CITED = QualifiedNames(
+    plugins=(
+        (
+            "kit",
+            {
+                "both": ("skill://lib/kit/both/SKILL.md",),
+                "twin": ("skill://lib/a/twin/SKILL.md", "skill://lib/b/twin/SKILL.md"),
+            },
+        ),
+        ("pad", {}),
+        ("kit", {"late": ("skill://lib/other/late/SKILL.md",)}),
+    ),
+    prompts=(
+        (
+            "kit",
+            {
+                "draw": (DRAW,),
+                "both": ("prompt://lib/kit/both.md",),
+                "twin": ("prompt://lib/kit/twin.md",),
+                "late": ("prompt://lib/kit/late.md",),
+                "pair": ("prompt://lib/kit/a/pair.md", "prompt://lib/kit/b/pair.md"),
+            },
+        ),
+        ("pad", {"only": ("prompt://lib/pad/only.md",)}),
+        (
+            "kit",
+            {
+                "draw": ("prompt://lib/other/draw.md",),
+                "pair": ("prompt://lib/other/pair.md",),
+                "more": ("prompt://lib/other/more.md",),
+            },
+        ),
+    ),
+    has_file=lambda uri, p: True,
+)
+
+
+def test_a_prompts_name_reads_as_its_address():
+    assert CITED.rewrite("[draw](kit:draw), `pad:only`.") == (
+        f"[draw]({DRAW}), `prompt://lib/pad/only.md`."
+    )
+
+
+def test_a_slash_before_a_prompts_name_keeps_it_as_typed():
+    # What a person types; a skill's loses its slash as before.
+    assert CITED.rewrite("/kit:draw") == "/kit:draw"
+    assert CITED.rewrite("/kit:both") == "skill://lib/kit/both/SKILL.md"
+
+
+def test_a_skill_of_the_name_answers_before_any_prompt():
+    assert CITED.rewrite("kit:both") == "skill://lib/kit/both/SKILL.md"
+    # Of a later plugin of that name too: what read as a skill still does.
+    assert CITED.rewrite("kit:late") == "skill://lib/other/late/SKILL.md"
+    # An ambiguous skill is served as written, never as the prompt.
+    assert CITED.rewrite("kit:twin") == "kit:twin"
+
+
+def test_the_first_plugin_of_that_name_with_the_prompt_answers():
+    assert CITED.rewrite("kit:more") == "prompt://lib/other/more.md"
+    # Two of one stem in it are ambiguous, whatever a later plugin serves.
+    assert CITED.rewrite("kit:pair") == "kit:pair"
+
+
+def test_a_deep_name_never_reads_as_a_prompt():
+    assert CITED.rewrite("kit:draw/references/a.md") == "kit:draw/references/a.md"
+
+
+def test_preload_resolves_no_prompt():
+    assert CITED.preload(["kit:draw", "draw", "pad:only", "kit:both"]) == {
+        "kit:both": "skill://lib/kit/both/SKILL.md"
+    }
