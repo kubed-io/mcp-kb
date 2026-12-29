@@ -324,9 +324,10 @@ bare `${CLAUDE_PLUGIN_ROOT}`, a path in a skipped skill and a path in another pl
 SKL-25 says. `./`, `//` and `..` after the placeholder are not normalised. Nothing is served at an
 address that was not served before.
 
-**SKL-54.** A **qualified skill name** is `<plugin>:<skill>`, optionally preceded by
-`/`. `<plugin>` matches PLG-1's name pattern and `<skill>` is a lowercase letter or digit followed
-by lowercase letters, digits and `-`.
+**SKL-54.** A **qualified name** is `<plugin>:<name>`, optionally preceded by
+`/`. `<plugin>` matches PLG-1's name pattern and `<name>` is a lowercase letter or digit followed
+by lowercase letters, digits and `-`. It names a skill of the plugin, or one of its prompts by the
+stem of the prompt's file.
 
 - A name is recognised only where it is not part of a longer token. The character before it
   (before its `/` when it has one) is not a letter, a digit, or any of `_ . / : @ + ~ % - { $ #`. The
@@ -336,7 +337,7 @@ by lowercase letters, digits and `-`.
   one.
 - `https://drawio:drawio`, `a/drawio:drawio`, `kb+drawio:drawio`, `drawio:drawio.md`,
   `drawio:drawio:x` and `${input:topic}` are not names.
-- A **deep qualified name** is `<plugin>:<skill>/<path>`, never preceded by `/`: a qualified name
+- A **deep qualified name** is `<plugin>:<name>/<path>`, never preceded by `/`: a qualified name
   followed by one or more `/<segment>`. A segment is one or more letters, digits or any of
   `_ ~ % + @ -`, and a `.` inside it is followed by one of those, so no segment starts with `.` and
   a sentence's closing `.` is not part of the path. The path ends where its next character cannot
@@ -344,22 +345,30 @@ by lowercase letters, digits and `-`.
   deep name, and `modeling:uml/references/class.md.` holds one. `/modeling:uml/x`,
   `modeling:uml/.env`, `modeling:uml/references/` and `modeling:uml/x:y` are not names.
 
-**SKL-55.** In every Markdown file of a skill (SKL-25), a qualified skill name (SKL-54) in the body
-reads as `skill://<address>/SKILL.md` when it resolves, without its `/`. The body is the text after
-the frontmatter block, and the frontmatter is served as written.
+**SKL-55.** In every Markdown file of a skill (SKL-25), a qualified name (SKL-54) in the body
+reads as `skill://<address>/SKILL.md` when it resolves to a skill, without its `/`, and as the
+prompt's address (PRM-63) when it resolves to a prompt. The body is the text after the frontmatter
+block, and the frontmatter is served as written.
 
 - **Candidates.** These are the plugins serving in the same library whose name is `<plugin>`. The
   skill's own plugin comes first, then the library's plugins in order (LIB-4). A plugin's name is a
   marketplace entry's name, or a declared plugin's `name` in the config.
-- **Answer.** The name resolves to the first candidate's skill named `<skill>`, among those in the
+- **Answer.** The name resolves to the first candidate's skill named `<name>`, among those in the
   caller's scope. When that plugin serves two such skills (SKL-11), the name is served as written.
-- **Unresolved names.** An out-of-scope skill, an absent one, and a command's name that no
-  in-scope skill shares, such as `/<plugin>:<command>` or `/<plugin>:a:b`, are served as
-  written. A skill and a command of one name read as the skill, as in Claude Code.
+- **Prompts.** When no candidate serves a skill named `<name>` in the caller's scope, the name
+  resolves to the prompt whose file stem is `<name>`, of the first candidate that serves one in
+  that scope. `<name>.prompt.md` has the stem `<name>`. When that plugin serves two such prompts, in
+  different folders, the name is served as written. A prompt served as `<name>@<plugin name>`
+  (PRM-44) resolves to the address it has under that name. A file that is not served as a prompt is
+  no target. A name preceded by `/` never resolves to a prompt.
+- **Unresolved names.** An out-of-scope or absent skill or prompt, a prompt's name with its `/`,
+  such as `/<plugin>:<command>`, and `/<plugin>:a:b` are served as written. A skill and a prompt of
+  one name read as the skill, as in Claude Code.
 - **Deep names.** A deep qualified name (SKL-54) finds its skill as the name before its
   path does, then reads as `skill://<address>/<path>` when `<path>` is one of that skill's files
   (SKL-21) that the caller's scope sees. Otherwise it is served as written, as an unresolved name
-  is, and so is one whose path is a folder, an index or the `_manifest`.
+  is, and so is one whose path is a folder, an index or the `_manifest`. It never resolves to a
+  prompt.
 - **Order.** The rewrite runs before SKL-25 and SKL-52, and the prefix (SKL-41) applies after
   both. A file of a skill that is not Markdown is served without it, and `_manifest` describes the
   bytes served (SKL-24).
@@ -372,9 +381,9 @@ file of a skill (SKL-22) has its line endings normalised to LF. Everything else 
 written. The gateway prefix (SKL-41) is the plugin layer's to write, after kb's rewriter.
 
 **SKL-63.** No text kb's rewriter writes into a skill's file (SKL-60) names a view (SKL-24). A
-qualified name reads as a skill's `SKILL.md` (SKL-55), and a placeholder as a library, a skill's
-directory or a path below one (SKL-25, SKL-52). A deep qualified name reads as one of
-a skill's files (SKL-21), never as an index or a `_manifest`. A view's address the skill's author
+qualified name reads as a skill's `SKILL.md` or a prompt's file (SKL-55), and a placeholder as a
+library, a skill's directory or a path below one (SKL-25, SKL-52). A deep qualified name reads as one
+of a skill's files (SKL-21), never as an index or a `_manifest`. A view's address the skill's author
 wrote is served as written.
 
 **SKL-26.** A read returns only the file addressed. Nothing a file cites is fetched with it.

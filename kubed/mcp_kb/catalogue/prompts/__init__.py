@@ -92,6 +92,9 @@ class FilePrompt:
     the body's placeholders mean different things in each, so it travels with
     the prompt rather than being sniffed again per render, and a build's
     re-read reads in it too.
+
+    ``uri`` is the ``prompt://`` address the plugin layer serves its file at,
+    unprefixed (PRM-63); empty until the layer has said it serves it.
     """
 
     path: Path
@@ -107,6 +110,7 @@ class FilePrompt:
     library_categories: frozenset[str] = frozenset()
     defaults: dict[str, str] = field(default_factory=dict)
     dialect: str = mcpkb.NAME
+    uri: str = ""
 
     def render(self, arguments: dict[str, object] | None = None) -> str:
         """Fill in the placeholders, raising ``MissingArguments`` on a missing one.

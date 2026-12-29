@@ -340,21 +340,35 @@ def command_entries(
     named by its stem. Each entry comes once, at its first file, so the layer
     reads in kb's order and the first of two same-named files is the one served.
     """
-    folders = [PurePosixPath(d).parts for d in (*COMMAND_DIRS, *command_dirs)]
     entries: dict[str, None] = {}
     for rel in selected:
+        depth = _command_depth(rel, command_dirs)
         parts = PurePosixPath(rel).parts
-        depth = max(
-            (
-                len(prefix)
-                for prefix in folders
-                if len(prefix) < len(parts) and parts[: len(prefix)] == prefix
-            ),
-            default=None,
-        )
         entry = rel if depth is None else PurePosixPath(*parts[:depth]).as_posix()
         entries.setdefault(entry, None)
     return tuple(entries)
+
+
+def command_place(rel: str, command_dirs: Sequence[str]) -> str:
+    """Where below its namespace the plugin layer serves the prompt file ``rel``
+    (PRM-63): its path below the command folder ``command_entries`` reads it
+    through, or ``rel`` itself for one that is an entry of its own."""
+    depth = _command_depth(rel, command_dirs)
+    return PurePosixPath(*PurePosixPath(rel).parts[depth or 0 :]).as_posix()
+
+
+def _command_depth(rel: str, command_dirs: Sequence[str]) -> int | None:
+    """How many segments the deepest command folder holding ``rel`` has, or None."""
+    parts = PurePosixPath(rel).parts
+    folders = (PurePosixPath(d).parts for d in (*COMMAND_DIRS, *command_dirs))
+    return max(
+        (
+            len(prefix)
+            for prefix in folders
+            if len(prefix) < len(parts) and parts[: len(prefix)] == prefix
+        ),
+        default=None,
+    )
 
 
 def library_files(root: Path, globs: Globs, skill_dirs: Sequence[Path]) -> list[str]:

@@ -174,11 +174,13 @@ names with a prefix, and these names are the agent's API.
   rewritten and a file the skill has always wins. The fallback reads
   through `resources/read` alone. Its file is in no entry, so a host that verifies a skill
   against its entry refuses it (SKL-30). Do not list it in an entry by any workaround.
-- **A `<plugin>:<skill>` name in served text** → `catalogue/names.py`, resolved
+- **A `<plugin>:<name>` name in served text** → `catalogue/names.py`, resolved
   through `Catalogue.qualified_names`. It is rewritten to an address, never to a
-  name, because a client picks its own names for kb's skills. A deep name,
+  name, because a client picks its own names for kb's skills. A skill of the name
+  answers first, then a prompt whose file stem it is, at the `prompt://` address
+  `SkillServing._prompts_of` records (`FilePrompt.uri`). A deep name,
   `<plugin>:<skill>/<path>`, is the address of that skill's file when it is one (SKL-55).
-  Commands and bare words are left alone.
+  A command typed with its `/` and bare words are left alone.
 - **A new config item** → a field of a section in `config.py`, with its `env`
   and `arg` written out on kubed-mcp's `Field` (imported as `Item`), never
   derived. The file, its env var and its flag then all set it, and `--help`, the

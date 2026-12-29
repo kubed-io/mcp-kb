@@ -67,6 +67,7 @@ from ..mcp.scope import EVERYTHING, Scope
 from . import placeholders
 from .harvest import hidden, readable
 from .names import QualifiedNames, split_frontmatter
+from .prompts import FilePrompt, stem
 from .skills import LibraryFiles, Skill, SkillIndex
 
 log = logging.getLogger(__name__)
@@ -298,8 +299,13 @@ class Catalogue:
         resources: LibraryFiles,
         revalidate: Callable[[Path], None] | None = None,
         libraries: Sequence[LibraryText] = (),
+        prompts: Sequence[FilePrompt] = (),
     ):
         self._libraries = list(libraries)
+        # The prompts served, by library: what a qualified name may read as.
+        self._prompts: dict[str, list[FilePrompt]] = {}
+        for prompt in prompts:
+            self._prompts.setdefault(prompt.library, []).append(prompt)
         self._index = index
         self._resources = resources
         self._revalidate = revalidate
@@ -373,16 +379,25 @@ class Catalogue:
         """
         if not addresses:
             return self
-        narrowed = Catalogue(
-            self._index.without(addresses),
-            self._resources,
-            self._revalidate,
-            self._libraries,
+        prompts = [prompt for mine in self._prompts.values() for prompt in mine]
+        return self._over(self._index.without(addresses), prompts)
+
+    def citing(self, prompts: Sequence[FilePrompt]) -> Catalogue:
+        """The same catalogue, whose texts may name ``prompts`` by their address.
+
+        ``prompts`` are the ones the plugin layer serves, each with its ``uri``,
+        so no name reads as a prompt that does not (SKL-55).
+        """
+        return self._over(self._index, prompts)
+
+    def _over(self, index: SkillIndex, prompts: Sequence[FilePrompt]) -> Catalogue:
+        made = Catalogue(
+            index, self._resources, self._revalidate, self._libraries, prompts
         )
         # The same trees, so what one has read the other need not read again.
-        narrowed._files = self._files
-        narrowed._texts = self._texts
-        return narrowed
+        made._files = self._files
+        made._texts = self._texts
+        return made
 
     def under(self, prefix: str, write: Callable[[str], str]) -> Catalogue:
         """This catalogue less the skills ``prefix`` takes past the limit (SKL-69).
@@ -522,8 +537,9 @@ class Catalogue:
 
         ``plugin`` is an id. Its own name comes first, then the library's
         plugins in library order, then any others by id; each maps a skill name
-        to its ``SKILL.md`` addresses, from what ``scope`` admits and nothing
-        else, so an out-of-scope skill is as absent as a missing one.
+        to its ``SKILL.md`` addresses, and a prompt's file stem to its
+        ``prompt://`` ones, from what ``scope`` admits and nothing else, so what
+        is out of scope is as absent as what is missing.
 
         Memoised per plugin and scope, as ``plugin_skill_dirs`` is.
         """
@@ -545,16 +561,34 @@ class Catalogue:
             uri = uri_for(skill)
             skills[uri] = skill
             found.setdefault(skill.plugin, {}).setdefault(skill.name, []).append(uri)
+        cited: dict[str, dict[str, list[str]]] = {}
+        for prompt in self._prompts.get(library, ()):
+            if scope.admits(
+                library,
+                prompt.category,
+                prompt.tags,
+                library_categories=prompt.library_categories,
+            ):
+                found.setdefault(prompt.plugin, {})
+                stems = cited.setdefault(prompt.plugin, {})
+                stems.setdefault(stem(prompt.path), []).append(prompt.uri)
         order = [plugin] + [pid for pid in pairs if pid != plugin]
         order += sorted(pid for pid in found if pid not in order)
-        return QualifiedNames(
-            tuple(
+
+        def table(
+            served: Mapping[str, Mapping[str, list[str]]],
+        ) -> tuple[tuple[str, Mapping[str, tuple[str, ...]]], ...]:
+            return tuple(
                 (
                     pairs.get(pid, pid),
-                    {name: tuple(uris) for name, uris in found.get(pid, {}).items()},
+                    {name: tuple(uris) for name, uris in served.get(pid, {}).items()},
                 )
                 for pid in order
-            ),
+            )
+
+        return QualifiedNames(
+            table(found),
+            prompts=table(cited),
             has_file=lambda uri, path: self._is_file_of(skills[uri], path),
         )
 
@@ -568,8 +602,8 @@ class Catalogue:
         (SKL-65), then PRM-48.
 
         ``body`` is the text after the frontmatter block, or a whole file
-        that has none. Plugin-qualified skill names become addresses first
-        (SKL-55), deep ones included, from what ``scope`` admits; then
+        that has none. Plugin-qualified names, a skill's or a prompt's, become
+        addresses first (SKL-55), deep ones included, from what ``scope`` admits; then
         ``${CLAUDE_PLUGIN_ROOT}`` renders as a prompt body's does, through the
         plugin's own skills in this library. Every other placeholder --
         ``${CLAUDE_SKILL_DIR}`` included, none of these being a skill -- is
